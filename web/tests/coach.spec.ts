@@ -45,7 +45,7 @@ async function speak(page: Page, text: string) {
 const UNDERSTOOD = {
   move: "restate",
   message: "",
-  restatement: "Hash map mein har number ka complement check karoge.",
+  restatement: "Tumhara approach: hash map mein har number ka complement check karo.",
   pseudocode: ["Create an empty hash map", "Loop through nums", "Return both indices when the complement is found"],
   interview: "First, I store each number in a hash map. This runs in O(n) time and O(n) space.",
 };

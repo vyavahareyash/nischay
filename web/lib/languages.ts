@@ -9,7 +9,7 @@ export const LANGUAGES = {
     name: "Hinglish (Hindi + English)",
     stt: "hi-IN",
     browser: "en-IN",
-    tone: 'Address the student as "tum". Never use "tu", "bhai", "Soch" or "Socho".',
+    tone: 'Address the student as "tum". Never use "tu", "Soch" or "Socho".',
   },
   tamil: { label: "Tamil + English", name: "Tanglish (Tamil + English)", stt: "ta-IN", browser: "ta-IN" },
   telugu: { label: "Telugu + English", name: "Telugu + English mix", stt: "te-IN", browser: "te-IN" },

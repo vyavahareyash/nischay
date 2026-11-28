@@ -16,4 +16,5 @@ Adding a language is one entry in `LANGUAGES`.
 - A spoken yes now costs one cheap Gemini call and about a second, where the regex was free and instant.
 - In non-Hinglish languages Nischay's fixed lines (greeting, "Which part is wrong?") are English while its coaching replies are in the Student's language.
 - The language choice lives in the browser only (consistent with [ADR 0003](0003-no-persistence.md)). In the extension this is LeetCode's `localStorage`, which LeetCode's own scripts can read; it holds nothing private.
-- Only Hinglish has hand-tuned tone rules. Other languages get a generic "warm, respectful senior" instruction, so the model may pick an over-familiar address (for example "thambi" in Tamil) until a tone line is added for that language.
+- Replies never assume the Student's gender, in any language: no "bro", "bhai", "bhau", "thambi" and the like, and no gendered verb forms about the Student (Hindi "karoge/karogi", Marathi "shakto/shakte"); the coach uses instructions or talks about the approach instead. This is one persona rule for every language, not a per-language list. Nischay himself is male, so his own verb forms stay masculine ("Sun raha hoon").
+- Only Hinglish has extra hand-tuned tone rules ("tum", never "tu"). Other languages get a generic "warm, respectful senior" instruction.
