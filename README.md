@@ -95,4 +95,8 @@ End-to-end tests in [web/tests/](web/tests/) run in Chromium with a fake microph
 
 Speech by [Sarvam](https://www.sarvam.ai/) and [Gemini](https://ai.google.dev/).
 
+## License
+
+[MIT](LICENSE)
+
 <sub>Most students in India solve problems in one language and are interviewed in another. Nischay is for the space between.</sub>
