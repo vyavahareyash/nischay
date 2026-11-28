@@ -27164,6 +27164,23 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
     }
   }
 
+  // lib/voice.ts
+  var NO_KEY = { status: 503, data: { error: "no speech key set" } };
+  var useSarvam = (r, k) => {
+    if (r && r.status !== 200 && r.status !== 400 && k.gemini) console.warn("Sarvam failed, trying Gemini:", r.data?.error);
+    return r && (r.status === 200 || r.status === 400 || !k.gemini);
+  };
+  async function transcribe3(audio, language, k) {
+    const r = k.sarvam ? await transcribe2(audio, language, k.sarvam) : null;
+    if (useSarvam(r, k)) return r;
+    return k.gemini ? transcribe(audio, language, k.gemini, k.model) : NO_KEY;
+  }
+  async function speak3(text, k) {
+    const r = k.sarvam ? await speak2(text, k.sarvam) : null;
+    if (useSarvam(r, k)) return r;
+    return k.gemini ? speak(text, k.gemini) : NO_KEY;
+  }
+
   // ../extension/src/background.ts
   var NO_GEMINI_KEY = "Add your Gemini API key: click the Nischay icon in Chrome's toolbar.";
   async function keys() {
@@ -27186,14 +27203,11 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
       return { ok: r.status === 200, ...r };
     }
     if (msg.type === "transcribe") {
-      if (!k.sarvam && !k.gemini) return { ok: false, status: 503, data: {} };
-      const audio = await (await fetch(msg.audio)).blob();
-      const r = k.sarvam ? await transcribe2(audio, msg.language, k.sarvam) : await transcribe(audio, msg.language, k.gemini);
+      const r = await transcribe3(await (await fetch(msg.audio)).blob(), msg.language, k);
       return { ok: r.status === 200, ...r };
     }
     if (msg.type === "speak") {
-      if (!k.sarvam && !k.gemini) return { ok: false, status: 503 };
-      const r = k.sarvam ? await speak2(msg.text, k.sarvam) : await speak(msg.text, k.gemini);
+      const r = await speak3(msg.text, k);
       return r.audio ? { ok: true, status: 200, audio: `data:${r.type};base64,${r.audio}` } : { ok: false, status: r.status };
     }
     return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };

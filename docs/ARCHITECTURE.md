@@ -5,7 +5,7 @@ Nischay has two front ends over one coaching session:
 - **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker calls Gemini and Sarvam directly with the user's own keys; no Nischay server ([ADR 0008](adr/0008-extension-uses-the-users-own-keys.md)).
 - **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum, through three stateless Next.js routes that hold the server's keys.
 
-Both call the same shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); with neither, the browser does.
+Both call the same shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
@@ -22,8 +22,8 @@ flowchart LR
   API --> Lib
   subgraph Lib["web/lib (shared)"]
     Coach["coach.ts"]
-    Sarvam["sarvam.ts\nsaaras:v4 · bulbul:v4-flash"]
-    GV["geminiVoice.ts\nno Sarvam key"]
+    Voice["voice.ts\nSarvam, then Gemini"] --> Sarvam["sarvam.ts\nsaaras:v4 · bulbul:v4-flash"]
+    Voice --> GV["geminiVoice.ts"]
   end
   Coach --> Gemini["Gemini API"]
   GV --> Gemini
@@ -33,7 +33,7 @@ flowchart LR
 While the mic is held, browser recognition shows a live preview and the audio is recorded; the mic button turns "on" only once recording has actually started. On release:
 
 - **Silence and taps are never sent.** A hold under 300 ms, or a clip whose peak loudness stays under room-noise level, is not sent (Sarvam bills per second). The Student gets one friendly line ("hold the mic while speaking" or "speak a little closer"), not an error.
-- Otherwise the transcript (Sarvam, or Gemini without a Sarvam key) becomes the Student's words. If there is no key, the call fails, or nothing is heard, the preview text is used instead; a failure shows one soft note per session and is logged to the console.
+- Otherwise the transcript (Sarvam, else Gemini) becomes the Student's words. If there is no key, both fail, or nothing is heard, the preview text is used instead; a failure shows one soft note per session and is logged to the console.
 
 ## Pieces
 
@@ -42,7 +42,8 @@ While the mic is held, browser recognition shows a live preview and the audio is
 | [web/lib/session.ts](../web/lib/session.ts) | The coaching session, framework-free: phase machine, mic + recording, transcription/browser fallbacks, cached voice output, Space-to-talk |
 | [web/lib/coach.ts](../web/lib/coach.ts) | Validates coach input (incl. the client's Problem, length-capped), holds the prompts and JSON schemas, calls Gemini |
 | [web/lib/sarvam.ts](../web/lib/sarvam.ts) | Sarvam speech-to-text (DSA terms as `keyterms`) and Model Explanation voice (MP3); refuses text over 800 chars to cap cost |
-| [web/lib/geminiVoice.ts](../web/lib/geminiVoice.ts) | The same two calls on Gemini, used when there is no Sarvam key; voice is WAV |
+| [web/lib/geminiVoice.ts](../web/lib/geminiVoice.ts) | The same two calls on Gemini; voice is WAV |
+| [web/lib/voice.ts](../web/lib/voice.ts) | Picks the provider: Sarvam, then Gemini when there's no Sarvam key or Sarvam fails |
 | [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor, card feed; renders session state |
 | [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: wrap the shared modules with the server's env keys |

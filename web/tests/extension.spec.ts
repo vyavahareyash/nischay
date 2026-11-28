@@ -121,13 +121,21 @@ test("extension on a LeetCode page: voice → Sarvam with the user's key → Gem
   }
 });
 
-test("extension with only a Gemini key: Gemini transcribes and speaks, no Sarvam call", async () => {
+for (const c of [
+  { name: "only a Gemini key: no Sarvam call", keys: { gemini: "user-gemini" }, expected: ["stt user-gemini", "coach", "tts user-gemini"] },
+  {
+    name: "Sarvam out of credit (402)",
+    keys: { gemini: "user-gemini", sarvam: "user-sarvam" },
+    expected: ["sarvam", "stt user-gemini", "coach", "sarvam", "tts user-gemini"],
+  },
+])
+test(`extension, ${c.name}: Gemini transcribes and speaks`, async () => {
   const ctx = await launch();
   try {
-    await (await worker(ctx)).evaluate(() => (globalThis as any).chrome.storage.local.set({ gemini: "user-gemini" }));
+    await (await worker(ctx)).evaluate((keys) => (globalThis as any).chrome.storage.local.set(keys), c.keys);
     const calls: string[] = [];
     await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
-    await ctx.route("https://api.sarvam.ai/**", (r) => (calls.push("sarvam"), r.abort()));
+    await ctx.route("https://api.sarvam.ai/**", (r) => (calls.push("sarvam"), r.fulfill({ status: 402, json: { error: { message: "Insufficient credits" } } })));
     await ctx.route("https://generativelanguage.googleapis.com/**", (r) => {
       const url = r.request().url();
       const body = r.request().postData() ?? "";
@@ -157,7 +165,7 @@ test("extension with only a Gemini key: Gemini transcribes and speaks, no Sarvam
     await expect(panel.locator(".card.you")).toHaveText("main ek hash map banaunga");
     await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
     await panel.getByRole("button", { name: /Suno/ }).click();
-    await expect.poll(() => calls).toEqual(["stt user-gemini", "coach", "tts user-gemini"]);
+    await expect.poll(() => calls).toEqual(c.expected);
   } finally {
     await ctx.close();
   }

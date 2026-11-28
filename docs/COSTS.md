@@ -47,7 +47,7 @@ Hackathon needs, roughly: development and voice testing (~25 sessions), demo vid
 |---|---|---|---|
 | Browser voice | free | robotic | Last fallback; quality depends on the OS voices installed |
 | Sarvam Bulbul v4 Flash | ₹0.70 / session | natural Indian voices, 200+ personas | Uses the same ₹100 credit as STT |
-| Gemini TTS (`gemini-3.8-flash-lite-tts`) | free tier | natural; default voice (a style instruction in the prompt was sometimes read aloud) | Used when there is no Sarvam key ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)). Free tier: **10 requests a day**, 3 a minute; ~4 s per request |
+| Gemini TTS (`gemini-3.8-flash-lite-tts`) | free tier | natural; default voice (a style instruction in the prompt was sometimes read aloud) | Used when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)). Free tier: **10 requests a day**, 3 a minute; ~4 s per request |
 | No TTS | free | none | Student reads the Model Explanation instead of hearing it |
 
 ## Decision (28 Nov 2026)
@@ -57,7 +57,7 @@ Hackathon needs, roughly: development and voice testing (~25 sessions), demo vid
 - TTS speaks only the **Model Explanation**, with Bulbul v4 Flash, speaker `simran_en_customer`, MP3. Fixed lines stay silent or on screen.
 - The Model Explanation is spoken only when the Student taps "Suno" on its card; replays reuse the audio already fetched, so each Model Explanation is billed once (covered by an e2e test).
 - Requests over 800 characters are refused, so a runaway Model Explanation can't burn credit.
-- If Sarvam is unavailable or the credit runs out (402), both fall back to the browser: weaker transcripts, robotic voice, but nothing breaks.
+- If Sarvam is unavailable or the credit runs out (402), both fall back to Gemini, then to the browser ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)): weaker transcripts, a default voice, but nothing breaks.
 
 If credit runs low before judging, switch TTS off first: accurate STT matters more than a natural voice. Removing `SARVAM_API_KEY` switches both STT and TTS to Gemini (free, but weaker STT beyond Hinglish and 10 voices a day; see [STT_COMPARISON.md](testing/STT_COMPARISON.md)).
 

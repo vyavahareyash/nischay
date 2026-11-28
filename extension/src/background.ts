@@ -2,8 +2,7 @@
 // the keys: they live in chrome.storage, which LeetCode's page can't reach, and go only to Google and Sarvam.
 // Audio crosses the message channel as data URLs.
 import { coach } from "../../web/lib/coach";
-import * as gemini from "../../web/lib/geminiVoice";
-import * as sarvam from "../../web/lib/sarvam";
+import { speak, transcribe } from "../../web/lib/voice";
 
 declare const chrome: any;
 
@@ -34,18 +33,15 @@ async function handle(msg: any) {
     return { ok: r.status === 200, ...r };
   }
 
-  // Sarvam when its key is set, else Gemini (ADR 0009). With neither, the panel quietly falls back to the
-  // browser's own speech recognition and voice.
+  // Sarvam, then Gemini (ADR 0009). On any failure the panel quietly falls back to the browser's own
+  // speech recognition and voice.
   if (msg.type === "transcribe") {
-    if (!k.sarvam && !k.gemini) return { ok: false, status: 503, data: {} };
-    const audio = await (await fetch(msg.audio)).blob();
-    const r = k.sarvam ? await sarvam.transcribe(audio, msg.language, k.sarvam) : await gemini.transcribe(audio, msg.language, k.gemini!);
+    const r = await transcribe(await (await fetch(msg.audio)).blob(), msg.language, k);
     return { ok: r.status === 200, ...r };
   }
 
   if (msg.type === "speak") {
-    if (!k.sarvam && !k.gemini) return { ok: false, status: 503 };
-    const r = k.sarvam ? await sarvam.speak(msg.text, k.sarvam) : await gemini.speak(msg.text, k.gemini!);
+    const r = await speak(msg.text, k);
     return r.audio ? { ok: true, status: 200, audio: `data:${r.type};base64,${r.audio}` } : { ok: false, status: r.status };
   }
 
