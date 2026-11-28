@@ -46,6 +46,7 @@ After editing [extension/src/](extension/src/) or the shared code in [web/lib/](
 - [docs/COSTS.md](docs/COSTS.md): what each session costs in speech-to-text and text-to-speech
 - [docs/adr/](docs/adr/): why it's built this way
 - [docs/testing/VOICE_TEST.md](docs/testing/VOICE_TEST.md): lines to read aloud to test with your real voice
+- [docs/testing/STT_COMPARISON.md](docs/testing/STT_COMPARISON.md): Sarvam vs Gemini speech-to-text, and how to re-run it (`npm run compare:stt`)
 - [docs/round-1/](docs/round-1/): Round 1 submissions (idea, builder prompt, impact)
 - [docs/research/](docs/research/): background research on the problem
 

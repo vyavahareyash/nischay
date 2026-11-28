@@ -51,7 +51,8 @@ export async function speak(text: unknown, apiKey: string): Promise<{ status: nu
     // TTS models and speechConfig exist only on v1beta; the SDK defaults to v1.
     const res = await new GoogleGenAI({ apiKey, apiVersion: "v1beta" }).models.generateContent({
       model: TTS_MODEL,
-      contents: `Say in a warm, clear Indian English accent, like a friendly senior engineer: ${t}`,
+      // Text only: with a style instruction in front ("Say in an Indian accent: …") it sometimes read the instruction aloud.
+      contents: t,
       config: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
     });
     const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;

@@ -27102,7 +27102,8 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
     try {
       const res = await new GoogleGenAI2({ apiKey, apiVersion: "v1beta" }).models.generateContent({
         model: TTS_MODEL,
-        contents: `Say in a warm, clear Indian English accent, like a friendly senior engineer: ${t}`,
+        // Text only: with a style instruction in front ("Say in an Indian accent: …") it sometimes read the instruction aloud.
+        contents: t,
         config: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } }
       });
       const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
