@@ -1,6 +1,7 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
-import { bindSpaceKey, createSession, type Api, type Card, type Problem, type State } from "../../web/lib/session";
+import { LANGUAGES, type Language } from "../../web/lib/languages";
+import { bindSpaceKey, createSession, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 
 declare const chrome: any;
 
@@ -17,7 +18,8 @@ const toDataUrl = (blob: Blob) =>
 
 const api: Api = {
   coach: (body) => send({ type: "coach", body }) as Promise<Required<Reply>>,
-  transcribe: async (audio) => send({ type: "transcribe", audio: await toDataUrl(audio) }) as Promise<Required<Reply>>,
+  transcribe: async (audio, language) =>
+    send({ type: "transcribe", audio: await toDataUrl(audio), language }) as Promise<Required<Reply>>,
   speak: async (text) => {
     const r = await send({ type: "speak", text });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
@@ -49,6 +51,19 @@ root.innerHTML = `
   header strong { color: #d9480f; }
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
+  select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
+  .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
+  .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
+  .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+    border: 2px solid #e3e1da; background: #fff; }
+  .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: #e3e1da; }
+  .stages .past::before, .stages .now::before { background: #d9480f; border-color: #d9480f; }
+  .stages .past::before { background: #d9480f center / 7px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2L8 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .stages .past + li::after { background: #d9480f; }
+  .stages .now { color: inherit; font-weight: 600; }
+  .stages .now::before { box-shadow: 0 0 0 3px rgba(217,72,15,.25); }
+  .min .stages { display: none; }
   .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
   .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
   .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
@@ -57,6 +72,8 @@ root.innerHTML = `
   .you { background: #eef4ff; align-self: flex-end; }
   .live { opacity: .7; font-style: italic; }
   .error { background: #fdecea; align-self: stretch; max-width: 100%; }
+  .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
+  .speak:disabled { opacity: .6; cursor: wait; }
   .actions { display: flex; gap: 8px; padding: 0 12px; }
   .actions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .mic { margin: 10px auto 12px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #d9480f; color: #fff;
@@ -70,13 +87,16 @@ root.innerHTML = `
   @media (prefers-color-scheme: dark) {
     .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
     header { border-color: #34332f; }
+    .stages li::before { border-color: #34332f; background: #1f1f1d; } .stages li + li::after { background: #34332f; }
+    .stages .past + li::after { background: #d9480f; }
     .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
-    .actions button { background: #1f1f1d; border-color: #34332f; }
+    .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
-  <header><strong>Nischay</strong><span>Hinglish</span>
-    <button id="restart">Start over</button><button id="min" aria-label="Minimise">–</button></header>
+  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+    <button id="restart"></button><button id="min" aria-label="Minimise">–</button></header>
+  <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
@@ -88,11 +108,24 @@ const feed = $<HTMLElement>(".feed");
 const actions = $<HTMLElement>(".actions");
 const mic = $<HTMLButtonElement>(".mic");
 
-function cardEl(c: Card, extra = "") {
+const languageSelect = $<HTMLSelectElement>("#language");
+languageSelect.append(
+  ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label })),
+);
+languageSelect.onchange = () => session.setLanguage(languageSelect.value as Language);
+
+function cardEl(c: Card, s: State, extra = "") {
   const el = document.createElement("div");
   el.className = `card ${c.who} ${extra}`;
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+  if (c.speak) {
+    const loading = s.voiceLoading === c.text;
+    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text));
+    b.className = "speak";
+    b.disabled = loading;
+    el.append(b);
+  }
   return el;
 }
 
@@ -101,25 +134,37 @@ function button(label: string, onClick: () => void) {
 }
 
 function render(s: State) {
+  const at = stageOf(s.phase);
+  $<HTMLElement>(".stages").replaceChildren(
+    ...s.ui.stages.map((label, i) => {
+      const li = Object.assign(document.createElement("li"), {
+        className: i < at ? "past" : i === at ? "now" : "",
+        textContent: label,
+      });
+      if (i === at) li.setAttribute("aria-current", "step");
+      return li;
+    }),
+  );
   feed.replaceChildren(
-    ...s.cards.map((c) => cardEl(c)),
-    ...(s.live ? [cardEl({ who: "you", text: s.live }, "live")] : []),
-    ...(s.busy ? [cardEl({ who: "nischay", text: "Soch raha hoon…" })] : []),
+    ...s.cards.map((c) => cardEl(c, s)),
+    ...(s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : []),
+    ...(s.busy ? [cardEl({ who: "nischay", text: s.ui.thinking }, s)] : []),
   );
   feed.scrollTop = feed.scrollHeight;
   actions.replaceChildren(
     ...(s.phase === "confirm" && !s.busy
-      ? [button("Haan, sahi hai", session.accept), button("Nahi, fix karo", session.reject)]
+      ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)]
       : []),
-    ...(s.phase === "gap" && !s.busy ? [button("Hint do", session.askHint)] : []),
-    ...(s.phase === "repeat" ? [button("Play again", session.replay)] : []),
+    ...(s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []),
   );
+  languageSelect.value = s.language;
+  $<HTMLButtonElement>("#restart").textContent = s.ui.startOver;
   mic.classList.toggle("on", s.listening);
   mic.setAttribute("aria-pressed", String(s.listening));
   mic.disabled = s.busy;
   mic.replaceChildren(
-    s.listening ? "Sun raha hoon…" : s.busy ? "…" : "Hold to speak",
-    Object.assign(document.createElement("small"), { textContent: "or hold Space" }),
+    s.listening ? s.ui.listening : s.busy ? "…" : s.ui.hold,
+    Object.assign(document.createElement("small"), { textContent: s.ui.holdSpace }),
   );
 }
 
@@ -132,7 +177,7 @@ const session = createSession({
 
 window.addEventListener("message", (e) => {
   if (e.source === window && e.data?.nischay === "pseudocode-failed")
-    session.note({ who: "error", text: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya." });
+    session.note({ who: "error", text: session.state.ui.editorMissing });
 });
 
 const stop = () => session.micUp();

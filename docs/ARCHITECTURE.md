@@ -36,6 +36,7 @@ While the mic is held, browser recognition shows a live preview and the audio is
 | File | Role |
 |---|---|
 | [web/lib/session.ts](../web/lib/session.ts) | The coaching session, framework-free: phase machine, mic + recording, Sarvam/browser fallbacks, cached voice output, Space-to-talk |
+| [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor, card feed; renders session state |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
 | [extension/main-world.js](../extension/main-world.js) | Runs in LeetCode's JS world; inserts Pseudocode comments above the student's code in the solution editor |
@@ -64,7 +65,8 @@ stateDiagram-v2
 
 Code phase names map to glossary terms: `explain` and `gap` build the **Approach**, `confirm` awaits **Confirmation**, `repeat` collects **Attempts**.
 
-- **Confirmation by voice:** in `confirm`, an utterance starting with haan/yes/sahi confirms; a short nahi/no asks what to fix; anything else is a **Correction**. The buttons do the same.
+- **Confirmation by voice:** in `confirm`, every reply goes to the coach, which returns `confirmed` (a plain yes, any language), `rejected` (a plain no: Nischay asks which part), or treats it as a **Correction**. The buttons do the same without a model call.
+- **Language Mix:** picked in the panel header and remembered in the browser. It is sent with every coach and transcribe call. Fixed UI strings are Hinglish or English; other languages get the English UI. See [ADR 0007](adr/0007-language-is-a-parameter.md).
 - **Conversation, not just answers:** every turn about the Approach is kept as `Student: …` / `Nischay (question|hint|restatement): …` lines and re-sent in full, so the model sees its own earlier questions and doesn't repeat them.
 - **Stuck → Hint:** the model chooses `question`, `hint` or `restate`. "Pata nahi", "hint do" (also a button) or a wrong repeat gets a **Hint**, followed straight by the Restatement.
 - **Hard cap:** the session allows at most `MAX_GAP_QUESTIONS` (2) Gap Questions per Approach. A third question from the model is shown and then the Restatement follows, so the loop can't continue whatever the model returns.
@@ -73,15 +75,15 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 
-`POST /api/transcribe`: multipart field `audio` (≤ 5 MB) → `{ transcript, language }`. `503` key not set, `400` bad input, `502` Sarvam failure. The page treats any non-200 as "use the browser transcript".
+`POST /api/transcribe`: multipart fields `audio` (≤ 5 MB) and optional `language` (a Language Mix key, sent to Sarvam as a hint) → `{ transcript, language }`. `503` key not set, `400` bad input, `502` Sarvam failure. The page treats any non-200 as "use the browser transcript".
 
-`POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg`. Same error codes. The page caches audio per text, so replays are free, and uses the browser voice on any failure.
+`POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg`. Same error codes. Voice plays only when the Student taps the listen button on a card; the page caches audio per text in memory, so replays are free, and uses the browser voice on any failure.
 
 `POST /api/coach`
 
 | step | request | response |
 |---|---|---|
-| `understand` | `{ transcript, questions_asked, problem? }` (the conversation about the Approach; `problem` = `{ title, statement }` from LeetCode, else the demo) | `{ move: question\|hint\|restate, message, restatement, pseudocode[], interview }` |
+| `understand` | `{ transcript, questions_asked, problem?, language? }` (the conversation about the Approach; `problem` = `{ title, statement }` from LeetCode, else the demo) | `{ move: question\|hint\|restate\|confirmed\|rejected, message, restatement, pseudocode[], interview }` |
 | `score` | `{ transcript, reference }` (Attempt, Model Explanation) | `{ score 0–5, strength, improve }` |
 
 Errors: `503` key not set, `400` bad input, `502` Gemini failure (message passed through and shown as an error card). Inputs are length-capped (8000 / 2000 chars). The client's Problem is capped (200 / 6000 chars) and only used inside the prompt.

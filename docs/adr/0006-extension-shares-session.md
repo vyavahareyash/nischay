@@ -1,5 +1,7 @@
 # Chrome extension shares the web app's session; server stays the only place with keys
 
+> The key decision is superseded by [0008](0008-extension-uses-the-users-own-keys.md): the extension now calls Gemini and Sarvam directly with the user's own keys.
+
 The product is a Chrome extension on LeetCode ([research](../research/vernacular-dsa-copilot.md)); the web app remains as the `docker compose up` main screen and fallback demo. Both are thin UIs over one framework-free module, [web/lib/session.ts](../../web/lib/session.ts), so the coaching flow is written and tested once.
 
 - **Keys never ship in the extension.** Its background service worker relays every call to the Nischay server, which holds the Gemini and Sarvam keys. The worker also sidesteps LeetCode's CORS and CSP. Audio crosses the extension message channel as data URLs.

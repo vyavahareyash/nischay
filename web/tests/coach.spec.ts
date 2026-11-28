@@ -45,10 +45,14 @@ async function speak(page: Page, text: string) {
 const UNDERSTOOD = {
   move: "restate",
   message: "",
-  restatement: "Hash map mein har number ka complement check karoge.",
+  restatement: "Tumhara approach: hash map mein har number ka complement check karo.",
   pseudocode: ["Create an empty hash map", "Loop through nums", "Return both indices when the complement is found"],
   interview: "First, I store each number in a hash map. This runs in O(n) time and O(n) space.",
 };
+
+// The coach's answer when the Student's reply to a Restatement is only a yes / only a no
+const CONFIRMED = { ...UNDERSTOOD, move: "confirmed" };
+const REJECTED = { ...UNDERSTOOD, move: "rejected" };
 
 // Mocks Gemini via the route and records every POST body so tests can check what was sent.
 async function mockCoach(page: Page, understandReplies: object[]) {
@@ -76,15 +80,17 @@ test("main screen works without an API key", async ({ page, request }) => {
 
 test("full flow: Approach → Restatement → Confirmation → Pseudocode → Attempt → Explanation Score", async ({ page }) => {
   await fakeMic(page);
-  const sent = await mockCoach(page, []);
+  const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
   await page.goto("/");
 
   await speak(page, "main ek hash map banaunga aur complement check karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await expect(page.getByText(UNDERSTOOD.restatement)).toBeVisible();
+  expect(sent[0]).toMatchObject({ language: "hinglish" });
 
   await speak(page, "haan");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  expect(sent[1].transcript).toMatch(/\nStudent \(reply to restatement\): haan$/); // the coach decides it's a yes
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
 
   await speak(page, "First I use a hash map because lookup is constant time");
@@ -235,9 +241,9 @@ test("Sarvam failure: browser transcript used, one soft note per session, no err
   expect(sent[0].transcript).toBe("Student: hash map banaunga");
 });
 
-test("Model Explanation voice is fetched once; Play again reuses it (Sarvam bills per character)", async ({ page }) => {
+test("Model Explanation is spoken only on request, fetched once, replays reuse it (Sarvam bills per character)", async ({ page }) => {
   await fakeMic(page);
-  await mockCoach(page, []);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
   const spoken: string[] = [];
   await page.route("**/api/speak", async (route) => {
     spoken.push(route.request().postDataJSON().text);
@@ -249,8 +255,11 @@ test("Model Explanation voice is fetched once; Play again reuses it (Sarvam bill
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await speak(page, "haan");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
-  await page.getByRole("button", { name: "Play again" }).click();
-  await page.getByRole("button", { name: "Play again" }).click();
+  await page.waitForTimeout(300);
+  expect(spoken).toEqual([]); // no surprise voice
+  await page.getByRole("button", { name: /Suno/ }).click();
+  await expect(page.getByRole("button", { name: /Suno/ })).toBeEnabled();
+  await page.getByRole("button", { name: /Suno/ }).click();
 
   await expect.poll(() => spoken).toEqual([UNDERSTOOD.interview]);
 });
@@ -269,7 +278,40 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await speak(page, "index store karna hai value nahi");
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].transcript).toBe(
-    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (correction): index store karna hai value nahi`,
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (reply to restatement): index store karna hai value nahi`,
   );
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
+});
+
+test("Language: picking Tamil coaches and transcribes in it with an English UI, and is remembered", async ({ page }) => {
+  await fakeMic(page, "tone");
+  const sent = await mockCoach(page, [UNDERSTOOD, REJECTED]);
+  const transcribeLanguages: string[] = [];
+  await page.route("**/api/transcribe", async (route) => {
+    const said = ["naan hash map use pannuven", "illa"][transcribeLanguages.length];
+    transcribeLanguages.push(/name="language"\r\n\r\n(\w+)/.exec(route.request().postDataBuffer()?.toString("latin1") ?? "")?.[1] ?? "");
+    await route.fulfill({ json: { transcript: said, language: "ta-IN" } });
+  });
+  await page.goto("/");
+
+  await page.getByRole("combobox", { name: "Language" }).selectOption("tamil");
+  await expect(page.getByText("Understood the problem?")).toBeVisible();
+
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("Space");
+  await expect(page.getByRole("button", { name: "Yes, that's right" })).toBeVisible();
+
+  // a spoken "no" in Tamil: the coach recognises it, the session asks which part
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("Space");
+  await expect(page.getByText("Which part is wrong?")).toBeVisible();
+
+  expect(transcribeLanguages).toEqual(["tamil", "tamil"]);
+  expect(sent.map((b) => (b as { language?: string }).language)).toEqual(["tamil", "tamil"]);
+
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("tamil");
+  await expect(page.getByText("Understood the problem?")).toBeVisible();
 });

@@ -1,17 +1,103 @@
 (() => {
-  // lib/session.ts
-  var GREETING = {
-    who: "nischay",
-    text: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega."
+  // lib/languages.ts
+  var LANGUAGES = {
+    hinglish: {
+      label: "Hinglish",
+      name: "Hinglish (Hindi + English)",
+      stt: "hi-IN",
+      browser: "en-IN",
+      tone: 'Address the student as "tum". Never use "tu", "Soch" or "Socho".'
+    },
+    tamil: { label: "Tamil + English", name: "Tanglish (Tamil + English)", stt: "ta-IN", browser: "ta-IN" },
+    telugu: { label: "Telugu + English", name: "Telugu + English mix", stt: "te-IN", browser: "te-IN" },
+    kannada: { label: "Kannada + English", name: "Kannada + English mix", stt: "kn-IN", browser: "kn-IN" },
+    marathi: {
+      label: "Marathi + English",
+      name: "Marathi + English mix",
+      stt: "mr-IN",
+      browser: "mr-IN",
+      tone: 'Use Marathi words, never Hindi ones: "ani" not "aur", "aadhi"/"pahile" not "pehle", "sathi" not "ke liye", "cha/chi/che" not "ka/ki/ke", "aahe" not "hai", "sanga" not "batao".'
+    },
+    bengali: { label: "Bengali + English", name: "Bengali + English mix", stt: "bn-IN", browser: "bn-IN" },
+    english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
   };
-  var initialState = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false };
-  var YES = /^(haan|han|ha|yes|yeah|sahi|correct|theek)\b/i;
-  var NO = /^(nahi|nahin|nah|no)\b/i;
+  var DEFAULT_LANGUAGE = "hinglish";
+  var isLanguage = (x) => typeof x === "string" && Object.hasOwn(LANGUAGES, x);
+  var UI_EN = {
+    greeting: "Understood the problem? Explain your approach, like you would to a friend. Any language mix works.",
+    restated: "Here's what I understood",
+    confirmAsk: 'Is that right? Say "yes" or "no".',
+    confirmYes: "Yes, that's right",
+    confirmNo: "No, fix it",
+    whichPart: "Which part is wrong? Just say that part.",
+    interviewTitle: "Say it like this in an interview",
+    nowYou: "The pseudocode steps are now at the top of the code editor. Next, say it in English: hold the mic and explain the same approach.",
+    hintTitle: "Hint",
+    askHint: "Give me a hint",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "Listening\u2026",
+    thinking: "Thinking\u2026",
+    listen: "\u{1F50A} Listen",
+    voiceLoading: "Making the voice\u2026",
+    startOver: "Start over",
+    holdLonger: "Keep holding the mic while you speak, then let go.",
+    notHeard: "I couldn't hear anything. Come a little closer and speak a little louder.",
+    micDenied: "I need mic permission. Allow it in the browser.",
+    sttFallback: "Better transcription isn't working right now, so I'm using the browser's.",
+    editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation done! The pseudocode steps are at the very top of the code editor, as comment lines. Now write the code yourself, one step at a time. Want to try another approach? Press Start over."
+  };
+  var UI_HINGLISH = {
+    greeting: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
+    restated: "Maine yeh samjha",
+    confirmAsk: 'Sahi hai? "Haan" ya "nahi" bolo.',
+    confirmYes: "Haan, sahi hai",
+    confirmNo: "Nahi, fix karo",
+    whichPart: "Kaunsa part galat hai? Bas woh part bolo.",
+    interviewTitle: "Interview mein aise bolo",
+    nowYou: "Pseudocode ke steps ab code editor mein sabse upar hain. Ab English mein bolo: mic dabao aur same approach explain karo.",
+    hintTitle: "Hint",
+    askHint: "Hint do",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "Sun raha hoon\u2026",
+    thinking: "Soch raha hoon\u2026",
+    listen: "\u{1F50A} Suno",
+    voiceLoading: "Aawaz bana raha hoon\u2026",
+    startOver: "Start over",
+    holdLonger: "Mic ko dabake rakho jab tak bol rahe ho, phir chhodo.",
+    notHeard: "Kuch sunai nahi diya. Thoda paas aake, thoda zor se bolo.",
+    micDenied: "Mic permission chahiye. Browser mein allow karo.",
+    sttFallback: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon.",
+    editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation ho gaya! Pseudocode ke steps code editor mein sabse upar, comments ke roop mein hain. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao."
+  };
+  var UI_BY_LANGUAGE = { hinglish: UI_HINGLISH };
+  var uiFor = (l) => UI_BY_LANGUAGE[l] ?? UI_EN;
+
+  // lib/session.ts
+  var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
+  var freshState = (language) => ({
+    cards: [{ who: "nischay", text: uiFor(language).greeting }],
+    phase: "explain",
+    live: "",
+    listening: false,
+    busy: false,
+    voiceLoading: null,
+    language,
+    ui: uiFor(language)
+  });
+  var initialState = freshState(DEFAULT_LANGUAGE);
+  var LANGUAGE_KEY = "nischay.language";
   var MAX_UTTERANCE_MS = 28e3;
   var MIN_HOLD_MS = 300;
   var SPEECH_LEVEL = 0.015;
   var MAX_GAP_QUESTIONS = 2;
-  var HINT_REQUEST = "Hint do";
+  var PASS_SCORE = 4;
+  var MAX_ATTEMPTS = 3;
   function meter(stream) {
     const ctx = new AudioContext();
     const analyser = ctx.createAnalyser();
@@ -39,9 +125,15 @@
     speechSynthesis.speak(u);
   }
   function createSession(host2) {
-    let state = initialState;
+    let saved = null;
+    try {
+      saved = localStorage.getItem(LANGUAGE_KEY);
+    } catch {
+    }
+    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
     let turns = [];
     let questionsAsked = 0;
+    let attempts = 0;
     let problem;
     let understood = null;
     let mic2 = null;
@@ -50,6 +142,14 @@
       host2.onChange(state);
     };
     const add = (c) => set({ cards: [...state.cards, c] });
+    function setLanguage(l) {
+      if (!isLanguage(l)) return;
+      try {
+        localStorage.setItem(LANGUAGE_KEY, l);
+      } catch {
+      }
+      reset(l);
+    }
     const voices = /* @__PURE__ */ new Map();
     let playing = null;
     let sayId = 0;
@@ -69,7 +169,9 @@
             return url2;
           })
         );
+      set({ voiceLoading: text });
       const url = await voices.get(text);
+      if (state.voiceLoading === text) set({ voiceLoading: null });
       if (id !== sayId) return;
       if (!url) return browserSay(text);
       playing = new Audio(url);
@@ -78,7 +180,7 @@
     async function coach(body) {
       set({ busy: true });
       try {
-        const r = await host2.api.coach({ ...body, problem });
+        const r = await host2.api.coach({ ...body, problem, language: state.language });
         if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
         return r.data;
       } catch (e) {
@@ -95,6 +197,10 @@
         questions_asked: questionsAsked
       });
       if (!u) return;
+      if (state.phase === "confirm" && understood) {
+        if (u.move === "confirmed") return accept();
+        if (u.move === "rejected") return reject();
+      }
       understood = u;
       if (u.move === "question" && u.message && questionsAsked < MAX_GAP_QUESTIONS) {
         questionsAsked++;
@@ -102,25 +208,25 @@
         add({ who: "nischay", text: u.message });
         return set({ phase: "gap" });
       }
-      if (u.move !== "restate" && u.message) {
+      if ((u.move === "hint" || u.move === "question") && u.message) {
         turns.push(`Nischay (hint): ${u.message}`);
-        add({ who: "nischay", title: u.move === "hint" ? "Hint" : void 0, text: u.message });
+        add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : void 0, text: u.message });
       }
       turns.push(`Nischay (restatement): ${u.restatement}`);
-      add({ who: "nischay", title: "Maine yeh samjha", text: `${u.restatement}
+      add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}
 
-Sahi hai? "Haan" ya "nahi" bolo.` });
+${state.ui.confirmAsk}` });
       set({ phase: "confirm" });
     }
     function accept() {
       if (!understood) return;
       host2.writePseudocode(understood.pseudocode);
-      add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview });
-      add({ who: "nischay", text: "Ab tum English mein bolo. Mic dabao aur same approach explain karo." });
-      say(understood.interview);
+      attempts = 0;
+      add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
+      add({ who: "nischay", text: state.ui.nowYou });
       set({ phase: "repeat" });
     }
-    const reject = () => add({ who: "nischay", text: "Kaunsa part galat hai? Bas woh part bolo." });
+    const reject = () => add({ who: "nischay", text: state.ui.whichPart });
     async function hear(text) {
       add({ who: "you", text });
       if (state.phase === "explain") {
@@ -134,24 +240,29 @@ Sahi hai? "Haan" ya "nahi" bolo.` });
         return understand();
       }
       if (state.phase === "confirm") {
-        if (YES.test(text)) return accept();
-        if (NO.test(text) && text.split(/\s+/).length < 3) return reject();
-        turns.push(`Student (correction): ${text}`);
+        turns.push(`Student (reply to restatement): ${text}`);
         return understand();
       }
+      if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
       const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
-      if (s) add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}
+      if (!s) return;
+      if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou });
+      attempts++;
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}
 Improve: ${s.improve}` });
+      if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
+        add({ who: "nischay", text: state.ui.done });
+        set({ phase: "done" });
+      }
     }
     let warnedFallback = false;
     async function transcribe(blob) {
       set({ busy: true });
       try {
-        const r = await host2.api.transcribe(blob);
+        const r = await host2.api.transcribe(blob, state.language);
         if (r.status === 502) {
           console.warn("Sarvam transcription failed:", r.data?.error);
-          if (!warnedFallback)
-            add({ who: "nischay", text: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon." });
+          if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
           warnedFallback = true;
         }
         return r.ok ? r.data?.transcript?.trim() || null : null;
@@ -177,7 +288,7 @@ Improve: ${s.improve}` });
       const speech = SR ? new SR() : null;
       const speechDone = new Promise((resolve) => {
         if (!speech) return resolve();
-        speech.lang = "en-IN";
+        speech.lang = LANGUAGES[state.language].browser;
         speech.continuous = true;
         speech.interimResults = true;
         speech.onresult = (e) => {
@@ -230,19 +341,21 @@ Improve: ${s.improve}` });
         const text = (worthSending ? await transcribe(rec.blob) : null) ?? heard.trim();
         mic2 = null;
         if (text) hear(text);
-        else if (denied) add({ who: "error", text: "Mic permission chahiye. Browser mein allow karo." });
-        else if (tap) add({ who: "nischay", text: "Mic ko dabake rakho jab tak bol rahe ho, phir chhodo." });
-        else add({ who: "nischay", text: "Kuch sunai nahi diya. Thoda paas aake, thoda zor se bolo." });
+        else if (denied) add({ who: "error", text: state.ui.micDenied });
+        else if (tap) add({ who: "nischay", text: state.ui.holdLonger });
+        else add({ who: "nischay", text: state.ui.notHeard });
       });
     }
-    function restart() {
+    function reset(language) {
       hush();
+      mic2?.stop();
       turns = [];
       questionsAsked = 0;
+      attempts = 0;
       understood = null;
-      set(initialState);
+      set(freshState(language));
     }
-    const askHint = () => state.phase === "gap" && !state.busy && hear(HINT_REQUEST);
+    const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
     return {
       get state() {
         return state;
@@ -251,9 +364,10 @@ Improve: ${s.improve}` });
       micUp: () => mic2?.stop(),
       accept,
       reject,
-      replay: () => understood && say(understood.interview),
+      say,
       askHint,
-      restart,
+      setLanguage,
+      restart: () => reset(state.language),
       note: add,
       dispose: () => {
         hush();
@@ -262,7 +376,7 @@ Improve: ${s.improve}` });
     };
   }
   function bindSpaceKey(session2, target = window) {
-    const typing = (e) => e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, [contenteditable], .monaco-editor"));
+    const typing = (e) => e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, select, [contenteditable], .monaco-editor"));
     const down = (e) => {
       if (e.code !== "Space" || typing(e)) return;
       e.preventDefault();
@@ -291,7 +405,7 @@ Improve: ${s.improve}` });
   });
   var api = {
     coach: (body) => send({ type: "coach", body }),
-    transcribe: async (audio) => send({ type: "transcribe", audio: await toDataUrl(audio) }),
+    transcribe: async (audio, language) => send({ type: "transcribe", audio: await toDataUrl(audio), language }),
     speak: async (text) => {
       const r = await send({ type: "speak", text });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
@@ -316,6 +430,19 @@ Improve: ${s.improve}` });
   header strong { color: #d9480f; }
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
+  select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
+  .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
+  .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
+  .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+    border: 2px solid #e3e1da; background: #fff; }
+  .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: #e3e1da; }
+  .stages .past::before, .stages .now::before { background: #d9480f; border-color: #d9480f; }
+  .stages .past::before { background: #d9480f center / 7px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2L8 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .stages .past + li::after { background: #d9480f; }
+  .stages .now { color: inherit; font-weight: 600; }
+  .stages .now::before { box-shadow: 0 0 0 3px rgba(217,72,15,.25); }
+  .min .stages { display: none; }
   .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
   .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
   .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
@@ -324,6 +451,8 @@ Improve: ${s.improve}` });
   .you { background: #eef4ff; align-self: flex-end; }
   .live { opacity: .7; font-style: italic; }
   .error { background: #fdecea; align-self: stretch; max-width: 100%; }
+  .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
+  .speak:disabled { opacity: .6; cursor: wait; }
   .actions { display: flex; gap: 8px; padding: 0 12px; }
   .actions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .mic { margin: 10px auto 12px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #d9480f; color: #fff;
@@ -337,13 +466,16 @@ Improve: ${s.improve}` });
   @media (prefers-color-scheme: dark) {
     .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
     header { border-color: #34332f; }
+    .stages li::before { border-color: #34332f; background: #1f1f1d; } .stages li + li::after { background: #34332f; }
+    .stages .past + li::after { background: #d9480f; }
     .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
-    .actions button { background: #1f1f1d; border-color: #34332f; }
+    .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
-  <header><strong>Nischay</strong><span>Hinglish</span>
-    <button id="restart">Start over</button><button id="min" aria-label="Minimise">\u2013</button></header>
+  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+    <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
+  <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
@@ -353,34 +485,58 @@ Improve: ${s.improve}` });
   var feed = $(".feed");
   var actions = $(".actions");
   var mic = $(".mic");
-  function cardEl(c, extra = "") {
+  var languageSelect = $("#language");
+  languageSelect.append(
+    ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label }))
+  );
+  languageSelect.onchange = () => session.setLanguage(languageSelect.value);
+  function cardEl(c, s, extra = "") {
     const el = document.createElement("div");
     el.className = `card ${c.who} ${extra}`;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+    if (c.speak) {
+      const loading = s.voiceLoading === c.text;
+      const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text));
+      b.className = "speak";
+      b.disabled = loading;
+      el.append(b);
+    }
     return el;
   }
   function button(label, onClick) {
     return Object.assign(document.createElement("button"), { textContent: label, onclick: onClick });
   }
   function render(s) {
+    const at = stageOf(s.phase);
+    $(".stages").replaceChildren(
+      ...s.ui.stages.map((label, i) => {
+        const li = Object.assign(document.createElement("li"), {
+          className: i < at ? "past" : i === at ? "now" : "",
+          textContent: label
+        });
+        if (i === at) li.setAttribute("aria-current", "step");
+        return li;
+      })
+    );
     feed.replaceChildren(
-      ...s.cards.map((c) => cardEl(c)),
-      ...s.live ? [cardEl({ who: "you", text: s.live }, "live")] : [],
-      ...s.busy ? [cardEl({ who: "nischay", text: "Soch raha hoon\u2026" })] : []
+      ...s.cards.map((c) => cardEl(c, s)),
+      ...s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : [],
+      ...s.busy ? [cardEl({ who: "nischay", text: s.ui.thinking }, s)] : []
     );
     feed.scrollTop = feed.scrollHeight;
     actions.replaceChildren(
-      ...s.phase === "confirm" && !s.busy ? [button("Haan, sahi hai", session.accept), button("Nahi, fix karo", session.reject)] : [],
-      ...s.phase === "gap" && !s.busy ? [button("Hint do", session.askHint)] : [],
-      ...s.phase === "repeat" ? [button("Play again", session.replay)] : []
+      ...s.phase === "confirm" && !s.busy ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)] : [],
+      ...s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []
     );
+    languageSelect.value = s.language;
+    $("#restart").textContent = s.ui.startOver;
     mic.classList.toggle("on", s.listening);
     mic.setAttribute("aria-pressed", String(s.listening));
     mic.disabled = s.busy;
     mic.replaceChildren(
-      s.listening ? "Sun raha hoon\u2026" : s.busy ? "\u2026" : "Hold to speak",
-      Object.assign(document.createElement("small"), { textContent: "or hold Space" })
+      s.listening ? s.ui.listening : s.busy ? "\u2026" : s.ui.hold,
+      Object.assign(document.createElement("small"), { textContent: s.ui.holdSpace })
     );
   }
   var session = createSession({
@@ -391,7 +547,7 @@ Improve: ${s.improve}` });
   });
   window.addEventListener("message", (e) => {
     if (e.source === window && e.data?.nischay === "pseudocode-failed")
-      session.note({ who: "error", text: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya." });
+      session.note({ who: "error", text: session.state.ui.editorMissing });
   });
   var stop = () => session.micUp();
   mic.addEventListener("pointerdown", () => session.micDown());

@@ -19,7 +19,7 @@ A single coding question the Student is practising (for example Two Sum).
 _Avoid_: Question, challenge, exercise
 
 **Language Mix**:
-The blend of an Indian language and English the Student speaks in, such as Hinglish. Nischay replies to the Student in it; Pseudocode and the Model Explanation are always English.
+The blend of an Indian language and English the Student speaks in, such as Hinglish or Tamil + English. The Student picks it; Nischay replies in it; Pseudocode and the Model Explanation are always English.
 _Avoid_: Vernacular, dialect, native language
 
 **Approach**:
@@ -64,10 +64,14 @@ _Avoid_: Repeat, retry, rehearsal
 A 0–5 rating of one Attempt: covers every step, names complexity, uses connecting words. Accent and small grammar slips never count against it.
 _Avoid_: Score, grade, rating
 
+**Stage**:
+One of the three steps shown at the top: Approach (explain, Gap Questions, Restatement), Interview English (Attempts), Code (the Student writes code from the Pseudocode).
+
 ## Relationships
 
 - A **Problem** has one **Approach** per session; **Follow-ups** and **Corrections** extend it.
 - An **Approach** gets at most two **Gap Questions**; after that, or as soon as the Student is stuck, a **Hint**.
 - A **Hint** is always followed by a **Restatement**; a **Gap Question** never is (it waits for a **Follow-up**).
 - A **Confirmation** of a **Restatement** produces the **Pseudocode** and the **Model Explanation**.
-- Each **Attempt** is scored against the **Model Explanation** and gets one **Explanation Score**.
+- Each **Attempt** is scored against the **Model Explanation** and gets one **Explanation Score**. Saying something that isn't an Attempt ("okay", "what next?") is not scored.
+- A score of 4 or more, or a third scored **Attempt**, moves the session to the Code **Stage**.

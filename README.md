@@ -1,6 +1,6 @@
 # Nischay
 
-Voice-first coding coach for Indian engineering students, as a **Chrome extension on LeetCode**. Explain your approach to a problem out loud in Hinglish; Nischay restates it, writes your logic as pseudocode in LeetCode's editor, shows how to say it in interview English, then scores you when you say it back in English.
+Voice-first coding coach for Indian engineering students, as a **Chrome extension on LeetCode**. Explain your approach to a problem out loud in Hinglish or another Indian language mixed with English (Tamil, Telugu, Kannada, Marathi, Bengali); Nischay restates it, writes your logic as pseudocode in LeetCode's editor, shows how to say it in interview English, then scores you when you say it back in English.
 
 Built for Build for Bharat (Wispr Flow × Scaler), theme: **Inclusive education**.
 
@@ -11,16 +11,18 @@ cp .env.example .env   # optional: add Gemini + Sarvam keys
 docker compose up --build
 ```
 
-This starts the Nischay server, which the extension talks to, and a standalone demo at http://localhost:3000 (Two Sum, same coaching flow). Use **Chrome or Edge** and allow the microphone.
+This starts a standalone demo at http://localhost:3000 (Two Sum, same coaching flow). Use **Chrome or Edge** and allow the microphone.
 Without keys the app still starts and shows its main screen; coaching shows "GEMINI_API_KEY not set".
 
 ### Chrome extension
 
-1. Keep the server running on port 3000 (above, or `npm run dev`).
-2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the [extension/](extension/) folder.
+The extension needs no server: it calls Gemini and Sarvam directly with your own keys ([why](docs/adr/0008-extension-uses-the-users-own-keys.md)).
+
+1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the [extension/](extension/) folder.
+2. The settings page opens. Paste your Gemini API key (required) and Sarvam key (optional). To reopen it, click the Nischay icon in the toolbar.
 3. Open any problem on https://leetcode.com/problems/, e.g. Two Sum. The **Nischay** panel appears bottom-right.
 
-After editing [extension/src/content.ts](extension/src/content.ts), run `cd web && npm run build:extension` and reload the extension.
+After editing [extension/src/](extension/src/) or the shared code in [web/lib/](web/lib/), run `cd web && npm run build:extension` and reload the extension.
 
 ## Use
 

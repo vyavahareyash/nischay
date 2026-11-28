@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
-import { bindSpaceKey, createSession, fetchApi, initialState, type Session } from "@/lib/session";
+import { LANGUAGES, type Language } from "@/lib/languages";
+import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -23,6 +24,7 @@ export default function Home() {
       onChange: setS,
     });
     session.current = ses;
+    setS(ses.state); // the saved language, if any
     const unbind = bindSpaceKey(ses);
     return () => {
       unbind();
@@ -67,18 +69,47 @@ export default function Home() {
       <section className="panel coach">
         <header>
           <strong>Nischay</strong>
-          <span className="chip">Hinglish</span>
+          <select
+            className="chip"
+            aria-label="Language"
+            value={s.language}
+            onChange={(e) => {
+              session.current?.setLanguage(e.target.value as Language);
+              setCode(problem.starter);
+            }}
+          >
+            {Object.entries(LANGUAGES).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l.label}
+              </option>
+            ))}
+          </select>
           <button className="link" onClick={restart}>
-            Start over
+            {s.ui.startOver}
           </button>
         </header>
-        {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+        <ol className="stages">
+          {s.ui.stages.map((label, i) => {
+            const at = stageOf(s.phase);
+            return (
+              <li key={label} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>
+                {label}
+              </li>
+            );
+          })}
+        </ol>
+        {!keySet &&<p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
 
         <div className="feed" ref={feed} aria-live="polite">
           {s.cards.map((c, i) => (
             <div key={i} className={`card ${c.who}`}>
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
+              {c.speak && (
+                <button className="speak" disabled={s.voiceLoading === c.text} onClick={() => session.current?.say(c.text)}>
+                  {s.voiceLoading === c.text ? s.ui.voiceLoading : s.ui.listen}
+                </button>
+              )}
             </div>
           ))}
           {s.live && (
@@ -88,7 +119,7 @@ export default function Home() {
           )}
           {s.busy && (
             <div className="card nischay">
-              <p>Soch raha hoon…</p>
+              <p>{s.ui.thinking}</p>
             </div>
           )}
         </div>
@@ -96,12 +127,11 @@ export default function Home() {
         <div className="actions">
           {s.phase === "confirm" && !s.busy && (
             <>
-              <button onClick={() => session.current?.accept()}>Haan, sahi hai</button>
-              <button onClick={() => session.current?.reject()}>Nahi, fix karo</button>
+              <button onClick={() => session.current?.accept()}>{s.ui.confirmYes}</button>
+              <button onClick={() => session.current?.reject()}>{s.ui.confirmNo}</button>
             </>
           )}
-          {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>Hint do</button>}
-          {s.phase === "repeat" && <button onClick={() => session.current?.replay()}>Play again</button>}
+          {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>{s.ui.askHint}</button>}
         </div>
 
         <button
@@ -114,8 +144,8 @@ export default function Home() {
           onPointerCancel={stop}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {s.listening ? "Sun raha hoon…" : s.busy ? "…" : "Hold to speak"}
-          <small>or hold Space</small>
+          {s.listening ? s.ui.listening : s.busy ? "…" : s.ui.hold}
+          <small>{s.ui.holdSpace}</small>
         </button>
       </section>
     </main>
