@@ -1,4 +1,4 @@
-import { chromium, expect, test } from "@playwright/test";
+import { type BrowserContext, chromium, expect, test } from "@playwright/test";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -43,8 +43,8 @@ const FAKE_LEETCODE = `<!doctype html><title>1. Two Sum - LeetCode</title>
   };
 </script>`;
 
-test("extension on a LeetCode page: voice → Sarvam relay → coach with page Problem → pseudocode in LeetCode's editor", async () => {
-  const ctx = await chromium.launchPersistentContext("", {
+const launch = () =>
+  chromium.launchPersistentContext("", {
     channel: "chromium",
     headless: true,
     args: [
@@ -55,30 +55,38 @@ test("extension on a LeetCode page: voice → Sarvam relay → coach with page P
       `--use-file-for-fake-audio-capture=${toneWav(path.join(tmpdir(), "nischay-tone.wav"))}`,
     ],
   });
+
+const worker = async (ctx: BrowserContext) => ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+
+test("extension on a LeetCode page: voice → Sarvam with the user's key → Gemini with page Problem → pseudocode in LeetCode's editor", async () => {
+  const ctx = await launch();
   try {
-    const coachBodies: any[] = [];
+    await (await worker(ctx)).evaluate(() => (globalThis as any).chrome.storage.local.set({ gemini: "user-gemini", sarvam: "user-sarvam" }));
+    const geminiCalls: { key: string | undefined; body: string }[] = [];
+    const sarvamKeys: (string | undefined)[] = [];
     let audioBytes = 0;
     const spoken: string[] = [];
     await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
-    await ctx.route("http://localhost:3000/api/coach", (r) => {
-      coachBodies.push(r.request().postDataJSON());
-      return r.fulfill({
-        json: {
-          restatement: "Hash map mein complement dhundoge.",
-          move: "restate",
-          message: "",
-          pseudocode: ["Create an empty hash map", "Loop through nums"],
-          interview: "I use a hash map, which is O(n) time.",
-        },
-      });
+    await ctx.route("https://generativelanguage.googleapis.com/**", (r) => {
+      geminiCalls.push({ key: r.request().headers()["x-goog-api-key"], body: r.request().postData() ?? "" });
+      const reply = {
+        restatement: "Hash map mein complement dhundoge.",
+        move: "restate",
+        message: "",
+        pseudocode: ["Create an empty hash map", "Loop through nums"],
+        interview: "I use a hash map, which is O(n) time.",
+      };
+      return r.fulfill({ json: { candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(reply) }] } }] } });
     });
-    await ctx.route("http://localhost:3000/api/transcribe", (r) => {
+    await ctx.route("https://api.sarvam.ai/speech-to-text", (r) => {
+      sarvamKeys.push(r.request().headers()["api-subscription-key"]);
       audioBytes = r.request().postDataBuffer()?.length ?? 0;
-      return r.fulfill({ json: { transcript: "main ek hash map banaunga", language: "hi-IN" } });
+      return r.fulfill({ json: { transcript: "main ek hash map banaunga", language_code: "hi-IN" } });
     });
-    await ctx.route("http://localhost:3000/api/speak", (r) => {
+    await ctx.route("https://api.sarvam.ai/text-to-speech", (r) => {
+      sarvamKeys.push(r.request().headers()["api-subscription-key"]);
       spoken.push(r.request().postDataJSON().text);
-      return r.fulfill({ body: Buffer.from("fake mp3"), contentType: "audio/mpeg" });
+      return r.fulfill({ json: { audios: [Buffer.from("fake mp3").toString("base64")] } });
     });
 
     const page = await ctx.newPage();
@@ -94,11 +102,10 @@ test("extension on a LeetCode page: voice → Sarvam relay → coach with page P
     await expect(panel.locator(".card.you")).toHaveText("main ek hash map banaunga");
     expect(audioBytes).toBeGreaterThan(0);
     await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
-    expect(coachBodies[0]).toMatchObject({
-      step: "understand",
-      transcript: "Student: main ek hash map banaunga",
-      problem: { title: "1. Two Sum", statement: expect.stringContaining("Given an array") },
-    });
+    expect(geminiCalls[0].key).toBe("user-gemini");
+    expect(geminiCalls[0].body).toContain("Student: main ek hash map banaunga");
+    expect(geminiCalls[0].body).toContain("Problem: 1. Two Sum");
+    expect(geminiCalls[0].body).toContain("Given an array");
 
     await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
     await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
@@ -108,6 +115,38 @@ test("extension on a LeetCode page: voice → Sarvam relay → coach with page P
     expect(spoken).toEqual([]); // voice only on request
     await panel.getByRole("button", { name: /Suno/ }).click();
     await expect.poll(() => spoken).toEqual(["I use a hash map, which is O(n) time."]);
+    expect(sarvamKeys).toEqual(["user-sarvam", "user-sarvam"]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("options page: keys saved to memory only when not remembered, removable, and the coach asks for a key when none is set", async () => {
+  const ctx = await launch();
+  try {
+    const sw = await worker(ctx);
+    const page = await ctx.newPage();
+    await page.goto(new URL("options.html", sw.url()).href);
+    const stored = () =>
+      page.evaluate(async () => {
+        const c = (globalThis as any).chrome;
+        return { local: await c.storage.local.get(), session: await c.storage.session.get() };
+      });
+
+    await page.getByLabel(/Gemini API key/).fill(" my-gemini ");
+    await page.getByLabel("Remember on this computer").uncheck();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("status")).toHaveText("Saved.");
+    expect(await stored()).toEqual({ local: {}, session: { gemini: "my-gemini" } });
+
+    await page.getByRole("button", { name: "Remove keys" }).click();
+    await expect(page.getByRole("status")).toHaveText("Keys removed from this browser.");
+    expect(await stored()).toEqual({ local: {}, session: {} });
+
+    const reply = await page.evaluate(() =>
+      (globalThis as any).chrome.runtime.sendMessage({ type: "coach", body: { step: "understand", transcript: "x" } }),
+    );
+    expect(reply).toMatchObject({ ok: false, status: 503, data: { error: expect.stringContaining("Gemini API key") } });
   } finally {
     await ctx.close();
   }

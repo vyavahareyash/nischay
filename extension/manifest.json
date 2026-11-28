@@ -3,7 +3,10 @@
   "name": "Nischay",
   "version": "0.1.0",
   "description": "Explain your LeetCode approach out loud in Hinglish; Nischay writes it as pseudocode and coaches your interview English.",
-  "host_permissions": ["http://localhost:3000/*"],
+  "permissions": ["storage"],
+  "host_permissions": ["https://generativelanguage.googleapis.com/*", "https://api.sarvam.ai/*"],
+  "action": { "default_title": "Nischay settings" },
+  "options_page": "options.html",
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     { "matches": ["https://leetcode.com/problems/*"], "js": ["content.js"] },
