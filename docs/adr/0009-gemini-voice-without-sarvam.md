@@ -1,0 +1,14 @@
+# Gemini transcribes and speaks when there is no Sarvam key
+
+Refines [ADR 0005](0005-sarvam-speech-to-text.md) and [ADR 0008](0008-extension-uses-the-users-own-keys.md). Two keys are a lot to ask of a student installing the extension, and without Sarvam they got the browser's recognition, which mangles Hinglish. A Gemini key (free) can now do all three jobs: coach, transcribe, speak.
+
+Provider rule, the same in the web routes and the extension worker: **Sarvam if its key is set, else Gemini, else the browser.** Both live side by side ([web/lib/sarvam.ts](../../web/lib/sarvam.ts), [web/lib/geminiVoice.ts](../../web/lib/geminiVoice.ts)) with the same signatures, so we can compare quality and keep whichever wins.
+
+- **STT:** the recorded webm/opus clip goes to the coaching model (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`) with a prompt asking for a word-for-word, Roman-script transcript and the DSA terms as hints. ~2 s per clip in a first test.
+- **TTS:** `gemini-3.8-flash-lite-tts` on the `v1beta` API (TTS models aren't on `v1`, the SDK's default), voice `Kore`, Indian English accent asked for in the prompt. Returns WAV. ~4 s for a Model Explanation; `gemini-3.8-flash-tts` took ~8.5 s.
+
+## Consequences
+
+- One free key is enough for the full experience. Sarvam stays the better choice for code-mixed speech in Tamil, Telugu, Kannada, Marathi and Bengali until a side-by-side test says otherwise ([VOICE_TEST.md](../testing/VOICE_TEST.md)).
+- Every utterance is now a Gemini request too: ~9 requests per session instead of ~3, against a free-tier daily limit (reportedly ~500 for Flash-Lite, per project). Fine for one student's key; a shared server key can run out.
+- Gemini returns no detected language, so `language` is `null` in its transcribe reply.

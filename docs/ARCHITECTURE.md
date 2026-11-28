@@ -4,7 +4,7 @@ Nischay has two front ends over one coaching session, and one server that holds 
 
 - **Chrome extension** (the product): a panel on LeetCode problem pages.
 - **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum.
-- **Server** (Next.js): three stateless routes. Sarvam transcribes audio, Gemini coaches, Sarvam speaks the Model Explanation.
+- **Server** (Next.js): three stateless routes. Sarvam transcribes audio, Gemini coaches, Sarvam speaks the Model Explanation. Without a Sarvam key, Gemini also transcribes and speaks ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)).
 
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
@@ -94,7 +94,7 @@ Errors: `503` key not set, `400` bad input, `502` Gemini failure (message passed
 |---|---|---|
 | `GEMINI_API_KEY` | none | Without it the app runs; coaching returns 503 |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Free-tier model names change; set to what AI Studio lists |
-| `SARVAM_API_KEY` | none | Without it, transcripts come from the browser's weaker recognition and the browser voice reads aloud. Costs: [COSTS.md](COSTS.md) |
+| `SARVAM_API_KEY` | none | Without it, Gemini transcribes and speaks ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); with neither key, the browser does. Costs: [COSTS.md](COSTS.md) |
 
 Env is read per request (`dynamic = "force-dynamic"`), so the same image works with or without a key.
 

@@ -27063,12 +27063,62 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
     }
   }
 
-  // lib/sarvam.ts
+  // lib/geminiVoice.ts
   var MAX_BYTES = 5e6;
   var MAX_CHARS = 800;
+  var TTS_MODEL = "gemini-3.8-flash-lite-tts";
   var fail2 = (e) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
-  async function transcribe(audio, language, apiKey) {
+  async function transcribe(audio, language, apiKey, model = DEFAULT_MODEL) {
     if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return { status: 400, data: { error: "bad request" } };
+    const name = isLanguage(language) ? LANGUAGES[language].name : LANGUAGES.hinglish.name;
+    let bin = "";
+    for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
+    try {
+      const res = await new GoogleGenAI2({ apiKey }).models.generateContent({
+        model,
+        contents: [
+          {
+            role: "user",
+            parts: [
+              { inlineData: { mimeType: audio.type.split(";")[0] || "audio/webm", data: btoa(bin) } },
+              {
+                text: `Transcribe this speech word for word. The speaker mixes ${name}, explaining a coding solution.
+Write everything in Roman (Latin) script, never native script: Indian-language words transliterated the way people type them in chat (e.g. "main ek hash map banaunga"), English words in normal English spelling.
+Technical terms likely to appear: ${DSA_TERMS.join(", ")}.
+Do not translate, fix grammar, or add anything. Output only the transcript; if there is no speech, output nothing.`
+              }
+            ]
+          }
+        ]
+      });
+      return { status: 200, data: { transcript: (res.text ?? "").trim(), language: null } };
+    } catch (e) {
+      return fail2(e);
+    }
+  }
+  async function speak(text, apiKey) {
+    const t = typeof text === "string" ? text.trim() : "";
+    if (!t || t.length > MAX_CHARS) return { status: 400, data: { error: "bad request" } };
+    try {
+      const res = await new GoogleGenAI2({ apiKey, apiVersion: "v1beta" }).models.generateContent({
+        model: TTS_MODEL,
+        contents: `Say in a warm, clear Indian English accent, like a friendly senior engineer: ${t}`,
+        config: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } }
+      });
+      const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
+      if (!part?.data) return { status: 502, data: { error: "Gemini returned no audio" } };
+      return { status: 200, audio: part.data, type: part.mimeType ?? "audio/wav" };
+    } catch (e) {
+      return fail2(e);
+    }
+  }
+
+  // lib/sarvam.ts
+  var MAX_BYTES2 = 5e6;
+  var MAX_CHARS2 = 800;
+  var fail3 = (e) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
+  async function transcribe2(audio, language, apiKey) {
+    if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES2) return { status: 400, data: { error: "bad request" } };
     const form = new FormData();
     const type = audio.type.split(";")[0] || "audio/webm";
     form.append("file", new Blob([audio], { type }), `speech.${type.split("/")[1]}`);
@@ -27086,12 +27136,12 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
       if (!r.ok) return { status: 502, data: { error: d?.error?.message ?? `Sarvam ${r.status}` } };
       return { status: 200, data: { transcript: d.transcript ?? "", language: d.language_code ?? null } };
     } catch (e) {
-      return fail2(e);
+      return fail3(e);
     }
   }
-  async function speak(text, apiKey) {
+  async function speak2(text, apiKey) {
     const t = typeof text === "string" ? text.trim() : "";
-    if (!t || t.length > MAX_CHARS) return { status: 400, data: { error: "bad request" } };
+    if (!t || t.length > MAX_CHARS2) return { status: 400, data: { error: "bad request" } };
     try {
       const r = await fetch("https://api.sarvam.ai/text-to-speech", {
         method: "POST",
@@ -27107,9 +27157,9 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
       const d = await r.json().catch(() => ({}));
       const audio = d.audios?.[0];
       if (!r.ok || !audio) return { status: 502, data: { error: d?.error?.message ?? `Sarvam ${r.status}` } };
-      return { status: 200, audio };
+      return { status: 200, audio, type: "audio/mpeg" };
     } catch (e) {
-      return fail2(e);
+      return fail3(e);
     }
   }
 
@@ -27135,14 +27185,15 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
       return { ok: r.status === 200, ...r };
     }
     if (msg.type === "transcribe") {
-      if (!k.sarvam) return { ok: false, status: 503, data: {} };
-      const r = await transcribe(await (await fetch(msg.audio)).blob(), msg.language, k.sarvam);
+      if (!k.sarvam && !k.gemini) return { ok: false, status: 503, data: {} };
+      const audio = await (await fetch(msg.audio)).blob();
+      const r = k.sarvam ? await transcribe2(audio, msg.language, k.sarvam) : await transcribe(audio, msg.language, k.gemini);
       return { ok: r.status === 200, ...r };
     }
     if (msg.type === "speak") {
-      if (!k.sarvam) return { ok: false, status: 503 };
-      const r = await speak(msg.text, k.sarvam);
-      return r.audio ? { ok: true, status: 200, audio: `data:audio/mpeg;base64,${r.audio}` } : { ok: false, status: r.status };
+      if (!k.sarvam && !k.gemini) return { ok: false, status: 503 };
+      const r = k.sarvam ? await speak2(msg.text, k.sarvam) : await speak(msg.text, k.gemini);
+      return r.audio ? { ok: true, status: 200, audio: `data:${r.type};base64,${r.audio}` } : { ok: false, status: r.status };
     }
     return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };
   }
