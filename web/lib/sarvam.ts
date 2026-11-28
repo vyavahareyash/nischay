@@ -38,7 +38,7 @@ export async function transcribe(audio: unknown, language: unknown, apiKey: stri
 }
 
 // On success `audio` is base64 MP3; otherwise `data` holds the error.
-export async function speak(text: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string }> {
+export async function speak(text: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
   const t = typeof text === "string" ? text.trim() : "";
   if (!t || t.length > MAX_CHARS) return { status: 400, data: { error: "bad request" } };
 
@@ -57,7 +57,7 @@ export async function speak(text: unknown, apiKey: string): Promise<{ status: nu
     const d = await r.json().catch(() => ({}));
     const audio = d.audios?.[0];
     if (!r.ok || !audio) return { status: 502, data: { error: d?.error?.message ?? `Sarvam ${r.status}` } };
-    return { status: 200, audio };
+    return { status: 200, audio, type: "audio/mpeg" };
   } catch (e) {
     return fail(e);
   }

@@ -19,7 +19,7 @@ Without keys the app still starts and shows its main screen; coaching shows "GEM
 The extension needs no server: it calls Gemini and Sarvam directly with your own keys ([why](docs/adr/0008-extension-uses-the-users-own-keys.md)).
 
 1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the [extension/](extension/) folder.
-2. The settings page opens. Paste your Gemini API key (required) and Sarvam key (optional). To reopen it, click the Nischay icon in the toolbar.
+2. The settings page opens. Paste your Gemini API key (required; enough on its own) and Sarvam key (optional, for Indian-language speech). To reopen it, click the Nischay icon in the toolbar.
 3. Open any problem on https://leetcode.com/problems/, e.g. Two Sum. The **Nischay** panel appears bottom-right.
 
 After editing [extension/src/](extension/src/) or the shared code in [web/lib/](web/lib/), run `cd web && npm run build:extension` and reload the extension.
@@ -37,7 +37,7 @@ After editing [extension/src/](extension/src/) or the shared code in [web/lib/](
 |---|---|
 | `GEMINI_API_KEY` | Gemini API key (free tier works) |
 | `GEMINI_MODEL` | Model name, default `gemini-3.5-flash-lite` |
-| `SARVAM_API_KEY` | Sarvam key: accurate Hinglish transcripts and a natural Indian English voice (optional; falls back to the browser's) |
+| `SARVAM_API_KEY` | Sarvam key: speech-to-text and voice built for Indian languages (optional; without it Gemini does both, [ADR 0009](docs/adr/0009-gemini-voice-without-sarvam.md)) |
 
 ## Docs
 
@@ -46,6 +46,7 @@ After editing [extension/src/](extension/src/) or the shared code in [web/lib/](
 - [docs/COSTS.md](docs/COSTS.md): what each session costs in speech-to-text and text-to-speech
 - [docs/adr/](docs/adr/): why it's built this way
 - [docs/testing/VOICE_TEST.md](docs/testing/VOICE_TEST.md): lines to read aloud to test with your real voice
+- [docs/testing/STT_COMPARISON.md](docs/testing/STT_COMPARISON.md): Sarvam vs Gemini speech-to-text, and how to re-run it (`npm run compare:stt`)
 - [docs/round-1/](docs/round-1/): Round 1 submissions (idea, builder prompt, impact)
 - [docs/research/](docs/research/): background research on the problem
 

@@ -279,7 +279,7 @@ export function createSession(host: Host) {
     try {
       const r = await host.api.transcribe(blob, state.language);
       if (r.status === 502) {
-        console.warn("Sarvam transcription failed:", r.data?.error);
+        console.warn("Transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
         if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
         warnedFallback = true;

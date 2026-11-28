@@ -1,10 +1,11 @@
 # Architecture
 
-Nischay has two front ends over one coaching session, and one server that holds every key:
+Nischay has two front ends over one coaching session:
 
-- **Chrome extension** (the product): a panel on LeetCode problem pages.
-- **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum.
-- **Server** (Next.js): three stateless routes. Sarvam transcribes audio, Gemini coaches, Sarvam speaks the Model Explanation.
+- **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker calls Gemini and Sarvam directly with the user's own keys; no Nischay server ([ADR 0008](adr/0008-extension-uses-the-users-own-keys.md)).
+- **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum, through three stateless Next.js routes that hold the server's keys.
+
+Both call the same shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
@@ -13,37 +14,44 @@ flowchart LR
   subgraph LC["leetcode.com tab"]
     Panel["content.js\npanel + session.ts"] -- "postMessage" --> MW["main-world.js\nwindow.monaco"]
   end
-  Panel -- "chrome.runtime message" --> BG["background.js\nrelay"]
+  Panel -- "chrome.runtime message" --> BG["background.js\nuser's own keys"]
   subgraph Web["localhost:3000 (web app)"]
-    Page["page.tsx + session.ts"]
+    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nserver's keys"]
   end
-  BG --> API
-  Page --> API
-  subgraph API["Next.js server"]
-    T["/api/transcribe"] --> SarvamSTT["Sarvam STT\nsaaras:v4 translit"]
-    C["/api/coach"] --> Gemini["Gemini"]
-    S["/api/speak"] --> SarvamTTS["Sarvam TTS\nbulbul:v4-flash"]
+  BG --> Lib
+  API --> Lib
+  subgraph Lib["web/lib (shared)"]
+    Coach["coach.ts"]
+    Voice["voice.ts\nSarvam, then Gemini"] --> Sarvam["sarvam.ts\nsaaras:v4 · bulbul:v4-flash"]
+    Voice --> GV["geminiVoice.ts"]
   end
+  Coach --> Gemini["Gemini API"]
+  GV --> Gemini
+  Sarvam --> SarvamAPI["Sarvam API"]
 ```
 
 While the mic is held, browser recognition shows a live preview and the audio is recorded; the mic button turns "on" only once recording has actually started. On release:
 
-- **Silence and taps never reach Sarvam.** A hold under 300 ms, or a clip whose peak loudness stays under room-noise level, is not sent (Sarvam bills per second). The Student gets one friendly line ("hold the mic while speaking" or "speak a little closer"), not an error.
-- Otherwise the Sarvam transcript becomes the Student's words. If Sarvam has no key, fails, or hears nothing, the preview text is used instead; a failure shows one soft note per session and is logged to the console.
+- **Silence and taps are never sent.** A hold under 300 ms, or a clip whose peak loudness stays under room-noise level, is not sent (Sarvam bills per second). The Student gets one friendly line ("hold the mic while speaking" or "speak a little closer"), not an error.
+- Otherwise the transcript (Sarvam, else Gemini) becomes the Student's words. If there is no key, both fail, or nothing is heard, the preview text is used instead; a failure shows one soft note per session and is logged to the console.
 
 ## Pieces
 
 | File | Role |
 |---|---|
-| [web/lib/session.ts](../web/lib/session.ts) | The coaching session, framework-free: phase machine, mic + recording, Sarvam/browser fallbacks, cached voice output, Space-to-talk |
+| [web/lib/session.ts](../web/lib/session.ts) | The coaching session, framework-free: phase machine, mic + recording, transcription/browser fallbacks, cached voice output, Space-to-talk |
+| [web/lib/coach.ts](../web/lib/coach.ts) | Validates coach input (incl. the client's Problem, length-capped), holds the prompts and JSON schemas, calls Gemini |
+| [web/lib/sarvam.ts](../web/lib/sarvam.ts) | Sarvam speech-to-text (DSA terms as `keyterms`) and Model Explanation voice (MP3); refuses text over 800 chars to cap cost |
+| [web/lib/geminiVoice.ts](../web/lib/geminiVoice.ts) | The same two calls on Gemini; voice is WAV |
+| [web/lib/voice.ts](../web/lib/voice.ts) | Picks the provider: Sarvam, then Gemini when there's no Sarvam key or Sarvam fails |
 | [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor, card feed; renders session state |
+| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: wrap the shared modules with the server's env keys |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
 | [extension/main-world.js](../extension/main-world.js) | Runs in LeetCode's JS world; inserts Pseudocode comments above the student's code in the solution editor |
-| [extension/background.js](../extension/background.js) | Relays panel calls to the server (`SERVER` constant); audio passed as data URLs |
-| [web/app/api/coach/route.ts](../web/app/api/coach/route.ts) | Validates input (incl. the client's Problem, length-capped), holds the prompts and JSON schemas, calls Gemini |
-| [web/app/api/transcribe/route.ts](../web/app/api/transcribe/route.ts) | Forwards recorded audio to Sarvam with common DSA terms as `keyterms`; keeps the Sarvam key server-side |
-| [web/app/api/speak/route.ts](../web/app/api/speak/route.ts) | Turns the Model Explanation into Sarvam speech (MP3); refuses text over 800 chars to cap cost |
+| [extension/src/background.ts](../extension/src/background.ts) → `background.js` | Wraps the shared modules with the user's keys from `chrome.storage`; audio passed as data URLs |
+| [extension/options.html](../extension/options.html) | Where the user enters their keys (opened on install and from the toolbar icon) |
+| [web/scripts/compare-stt.mts](../web/scripts/compare-stt.mts) | `npm run compare:stt`: Sarvam vs Gemini transcripts on the same clips ([STT_COMPARISON.md](testing/STT_COMPARISON.md)) |
 | [web/lib/problem.ts](../web/lib/problem.ts) | The web demo's **Problem** (Two Sum) and the DSA terms used as speech hints |
 | [docker-compose.yml](../docker-compose.yml), [web/Dockerfile](../web/Dockerfile) | One-command start; `.env` is optional |
 
@@ -75,16 +83,16 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 
-`POST /api/transcribe`: multipart fields `audio` (≤ 5 MB) and optional `language` (a Language Mix key, sent to Sarvam as a hint) → `{ transcript, language }`. `503` key not set, `400` bad input, `502` Sarvam failure. The page treats any non-200 as "use the browser transcript".
+`POST /api/transcribe`: multipart fields `audio` (≤ 5 MB) and optional `language` (a Language Mix key, sent as a hint) → `{ transcript, language }` (`language` is `null` from Gemini). `503` no Sarvam or Gemini key, `400` bad input, `502` provider failure. The page treats any non-200 as "use the browser transcript".
 
-`POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg`. Same error codes. Voice plays only when the Student taps the listen button on a card; the page caches audio per text in memory, so replays are free, and uses the browser voice on any failure.
+`POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg` (Sarvam) or `audio/wav` (Gemini). Same error codes. Voice plays only when the Student taps the listen button on a card; the page caches audio per text in memory, so replays are free, and uses the browser voice on any failure.
 
 `POST /api/coach`
 
 | step | request | response |
 |---|---|---|
 | `understand` | `{ transcript, questions_asked, problem?, language? }` (the conversation about the Approach; `problem` = `{ title, statement }` from LeetCode, else the demo) | `{ move: question\|hint\|restate\|confirmed\|rejected, message, restatement, pseudocode[], interview }` |
-| `score` | `{ transcript, reference }` (Attempt, Model Explanation) | `{ score 0–5, strength, improve }` |
+| `score` | `{ transcript, reference }` (Attempt, Model Explanation) | `{ attempt, score 0–5, strength, improve }` (`attempt` false for "okay", "what next?": not scored) |
 
 Errors: `503` key not set, `400` bad input, `502` Gemini failure (message passed through and shown as an error card). Inputs are length-capped (8000 / 2000 chars). The client's Problem is capped (200 / 6000 chars) and only used inside the prompt.
 
@@ -94,7 +102,7 @@ Errors: `503` key not set, `400` bad input, `502` Gemini failure (message passed
 |---|---|---|
 | `GEMINI_API_KEY` | none | Without it the app runs; coaching returns 503 |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Free-tier model names change; set to what AI Studio lists |
-| `SARVAM_API_KEY` | none | Without it, transcripts come from the browser's weaker recognition and the browser voice reads aloud. Costs: [COSTS.md](COSTS.md) |
+| `SARVAM_API_KEY` | none | Without it, Gemini transcribes and speaks ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); with neither key, the browser does. Costs: [COSTS.md](COSTS.md) |
 
 Env is read per request (`dynamic = "force-dynamic"`), so the same image works with or without a key.
 
@@ -102,5 +110,5 @@ Env is read per request (`dynamic = "force-dynamic"`), so the same image works w
 
 - One utterance is at most 28 s (Sarvam's sync limit is 30 s). See [ADR 0005](adr/0005-sarvam-speech-to-text.md).
 - The live preview and no-key fallback use browser recognition, which works only in Chromium browsers and is poor at Hinglish.
-- One Problem, one Language Mix chip (fixed to Hinglish), no persistence. See [ADR 0003](adr/0003-no-persistence.md).
-- Gemini free-tier rate limits cap concurrent demo users. See [ADR 0002](adr/0002-gemini-one-call-per-step.md).
+- No persistence: a session lives in the page. See [ADR 0003](adr/0003-no-persistence.md).
+- Gemini free-tier rate limits cap concurrent demo users. See [ADR 0002](adr/0002-gemini-one-call-per-step.md). Without a Sarvam key every utterance is a Gemini call too, and Gemini voice allows only 10 requests a day per project ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)).

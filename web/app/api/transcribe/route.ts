@@ -1,11 +1,10 @@
-import { transcribe } from "@/lib/sarvam";
+import { transcribe } from "@/lib/voice";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
-  const apiKey = process.env.SARVAM_API_KEY;
-  if (!apiKey) return Response.json({ error: "SARVAM_API_KEY not set" }, { status: 503 });
   const data = await req.formData().catch(() => null);
-  const r = await transcribe(data?.get("audio"), data?.get("language"), apiKey);
+  const keys = { sarvam: process.env.SARVAM_API_KEY, gemini: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined };
+  const r = await transcribe(data?.get("audio"), data?.get("language"), keys);
   return Response.json(r.data, { status: r.status });
 }

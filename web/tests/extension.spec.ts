@@ -121,6 +121,56 @@ test("extension on a LeetCode page: voice → Sarvam with the user's key → Gem
   }
 });
 
+for (const c of [
+  { name: "only a Gemini key: no Sarvam call", keys: { gemini: "user-gemini" }, expected: ["stt user-gemini", "coach", "tts user-gemini"] },
+  {
+    name: "Sarvam out of credit (402)",
+    keys: { gemini: "user-gemini", sarvam: "user-sarvam" },
+    expected: ["sarvam", "stt user-gemini", "coach", "sarvam", "tts user-gemini"],
+  },
+])
+test(`extension, ${c.name}: Gemini transcribes and speaks`, async () => {
+  const ctx = await launch();
+  try {
+    await (await worker(ctx)).evaluate((keys) => (globalThis as any).chrome.storage.local.set(keys), c.keys);
+    const calls: string[] = [];
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
+    await ctx.route("https://api.sarvam.ai/**", (r) => (calls.push("sarvam"), r.fulfill({ status: 402, json: { error: { message: "Insufficient credits" } } })));
+    await ctx.route("https://generativelanguage.googleapis.com/**", (r) => {
+      const url = r.request().url();
+      const body = r.request().postData() ?? "";
+      const text = (t: string) => r.fulfill({ json: { candidates: [{ content: { role: "model", parts: [{ text: t }] } }] } });
+      if (url.includes("-tts:")) {
+        calls.push(`tts ${r.request().headers()["x-goog-api-key"]}`);
+        const audio = { inlineData: { mimeType: "audio/wav", data: Buffer.from("fake wav").toString("base64") } };
+        return r.fulfill({ json: { candidates: [{ content: { role: "model", parts: [audio] } }] } });
+      }
+      if (body.includes("Transcribe this speech")) {
+        calls.push(`stt ${r.request().headers()["x-goog-api-key"]}`);
+        return text("main ek hash map banaunga");
+      }
+      calls.push("coach");
+      return text(JSON.stringify({ move: "restate", message: "", restatement: "Hash map.", pseudocode: ["Make a hash map"], interview: "I use a hash map." }));
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    await expect(panel.getByText("Problem samajh aaya?")).toBeVisible();
+    await page.keyboard.down("Space");
+    await expect(panel.locator(".mic.on")).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.keyboard.up("Space");
+
+    await expect(panel.locator(".card.you")).toHaveText("main ek hash map banaunga");
+    await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
+    await panel.getByRole("button", { name: /Suno/ }).click();
+    await expect.poll(() => calls).toEqual(c.expected);
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("options page: keys saved to memory only when not remembered, removable, and the coach asks for a key when none is set", async () => {
   const ctx = await launch();
   try {

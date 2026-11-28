@@ -261,7 +261,7 @@ Improve: ${s.improve}` });
       try {
         const r = await host2.api.transcribe(blob, state.language);
         if (r.status === 502) {
-          console.warn("Sarvam transcription failed:", r.data?.error);
+          console.warn("Transcription failed:", r.data?.error);
           if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
           warnedFallback = true;
         }
