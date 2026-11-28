@@ -2,12 +2,14 @@
   "name": "web",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "test": "playwright test",
     "build:extension": "esbuild ../extension/src/content.ts ../extension/src/background.ts --bundle --format=iife --target=chrome120 --outdir=../extension",
+    "brand": "node scripts/brand.mjs",
     "compare:stt": "esbuild scripts/compare-stt.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.compare-stt.mjs --log-level=warning && node --env-file=../.env scripts/.compare-stt.mjs"
   },
   "dependencies": {

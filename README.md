@@ -1,68 +1,79 @@
-# Nischay
+<p align="center">
+  <img src=".github/banner.svg" width="100%" alt="Nischay. A student explains the Two Sum approach out loud in Hinglish, then Tamil and English, then Bengali and English; each time the same pseudocode appears in the code editor. Think in your language. Interview in English.">
+</p>
 
-Voice-first coding coach for Indian engineering students, as a **Chrome extension on LeetCode**. Explain your approach to a problem out loud in Hinglish or another Indian language mixed with English (Tamil, Telugu, Kannada, Marathi, Bengali); Nischay restates it, writes your logic as pseudocode in LeetCode's editor, shows how to say it in interview English, then scores you when you say it back in English.
+<p>
+  <a href="#install"><img src=".github/button-install.svg" height="44" alt="Add to Chrome"></a>&nbsp;
+  <a href="#web-demo-and-development"><img src=".github/button-demo.svg" height="44" alt="Try the web demo"></a>
+</p>
 
-Built for Build for Bharat (Wispr Flow × Scaler), theme: **Inclusive education**.
+Free and open source · Chrome or Edge · bring your own Gemini key (the free tier works)
 
-## Run
+**Nischay** is a voice coach for coding interviews, built for students who think in their own language. Open a problem, hold the mic and explain your approach the way you'd explain it to a friend, in Hinglish, Tanglish or any mix. Nischay restates what it heard, writes your logic as pseudocode in the editor, shows you how to say it in interview English, then scores you when you say it back.
+
+**निश्चय · நிச்சயம் · నిశ్చయం · ನಿಶ್ಚಯ · নিশ্চয় · nischay**
+
+The word is the same in nearly every language Nischay speaks. It means determination, and the certainty that comes with it. You bring the determination; Nischay helps you get from *I think* to *I'm sure*.
+
+<img src=".github/divider-hi.svg" width="100%" alt="">
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/steps-dark.svg">
+  <img src=".github/steps-light.svg" width="100%" alt="1. Explain your approach out loud, in any language mix. 2. It restates what it heard. Say Haan, or say what to fix. A gap in your logic gets one question back. 3. Your approach lands in the code editor as pseudocode comments. 4. Hear the interview-English version, say it back, and get a score with one strength and one fix.">
+</picture>
+
+<img src=".github/divider-ta.svg" width="100%" alt="">
+
+## Languages
+
+Talk the way you think. Mix English in wherever it comes naturally; nobody explains a hashmap in pure Tamil.
+
+| Language | Sounds like |
+|---|---|
+| Hinglish | *"Pehle ek hashmap banayenge…"* |
+| Marathi + English | *"Aadhi ek hashmap banvuya…"* |
+| Tamil + English | *"Mudhalla oru hashmap create pannuvom…"* |
+| Telugu + English | *"Mundu oka hashmap create cheddam…"* |
+| Kannada + English | *"Modalu ondu hashmap create maadona…"* |
+| Bengali + English | *"Prothome ekta hashmap banabo…"* |
+| English | *"First, I'll create a hashmap…"* |
+
+Speech recognition and voice use [Sarvam](https://www.sarvam.ai/), built for Indian languages, when you add a Sarvam key. With only a Gemini key, Gemini does both.
+
+<img src=".github/divider-te.svg" width="100%" alt="">
+
+## Install
+
+Works on LeetCode today. More platforms are coming.
+
+1. Download this repository (**Code › Download ZIP**) and unzip it.
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the [extension/](extension/) folder.
+3. Paste a [Gemini API key](https://aistudio.google.com/apikey). A Sarvam key is optional and improves Indian-language speech.
+4. Open any problem on [LeetCode](https://leetcode.com/problems/two-sum/). The Nischay panel appears bottom-right.
+
+<img src=".github/divider-kn.svg" width="100%" alt="">
+
+## Privacy
+
+There's no Nischay server. The extension calls Google and Sarvam directly with your own keys. Keys live in Chrome's extension storage, out of the page's reach. Tick **Remember on this computer** to keep them; otherwise they're forgotten when Chrome closes.
+
+<img src=".github/divider-bn.svg" width="100%" alt="">
+
+## Web demo and development
 
 ```bash
-cp .env.example .env   # optional: add Gemini + Sarvam keys
+cp .env.example .env    # add your Gemini key
 docker compose up --build
 ```
 
-This starts a standalone demo at http://localhost:3000 (Two Sum, same coaching flow). Use **Chrome or Edge** and allow the microphone.
-Without keys the app still starts and shows its main screen; coaching shows "GEMINI_API_KEY not set".
+A standalone demo runs at `localhost:3000` with the same coaching flow on Two Sum. Setup without Docker, environment variables, tests and the architecture docs are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-### Chrome extension
+<img src=".github/divider-en.svg" width="100%" alt="">
 
-The extension needs no server: it calls Gemini and Sarvam directly with your own keys ([why](docs/adr/0008-extension-uses-the-users-own-keys.md)).
+## Credits
 
-1. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the [extension/](extension/) folder.
-2. The settings page opens. Paste your Gemini API key (required; enough on its own) and Sarvam key (optional, for Indian-language speech). To reopen it, click the Nischay icon in the toolbar.
-3. Open any problem on https://leetcode.com/problems/, e.g. Two Sum. The **Nischay** panel appears bottom-right.
+Speech by [Sarvam](https://www.sarvam.ai/) and [Gemini](https://ai.google.dev/). Released under the [MIT license](LICENSE).
 
-After editing [extension/src/](extension/src/) or the shared code in [web/lib/](web/lib/), run `cd web && npm run build:extension` and reload the extension.
-
-## Use
-
-1. Hold the mic button (or Space) and explain how you'd solve Two Sum, in any Hindi/English mix.
-2. Nischay restates it ("Maine yeh samjha"). Say or tap **Haan** to confirm, or say what to fix. If your logic has a gap, it asks one question instead.
-3. Your approach appears as pseudocode comments in the editor, and the interview-English version is read aloud.
-4. Say it back in English and get a score out of 5 with one strength and one thing to improve.
-
-## Environment
-
-| Variable | Purpose |
-|---|---|
-| `GEMINI_API_KEY` | Gemini API key (free tier works) |
-| `GEMINI_MODEL` | Model name, default `gemini-3.5-flash-lite` |
-| `SARVAM_API_KEY` | Sarvam key: speech-to-text and voice built for Indian languages (optional; without it Gemini does both, [ADR 0009](docs/adr/0009-gemini-voice-without-sarvam.md)) |
-
-## Docs
-
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit, session flow, API contract
-- [GLOSSARY.md](GLOSSARY.md): the domain language (Approach, Restatement, Model Explanation…)
-- [docs/COSTS.md](docs/COSTS.md): what each session costs in speech-to-text and text-to-speech
-- [docs/adr/](docs/adr/): why it's built this way
-- [docs/testing/VOICE_TEST.md](docs/testing/VOICE_TEST.md): lines to read aloud to test with your real voice
-- [docs/testing/STT_COMPARISON.md](docs/testing/STT_COMPARISON.md): Sarvam vs Gemini speech-to-text, and how to re-run it (`npm run compare:stt`)
-- [docs/round-1/](docs/round-1/): Round 1 submissions (idea, builder prompt, impact)
-- [docs/research/](docs/research/): background research on the problem
-
-## Dev
-
-```bash
-cp .env.example .env   # once, then add your key
-cd web && npm install
-npm run dev            # reads the repo-root .env
-```
-
-## Test
-
-```bash
-cd web && npx playwright install chromium   # once
-npm test
-```
-
-End-to-end tests in [web/tests/](web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching) and the extension on a stand-in LeetCode page (real LeetCode blocks automated browsers). Real Hinglish speech, real LeetCode, and Gemini output need a manual run: [docs/testing/VOICE_TEST.md](docs/testing/VOICE_TEST.md).
+<sub>Most students in India solve problems in one language and are interviewed in another. Nischay is for the space between.</sub>
