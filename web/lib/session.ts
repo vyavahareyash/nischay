@@ -1,15 +1,26 @@
 // The coaching session (phases, mic, transcription, voice), framework-free so the web page and the
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
+import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
 
 export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean };
 export type Phase = "explain" | "gap" | "confirm" | "repeat";
 export type Problem = { title: string; statement: string };
 // voiceLoading: the text whose voice is being fetched, so its card shows a loading button
-export type State = { cards: Card[]; phase: Phase; live: string; listening: boolean; busy: boolean; voiceLoading: string | null };
-// move: ask one Gap Question, give a Hint (then restate), or restate directly
+export type State = {
+  cards: Card[];
+  phase: Phase;
+  live: string;
+  listening: boolean;
+  busy: boolean;
+  voiceLoading: string | null;
+  language: Language;
+  ui: Ui; // every fixed line the Student sees: their Language Mix if it has a reviewed set, else English
+};
+// move: ask one Gap Question, give a Hint (then restate), or restate directly. After a Restatement,
+// "confirmed"/"rejected" mean the Student's reply was only a yes/no, in whatever language.
 type Understanding = {
-  move: "question" | "hint" | "restate";
+  move: "question" | "hint" | "restate" | "confirmed" | "rejected";
   message: string;
   restatement: string;
   pseudocode: string[];
@@ -19,7 +30,7 @@ type Reply = { ok: boolean; status: number; data: any };
 
 export type Api = {
   coach(body: object): Promise<Reply>;
-  transcribe(audio: Blob): Promise<Reply>;
+  transcribe(audio: Blob, language: Language): Promise<Reply>;
   speak(text: string): Promise<Blob | null>;
 };
 
@@ -32,20 +43,26 @@ export type Host = {
 
 export type Session = ReturnType<typeof createSession>;
 
-const GREETING: Card = {
-  who: "nischay",
-  text: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
-};
-export const initialState: State = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false, voiceLoading: null };
+const freshState = (language: Language): State => ({
+  cards: [{ who: "nischay", text: uiFor(language).greeting }],
+  phase: "explain",
+  live: "",
+  listening: false,
+  busy: false,
+  voiceLoading: null,
+  language,
+  ui: uiFor(language),
+});
+export const initialState = freshState(DEFAULT_LANGUAGE);
 
-const YES = /^(haan|han|ha|yes|yeah|sahi|correct|theek)\b/i;
-const NO = /^(nahi|nahin|nah|no)\b/i;
+// The chosen language lives in the browser only (ADR 0003, ADR 0007).
+const LANGUAGE_KEY = "nischay.language";
+
 const MAX_UTTERANCE_MS = 28_000; // Sarvam's sync API takes ≤ 30 s
 const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~300 ms)
 // Peak RMS (0–1) below this is room noise, not speech. Chrome's auto-gain puts speech around 0.05–0.3.
 const SPEECH_LEVEL = 0.015;
 export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never questioned in a loop
-export const HINT_REQUEST = "Hint do";
 
 export const fetchApi = (base = ""): Api => ({
   async coach(body) {
@@ -56,9 +73,10 @@ export const fetchApi = (base = ""): Api => ({
     });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
-  async transcribe(audio) {
+  async transcribe(audio, language) {
     const body = new FormData();
     body.append("audio", audio);
+    body.append("language", language);
     const r = await fetch(`${base}/api/transcribe`, { method: "POST", body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
@@ -103,7 +121,12 @@ function browserSay(text: string) {
 }
 
 export function createSession(host: Host) {
-  let state = initialState;
+  // Not announced via onChange here: hosts read session.state once it exists.
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(LANGUAGE_KEY);
+  } catch {}
+  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
@@ -116,6 +139,14 @@ export function createSession(host: Host) {
     host.onChange(state);
   };
   const add = (c: Card) => set({ cards: [...state.cards, c] });
+
+  function setLanguage(l: Language) {
+    if (!isLanguage(l)) return;
+    try {
+      localStorage.setItem(LANGUAGE_KEY, l);
+    } catch {} // private window etc.: the choice just isn't remembered
+    reset(l);
+  }
 
   // ---- voice output, only on the Student's request: Sarvam, cached per text in memory for the tab's
   // lifetime so replaying any card isn't billed twice; browser voice as fallback
@@ -157,7 +188,7 @@ export function createSession(host: Host) {
   async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
     set({ busy: true });
     try {
-      const r = await host.api.coach({ ...body, problem });
+      const r = await host.api.coach({ ...body, problem, language: state.language });
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
       return r.data;
     } catch (e) {
@@ -175,6 +206,10 @@ export function createSession(host: Host) {
       questions_asked: questionsAsked,
     });
     if (!u) return;
+    if (state.phase === "confirm" && understood) {
+      if (u.move === "confirmed") return accept(); // keeps the Pseudocode the Student just agreed to
+      if (u.move === "rejected") return reject();
+    }
     understood = u;
     if (u.move === "question" && u.message && questionsAsked < MAX_GAP_QUESTIONS) {
       questionsAsked++;
@@ -183,24 +218,24 @@ export function createSession(host: Host) {
       return set({ phase: "gap" });
     }
     // A Hint, or a question past the cap: say it, then move on to the Restatement either way.
-    if (u.move !== "restate" && u.message) {
+    if ((u.move === "hint" || u.move === "question") && u.message) {
       turns.push(`Nischay (hint): ${u.message}`);
-      add({ who: "nischay", title: u.move === "hint" ? "Hint" : undefined, text: u.message });
+      add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : undefined, text: u.message });
     }
     turns.push(`Nischay (restatement): ${u.restatement}`);
-    add({ who: "nischay", title: "Maine yeh samjha", text: `${u.restatement}\n\nSahi hai? "Haan" ya "nahi" bolo.` });
+    add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}\n\n${state.ui.confirmAsk}` });
     set({ phase: "confirm" });
   }
 
   function accept() {
     if (!understood) return;
     host.writePseudocode(understood.pseudocode);
-    add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview, speak: true });
-    add({ who: "nischay", text: "Ab tum English mein bolo. Mic dabao aur same approach explain karo." });
+    add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
+    add({ who: "nischay", text: state.ui.nowYou });
     set({ phase: "repeat" });
   }
 
-  const reject = () => add({ who: "nischay", text: "Kaunsa part galat hai? Bas woh part bolo." });
+  const reject = () => add({ who: "nischay", text: state.ui.whichPart });
 
   async function hear(text: string) {
     add({ who: "you", text });
@@ -215,9 +250,8 @@ export function createSession(host: Host) {
       return understand();
     }
     if (state.phase === "confirm") {
-      if (YES.test(text)) return accept();
-      if (NO.test(text) && text.split(/\s+/).length < 3) return reject();
-      turns.push(`Student (correction): ${text}`);
+      // yes, no, or a correction, in any language: the coach decides (ADR 0007)
+      turns.push(`Student (reply to restatement): ${text}`);
       return understand();
     }
     const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
@@ -229,12 +263,11 @@ export function createSession(host: Host) {
   async function transcribe(blob: Blob): Promise<string | null> {
     set({ busy: true });
     try {
-      const r = await host.api.transcribe(blob);
+      const r = await host.api.transcribe(blob, state.language);
       if (r.status === 502) {
         console.warn("Sarvam transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
-        if (!warnedFallback)
-          add({ who: "nischay", text: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon." });
+        if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
         warnedFallback = true;
       }
       return r.ok ? r.data?.transcript?.trim() || null : null;
@@ -263,7 +296,7 @@ export function createSession(host: Host) {
     const speech = SR ? new SR() : null;
     const speechDone = new Promise<void>((resolve) => {
       if (!speech) return resolve();
-      speech.lang = "en-IN";
+      speech.lang = LANGUAGES[state.language].browser;
       speech.continuous = true;
       speech.interimResults = true;
       speech.onresult = (e: any) => {
@@ -327,22 +360,23 @@ export function createSession(host: Host) {
       const text = (worthSending ? await transcribe(rec!.blob) : null) ?? heard.trim();
       mic = null;
       if (text) hear(text);
-      else if (denied) add({ who: "error", text: "Mic permission chahiye. Browser mein allow karo." });
-      else if (tap) add({ who: "nischay", text: "Mic ko dabake rakho jab tak bol rahe ho, phir chhodo." });
-      else add({ who: "nischay", text: "Kuch sunai nahi diya. Thoda paas aake, thoda zor se bolo." });
+      else if (denied) add({ who: "error", text: state.ui.micDenied });
+      else if (tap) add({ who: "nischay", text: state.ui.holdLonger });
+      else add({ who: "nischay", text: state.ui.notHeard });
     });
   }
 
-  function restart() {
+  function reset(language: Language) {
     hush();
+    mic?.stop();
     turns = [];
     questionsAsked = 0;
     understood = null;
-    set(initialState);
+    set(freshState(language));
   }
 
-  // "Hint do" button: same as saying it; only meaningful while a Gap Question is open.
-  const askHint = () => state.phase === "gap" && !state.busy && hear(HINT_REQUEST);
+  // Hint button: same as saying its label; only meaningful while a Gap Question is open.
+  const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
 
   return {
     get state() {
@@ -354,7 +388,8 @@ export function createSession(host: Host) {
     reject,
     say,
     askHint,
-    restart,
+    setLanguage,
+    restart: () => reset(state.language),
     note: add,
     dispose: () => {
       hush();
@@ -366,7 +401,7 @@ export function createSession(host: Host) {
 // Hold Space to talk, except while typing in an input or code editor. Returns an unbind function.
 export function bindSpaceKey(session: Session, target: Window = window) {
   const typing = (e: KeyboardEvent) =>
-    e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, [contenteditable], .monaco-editor"));
+    e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, select, [contenteditable], .monaco-editor"));
   const down = (e: KeyboardEvent) => {
     if (e.code !== "Space" || typing(e)) return;
     e.preventDefault();

@@ -1,3 +1,4 @@
+import { LANGUAGES, isLanguage } from "@/lib/languages";
 import { DSA_TERMS } from "@/lib/problem";
 
 export const dynamic = "force-dynamic";
@@ -8,9 +9,11 @@ export async function POST(req: Request) {
   const apiKey = process.env.SARVAM_API_KEY;
   if (!apiKey) return Response.json({ error: "SARVAM_API_KEY not set" }, { status: 503 });
 
-  const audio = (await req.formData().catch(() => null))?.get("audio");
+  const data = await req.formData().catch(() => null);
+  const audio = data?.get("audio");
   if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES)
     return Response.json({ error: "bad request" }, { status: 400 });
+  const language = data?.get("language");
 
   const form = new FormData();
   // Sarvam rejects MIME params like "audio/webm;codecs=opus", so send the bare type
@@ -19,6 +22,8 @@ export async function POST(req: Request) {
   form.append("model", "saaras:v4");
   form.append("mode", "translit"); // Roman-script output, e.g. "main ek hash map banaunga"
   form.append("keyterms", JSON.stringify(DSA_TERMS));
+  // A hint only: Sarvam still auto-detects, so a Student who switches language mid-sentence is fine
+  if (isLanguage(language)) form.append("language_code", LANGUAGES[language].stt);
 
   try {
     const r = await fetch("https://api.sarvam.ai/speech-to-text", {

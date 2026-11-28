@@ -1,17 +1,22 @@
 import { GoogleGenAI } from "@google/genai";
 import { DSA_TERMS, problem as demoProblem } from "@/lib/problem";
+import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, type Language } from "@/lib/languages";
 import { MAX_GAP_QUESTIONS } from "@/lib/session";
 
 export const dynamic = "force-dynamic"; // env is read at runtime, not baked in at build
 
-const persona = (p: { title: string; statement: string }) => `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
-Tone: respectful Hinglish. Address the student as "tum". Never use "tu", "bhai", "Soch" or "Socho". When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
-The student's words come from speech-to-text (Roman-script Hinglish, or rougher browser recognition as a fallback), so Hindi/Hinglish words may be oddly spelled and technical terms misheard (e.g. "has map" = hash map, "to pointer" = two pointer, "dee pee" = DP, "are ray" = array). Interpret generously.
+const persona = (p: { title: string; statement: string }, lang: Language) => {
+  const L = LANGUAGES[lang];
+  const tone = "tone" in L ? L.tone : "Use the warm, respectful form of address a friendly senior would use.";
+  return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
+Tone: respectful ${L.name}, written in Roman script. ${tone} When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
+The student's words come from speech-to-text (Roman-script ${L.name}, or rougher browser recognition as a fallback, possibly in native script), so words may be oddly spelled and technical terms misheard (e.g. "has map" = hash map, "to pointer" = two pointer, "dee pee" = DP, "are ray" = array). Interpret generously.
 Never write real code.
 
 Problem: ${p.title}
 ${p.statement}
 Useful terms: ${DSA_TERMS.join(", ")}`;
+};
 
 // The extension sends the LeetCode page's Problem (untrusted page text); cap it and fall back to the demo.
 function readProblem(p: unknown) {
@@ -26,7 +31,7 @@ const SCHEMAS = {
   understand: {
     type: "object",
     properties: {
-      move: { type: "string", enum: ["question", "hint", "restate"] },
+      move: { type: "string", enum: ["question", "hint", "restate", "confirmed", "rejected"] },
       message: str,
       restatement: str,
       pseudocode: { type: "array", items: str },
@@ -42,20 +47,26 @@ const SCHEMAS = {
 };
 
 const prompts = {
-  understand: (t: string, asked: number) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
+  understand: (t: string, asked: number, lang: string) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
 """${t}"""
 
 Gap questions already asked: ${asked} of at most ${MAX_GAP_QUESTIONS}.
 
+If the LAST line is "Student (reply to restatement)", first check whether it is only a yes or only a no, in any language:
+- "confirmed": it only agrees (e.g. "haan", "yes", "sahi hai", "aama", "avunu", "houdu", "ho", "hyan"). Return the previous restatement, pseudocode and interview unchanged.
+- "rejected": it only disagrees without saying what is wrong (e.g. "nahi", "no", "illa", "ledu", "nako", "na"). Return the previous restatement, pseudocode and interview unchanged.
+- otherwise it is a correction: apply it and choose one of the moves below.
+Never use "confirmed" or "rejected" in any other situation.
+
 Choose ONE move:
 - "restate": the approach would produce correct output. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
 - "question": ONLY if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
-- "hint": the student says they don't know, are stuck, or asks for a hint or the answer (e.g. "pata nahi", "nahi aata", "samajh nahi aaya", "hint do", "bata do", "solution batao"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
+- "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "theriyala", "teliyadu", "I don't know"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
 
 Return JSON:
-- move: "question" | "hint" | "restate".
-- message: the question (move "question") or the hint (move "hint") in Roman-script Hinglish, 1-2 short sentences, starting with what is right when something is. "" for "restate".
-- restatement: one sentence in casual Roman-script Hinglish restating the complete, working approach ("tum ..."), including anything from a hint or detail you filled in.
+- move: "question" | "hint" | "restate" | "confirmed" | "rejected".
+- message: the question (move "question") or the hint (move "hint") in Roman-script ${lang}, 1-2 short sentences, starting with what is right when something is. "" for the other moves.
+- restatement: one sentence in casual Roman-script ${lang}, addressed to the student, restating the complete, working approach, including anything from a hint or detail you filled in.
 - pseudocode: 3-7 short English steps of that complete approach. No code syntax, no numbering.
 - interview: 2-3 sentences of clear professional English a candidate would say in an interview to explain this approach, including time and space complexity in plain words.`,
   score: (t: string, ref: string) => `Model interview explanation:
@@ -81,14 +92,20 @@ export async function POST(req: Request) {
   const transcript = typeof body?.transcript === "string" ? body.transcript.slice(0, 8000).trim() : "";
   const asked = Math.min(Math.max(Number.parseInt(body?.questions_asked, 10) || 0, 0), MAX_GAP_QUESTIONS);
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
+  const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
+  const name = LANGUAGES[language].name;
   if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
     return Response.json({ error: "bad request" }, { status: 400 });
 
   try {
     const res = await new GoogleGenAI({ apiKey }).models.generateContent({
       model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-      contents: step === "understand" ? prompts.understand(transcript, asked) : prompts.score(transcript, reference),
-      config: { systemInstruction: persona(readProblem(body?.problem)), responseMimeType: "application/json", responseJsonSchema: SCHEMAS[step] },
+      contents: step === "understand" ? prompts.understand(transcript, asked, name) : prompts.score(transcript, reference),
+      config: {
+        systemInstruction: persona(readProblem(body?.problem), language),
+        responseMimeType: "application/json",
+        responseJsonSchema: SCHEMAS[step],
+      },
     });
     return Response.json(JSON.parse(res.text ?? ""));
   } catch (e) {

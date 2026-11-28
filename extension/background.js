@@ -22,6 +22,7 @@ async function relay(msg) {
   if (msg.type === "transcribe") {
     const body = new FormData();
     body.append("audio", await (await fetch(msg.audio)).blob());
+    if (msg.language) body.append("language", msg.language);
     return result(await fetch(`${SERVER}/api/transcribe`, { method: "POST", body }));
   }
 

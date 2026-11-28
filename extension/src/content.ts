@@ -1,5 +1,6 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
+import { LANGUAGES, type Language } from "../../web/lib/languages";
 import { bindSpaceKey, createSession, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 
 declare const chrome: any;
@@ -17,7 +18,8 @@ const toDataUrl = (blob: Blob) =>
 
 const api: Api = {
   coach: (body) => send({ type: "coach", body }) as Promise<Required<Reply>>,
-  transcribe: async (audio) => send({ type: "transcribe", audio: await toDataUrl(audio) }) as Promise<Required<Reply>>,
+  transcribe: async (audio, language) =>
+    send({ type: "transcribe", audio: await toDataUrl(audio), language }) as Promise<Required<Reply>>,
   speak: async (text) => {
     const r = await send({ type: "speak", text });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
@@ -49,6 +51,7 @@ root.innerHTML = `
   header strong { color: #d9480f; }
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
+  select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
   .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
   .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
   .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
@@ -77,8 +80,8 @@ root.innerHTML = `
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
-  <header><strong>Nischay</strong><span>Hinglish</span>
-    <button id="restart">Start over</button><button id="min" aria-label="Minimise">–</button></header>
+  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+    <button id="restart"></button><button id="min" aria-label="Minimise">–</button></header>
   <div class="feed" aria-live="polite"></div>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
@@ -90,14 +93,20 @@ const feed = $<HTMLElement>(".feed");
 const actions = $<HTMLElement>(".actions");
 const mic = $<HTMLButtonElement>(".mic");
 
-function cardEl(c: Card, extra = "", voiceLoading: string | null = null) {
+const languageSelect = $<HTMLSelectElement>("#language");
+languageSelect.append(
+  ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label })),
+);
+languageSelect.onchange = () => session.setLanguage(languageSelect.value as Language);
+
+function cardEl(c: Card, s: State, extra = "") {
   const el = document.createElement("div");
   el.className = `card ${c.who} ${extra}`;
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
   if (c.speak) {
-    const loading = voiceLoading === c.text;
-    const b = button(loading ? "Aawaz bana raha hoon…" : "🔊 Suno", () => session.say(c.text));
+    const loading = s.voiceLoading === c.text;
+    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text));
     b.className = "speak";
     b.disabled = loading;
     el.append(b);
@@ -111,23 +120,25 @@ function button(label: string, onClick: () => void) {
 
 function render(s: State) {
   feed.replaceChildren(
-    ...s.cards.map((c) => cardEl(c, "", s.voiceLoading)),
-    ...(s.live ? [cardEl({ who: "you", text: s.live }, "live")] : []),
-    ...(s.busy ? [cardEl({ who: "nischay", text: "Soch raha hoon…" })] : []),
+    ...s.cards.map((c) => cardEl(c, s)),
+    ...(s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : []),
+    ...(s.busy ? [cardEl({ who: "nischay", text: s.ui.thinking }, s)] : []),
   );
   feed.scrollTop = feed.scrollHeight;
   actions.replaceChildren(
     ...(s.phase === "confirm" && !s.busy
-      ? [button("Haan, sahi hai", session.accept), button("Nahi, fix karo", session.reject)]
+      ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)]
       : []),
-    ...(s.phase === "gap" && !s.busy ? [button("Hint do", session.askHint)] : []),
+    ...(s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []),
   );
+  languageSelect.value = s.language;
+  $<HTMLButtonElement>("#restart").textContent = s.ui.startOver;
   mic.classList.toggle("on", s.listening);
   mic.setAttribute("aria-pressed", String(s.listening));
   mic.disabled = s.busy;
   mic.replaceChildren(
-    s.listening ? "Sun raha hoon…" : s.busy ? "…" : "Hold to speak",
-    Object.assign(document.createElement("small"), { textContent: "or hold Space" }),
+    s.listening ? s.ui.listening : s.busy ? "…" : s.ui.hold,
+    Object.assign(document.createElement("small"), { textContent: s.ui.holdSpace }),
   );
 }
 
@@ -140,7 +151,7 @@ const session = createSession({
 
 window.addEventListener("message", (e) => {
   if (e.source === window && e.data?.nischay === "pseudocode-failed")
-    session.note({ who: "error", text: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya." });
+    session.note({ who: "error", text: session.state.ui.editorMissing });
 });
 
 const stop = () => session.micUp();

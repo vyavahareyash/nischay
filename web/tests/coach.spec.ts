@@ -50,6 +50,10 @@ const UNDERSTOOD = {
   interview: "First, I store each number in a hash map. This runs in O(n) time and O(n) space.",
 };
 
+// The coach's answer when the Student's reply to a Restatement is only a yes / only a no
+const CONFIRMED = { ...UNDERSTOOD, move: "confirmed" };
+const REJECTED = { ...UNDERSTOOD, move: "rejected" };
+
 // Mocks Gemini via the route and records every POST body so tests can check what was sent.
 async function mockCoach(page: Page, understandReplies: object[]) {
   const sent: { step: string; transcript: string; reference?: string; questions_asked?: number }[] = [];
@@ -76,15 +80,17 @@ test("main screen works without an API key", async ({ page, request }) => {
 
 test("full flow: Approach → Restatement → Confirmation → Pseudocode → Attempt → Explanation Score", async ({ page }) => {
   await fakeMic(page);
-  const sent = await mockCoach(page, []);
+  const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
   await page.goto("/");
 
   await speak(page, "main ek hash map banaunga aur complement check karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await expect(page.getByText(UNDERSTOOD.restatement)).toBeVisible();
+  expect(sent[0]).toMatchObject({ language: "hinglish" });
 
   await speak(page, "haan");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  expect(sent[1].transcript).toMatch(/\nStudent \(reply to restatement\): haan$/); // the coach decides it's a yes
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
 
   await speak(page, "First I use a hash map because lookup is constant time");
@@ -237,7 +243,7 @@ test("Sarvam failure: browser transcript used, one soft note per session, no err
 
 test("Model Explanation is spoken only on request, fetched once, replays reuse it (Sarvam bills per character)", async ({ page }) => {
   await fakeMic(page);
-  await mockCoach(page, []);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
   const spoken: string[] = [];
   await page.route("**/api/speak", async (route) => {
     spoken.push(route.request().postDataJSON().text);
@@ -272,7 +278,40 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await speak(page, "index store karna hai value nahi");
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].transcript).toBe(
-    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (correction): index store karna hai value nahi`,
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (reply to restatement): index store karna hai value nahi`,
   );
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
+});
+
+test("Language: picking Tamil coaches and transcribes in it with an English UI, and is remembered", async ({ page }) => {
+  await fakeMic(page, "tone");
+  const sent = await mockCoach(page, [UNDERSTOOD, REJECTED]);
+  const transcribeLanguages: string[] = [];
+  await page.route("**/api/transcribe", async (route) => {
+    const said = ["naan hash map use pannuven", "illa"][transcribeLanguages.length];
+    transcribeLanguages.push(/name="language"\r\n\r\n(\w+)/.exec(route.request().postDataBuffer()?.toString("latin1") ?? "")?.[1] ?? "");
+    await route.fulfill({ json: { transcript: said, language: "ta-IN" } });
+  });
+  await page.goto("/");
+
+  await page.getByRole("combobox", { name: "Language" }).selectOption("tamil");
+  await expect(page.getByText("Understood the problem?")).toBeVisible();
+
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("Space");
+  await expect(page.getByRole("button", { name: "Yes, that's right" })).toBeVisible();
+
+  // a spoken "no" in Tamil: the coach recognises it, the session asks which part
+  await page.keyboard.down("Space");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("Space");
+  await expect(page.getByText("Which part is wrong?")).toBeVisible();
+
+  expect(transcribeLanguages).toEqual(["tamil", "tamil"]);
+  expect(sent.map((b) => (b as { language?: string }).language)).toEqual(["tamil", "tamil"]);
+
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("tamil");
+  await expect(page.getByText("Understood the problem?")).toBeVisible();
 });

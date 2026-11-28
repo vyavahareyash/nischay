@@ -19,7 +19,7 @@ A single coding question the Student is practising (for example Two Sum).
 _Avoid_: Question, challenge, exercise
 
 **Language Mix**:
-The blend of an Indian language and English the Student speaks in, such as Hinglish. Nischay replies to the Student in it; Pseudocode and the Model Explanation are always English.
+The blend of an Indian language and English the Student speaks in, such as Hinglish or Tamil + English. The Student picks it; Nischay replies in it; Pseudocode and the Model Explanation are always English.
 _Avoid_: Vernacular, dialect, native language
 
 **Approach**:

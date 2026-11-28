@@ -1,6 +1,6 @@
 # Nischay
 
-Voice-first coding coach for Indian engineering students, as a **Chrome extension on LeetCode**. Explain your approach to a problem out loud in Hinglish; Nischay restates it, writes your logic as pseudocode in LeetCode's editor, shows how to say it in interview English, then scores you when you say it back in English.
+Voice-first coding coach for Indian engineering students, as a **Chrome extension on LeetCode**. Explain your approach to a problem out loud in Hinglish or another Indian language mixed with English (Tamil, Telugu, Kannada, Marathi, Bengali); Nischay restates it, writes your logic as pseudocode in LeetCode's editor, shows how to say it in interview English, then scores you when you say it back in English.
 
 Built for Build for Bharat (Wispr Flow × Scaler), theme: **Inclusive education**.
 
