@@ -62,7 +62,7 @@ async function mockCoach(page: Page, understandReplies: object[]) {
     const body = route.request().postDataJSON();
     sent.push(body);
     if (body.step === "score")
-      return route.fulfill({ json: { score: 4, strength: "You named the complexity.", improve: "Say 'because' before the map lookup." } });
+      return route.fulfill({ json: { attempt: true, score: 4, strength: "You named the complexity.", improve: "Say 'because' before the map lookup." } });
     return route.fulfill({ json: understandReplies.shift() ?? UNDERSTOOD });
   });
   return sent;
