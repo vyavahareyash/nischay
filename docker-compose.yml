@@ -1,0 +1,8 @@
+services:
+  web:
+    build: ./web
+    ports:
+      - "3000:3000"
+    env_file:
+      - path: .env
+        required: false # app starts without keys; coaching shows "key not set"

@@ -1,0 +1,6 @@
+.env
+.DS_Store
+
+# local AI tooling, not part of the product
+.claude/
+agent-os/

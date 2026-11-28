@@ -1,0 +1,65 @@
+# Nischay
+
+Voice-first coding coach for Indian engineering students, as a **Chrome extension on LeetCode**. Explain your approach to a problem out loud in Hinglish; Nischay restates it, writes your logic as pseudocode in LeetCode's editor, shows how to say it in interview English, then scores you when you say it back in English.
+
+Built for Build for Bharat (Wispr Flow × Scaler), theme: **Inclusive education**.
+
+## Run
+
+```bash
+cp .env.example .env   # optional: add Gemini + Sarvam keys
+docker compose up --build
+```
+
+This starts the Nischay server, which the extension talks to, and a standalone demo at http://localhost:3000 (Two Sum, same coaching flow). Use **Chrome or Edge** and allow the microphone.
+Without keys the app still starts and shows its main screen; coaching shows "GEMINI_API_KEY not set".
+
+### Chrome extension
+
+1. Keep the server running on port 3000 (above, or `npm run dev`).
+2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, pick the [extension/](extension/) folder.
+3. Open any problem on https://leetcode.com/problems/, e.g. Two Sum. The **Nischay** panel appears bottom-right.
+
+After editing [extension/src/content.ts](extension/src/content.ts), run `cd web && npm run build:extension` and reload the extension.
+
+## Use
+
+1. Hold the mic button (or Space) and explain how you'd solve Two Sum, in any Hindi/English mix.
+2. Nischay restates it ("Maine yeh samjha"). Say or tap **Haan** to confirm, or say what to fix. If your logic has a gap, it asks one question instead.
+3. Your approach appears as pseudocode comments in the editor, and the interview-English version is read aloud.
+4. Say it back in English and get a score out of 5 with one strength and one thing to improve.
+
+## Environment
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | Gemini API key (free tier works) |
+| `GEMINI_MODEL` | Model name, default `gemini-3.5-flash-lite` |
+| `SARVAM_API_KEY` | Sarvam key: accurate Hinglish transcripts and a natural Indian English voice (optional; falls back to the browser's) |
+
+## Docs
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit, session flow, API contract
+- [GLOSSARY.md](GLOSSARY.md): the domain language (Approach, Restatement, Model Explanation…)
+- [docs/COSTS.md](docs/COSTS.md): what each session costs in speech-to-text and text-to-speech
+- [docs/adr/](docs/adr/): why it's built this way
+- [docs/testing/VOICE_TEST.md](docs/testing/VOICE_TEST.md): lines to read aloud to test with your real voice
+- [docs/round-1/](docs/round-1/): Round 1 submissions (idea, builder prompt, impact)
+- [docs/research/](docs/research/): background research on the problem
+
+## Dev
+
+```bash
+cp .env.example .env   # once, then add your key
+cd web && npm install
+npm run dev            # reads the repo-root .env
+```
+
+## Test
+
+```bash
+cd web && npx playwright install chromium   # once
+npm test
+```
+
+End-to-end tests in [web/tests/](web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching) and the extension on a stand-in LeetCode page (real LeetCode blocks automated browsers). Real Hinglish speech, real LeetCode, and Gemini output need a manual run: [docs/testing/VOICE_TEST.md](docs/testing/VOICE_TEST.md).

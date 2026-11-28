@@ -1,0 +1,3 @@
+# No accounts, no database, session lives in the page
+
+The server is stateless and the whole session exists only in the open browser tab; a reload starts over. This keeps the Round 2 prototype to one container with no secrets. It means the impact measures promised in [Activity 3](../round-1/activity-3-impact.md) (Explanation Score trend over 20 Problems, retry behaviour) are not recorded yet; when added, they go in browser storage first, as the [Activity 2 spec](../round-1/activity-2-prompt.md) planned, not a server database.

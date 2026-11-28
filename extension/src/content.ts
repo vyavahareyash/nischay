@@ -1,0 +1,147 @@
+// Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
+// supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
+import { bindSpaceKey, createSession, type Api, type Card, type Problem, type State } from "../../web/lib/session";
+
+declare const chrome: any;
+
+type Reply = { ok: boolean; status: number; data?: any; audio?: string };
+const send = (msg: object): Promise<Reply> => chrome.runtime.sendMessage(msg);
+
+const toDataUrl = (blob: Blob) =>
+  new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+
+const api: Api = {
+  coach: (body) => send({ type: "coach", body }) as Promise<Required<Reply>>,
+  transcribe: async (audio) => send({ type: "transcribe", audio: await toDataUrl(audio) }) as Promise<Required<Reply>>,
+  speak: async (text) => {
+    const r = await send({ type: "speak", text });
+    return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
+  },
+};
+
+// Problem text is read when the student starts explaining, since LeetCode navigates between problems without reloading.
+function readProblem(): Problem {
+  const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
+  const statement =
+    document.querySelector('[data-track-load="description_content"]')?.textContent ??
+    document.querySelector('meta[name="description"]')?.getAttribute("content") ??
+    "";
+  return { title, statement: statement.trim() };
+}
+
+// ---- panel (shadow DOM so LeetCode's CSS can't reach it)
+const host = document.createElement("div");
+host.id = "nischay-root";
+document.documentElement.append(host);
+const root = host.attachShadow({ mode: "open" });
+root.innerHTML = `
+<style>
+  :host { all: initial; }
+  .panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 360px; max-height: 72vh;
+    display: flex; flex-direction: column; background: #fff; color: #1d1d1b; border: 1px solid #e3e1da;
+    border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e3e1da; }
+  header strong { color: #d9480f; }
+  header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
+  header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
+  .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
+  .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
+  .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
+  .card p { margin: 0; }
+  .nischay { background: #f6f5f1; align-self: flex-start; }
+  .you { background: #eef4ff; align-self: flex-end; }
+  .live { opacity: .7; font-style: italic; }
+  .error { background: #fdecea; align-self: stretch; max-width: 100%; }
+  .actions { display: flex; gap: 8px; padding: 0 12px; }
+  .actions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
+  .mic { margin: 10px auto 12px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #d9480f; color: #fff;
+    font: 600 13px system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  .mic small { font-weight: 400; font-size: 11px; opacity: .85; }
+  .mic.on { box-shadow: 0 0 0 8px rgba(217,72,15,.3); }
+  .mic:disabled { opacity: .5; cursor: wait; }
+  button:focus-visible { outline: 2px solid #d9480f; outline-offset: 2px; }
+  .min .feed, .min .actions, .min .mic { display: none; }
+  @media (prefers-color-scheme: dark) {
+    .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
+    header { border-color: #34332f; }
+    .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
+    .actions button { background: #1f1f1d; border-color: #34332f; }
+  }
+</style>
+<section class="panel" aria-label="Nischay voice coach">
+  <header><strong>Nischay</strong><span>Hinglish</span>
+    <button id="restart">Start over</button><button id="min" aria-label="Minimise">–</button></header>
+  <div class="feed" aria-live="polite"></div>
+  <div class="actions"></div>
+  <button class="mic" aria-pressed="false"></button>
+</section>`;
+
+const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
+const panel = $<HTMLElement>(".panel");
+const feed = $<HTMLElement>(".feed");
+const actions = $<HTMLElement>(".actions");
+const mic = $<HTMLButtonElement>(".mic");
+
+function cardEl(c: Card, extra = "") {
+  const el = document.createElement("div");
+  el.className = `card ${c.who} ${extra}`;
+  if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
+  el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+  return el;
+}
+
+function button(label: string, onClick: () => void) {
+  return Object.assign(document.createElement("button"), { textContent: label, onclick: onClick });
+}
+
+function render(s: State) {
+  feed.replaceChildren(
+    ...s.cards.map((c) => cardEl(c)),
+    ...(s.live ? [cardEl({ who: "you", text: s.live }, "live")] : []),
+    ...(s.busy ? [cardEl({ who: "nischay", text: "Soch raha hoon…" })] : []),
+  );
+  feed.scrollTop = feed.scrollHeight;
+  actions.replaceChildren(
+    ...(s.phase === "confirm" && !s.busy
+      ? [button("Haan, sahi hai", session.accept), button("Nahi, fix karo", session.reject)]
+      : []),
+    ...(s.phase === "gap" && !s.busy ? [button("Hint do", session.askHint)] : []),
+    ...(s.phase === "repeat" ? [button("Play again", session.replay)] : []),
+  );
+  mic.classList.toggle("on", s.listening);
+  mic.setAttribute("aria-pressed", String(s.listening));
+  mic.disabled = s.busy;
+  mic.replaceChildren(
+    s.listening ? "Sun raha hoon…" : s.busy ? "…" : "Hold to speak",
+    Object.assign(document.createElement("small"), { textContent: "or hold Space" }),
+  );
+}
+
+const session = createSession({
+  api,
+  problem: readProblem,
+  writePseudocode: (steps) => window.postMessage({ nischay: "pseudocode", steps }, "*"),
+  onChange: render,
+});
+
+window.addEventListener("message", (e) => {
+  if (e.source === window && e.data?.nischay === "pseudocode-failed")
+    session.note({ who: "error", text: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya." });
+});
+
+const stop = () => session.micUp();
+mic.addEventListener("pointerdown", () => session.micDown());
+mic.addEventListener("pointerup", stop);
+mic.addEventListener("pointerleave", stop);
+mic.addEventListener("pointercancel", stop);
+mic.addEventListener("contextmenu", (e) => e.preventDefault());
+$<HTMLButtonElement>("#restart").onclick = session.restart;
+$<HTMLButtonElement>("#min").onclick = () => panel.classList.toggle("min");
+bindSpaceKey(session);
+render(session.state);

@@ -1,0 +1,123 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { problem } from "@/lib/problem";
+import { bindSpaceKey, createSession, fetchApi, initialState, type Session } from "@/lib/session";
+
+const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
+
+export default function Home() {
+  const [s, setS] = useState(initialState);
+  const [keySet, setKeySet] = useState(true);
+  const [code, setCode] = useState(problem.starter);
+  const session = useRef<Session | null>(null);
+  const feed = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const ses = createSession({
+      api: fetchApi(),
+      problem: () => undefined, // server's demo Problem (Two Sum)
+      writePseudocode: (steps) =>
+        setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
+      onChange: setS,
+    });
+    session.current = ses;
+    const unbind = bindSpaceKey(ses);
+    return () => {
+      unbind();
+      ses.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/coach").then((r) => r.json()).then((d) => setKeySet(d.keySet)).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    feed.current?.scrollTo({ top: feed.current.scrollHeight });
+  }, [s.cards, s.live, s.busy]);
+
+  const restart = () => {
+    session.current?.restart();
+    setCode(problem.starter);
+  };
+  const stop = () => session.current?.micUp();
+
+  return (
+    <main className="app">
+      <section className="panel problem">
+        <h1>{problem.title}</h1>
+        <p>{problem.statement}</p>
+        {problem.examples.map((x) => (
+          <pre key={x}>{x}</pre>
+        ))}
+      </section>
+
+      <section className="panel editor">
+        <Editor
+          height="100%"
+          defaultLanguage="python"
+          value={code}
+          onChange={(v) => setCode(v ?? "")}
+          options={{ minimap: { enabled: false }, fontSize: 14, wordWrap: "on" }}
+        />
+      </section>
+
+      <section className="panel coach">
+        <header>
+          <strong>Nischay</strong>
+          <span className="chip">Hinglish</span>
+          <button className="link" onClick={restart}>
+            Start over
+          </button>
+        </header>
+        {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+
+        <div className="feed" ref={feed} aria-live="polite">
+          {s.cards.map((c, i) => (
+            <div key={i} className={`card ${c.who}`}>
+              {c.title && <h3>{c.title}</h3>}
+              <p>{c.text}</p>
+            </div>
+          ))}
+          {s.live && (
+            <div className="card you live">
+              <p>{s.live}</p>
+            </div>
+          )}
+          {s.busy && (
+            <div className="card nischay">
+              <p>Soch raha hoon…</p>
+            </div>
+          )}
+        </div>
+
+        <div className="actions">
+          {s.phase === "confirm" && !s.busy && (
+            <>
+              <button onClick={() => session.current?.accept()}>Haan, sahi hai</button>
+              <button onClick={() => session.current?.reject()}>Nahi, fix karo</button>
+            </>
+          )}
+          {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>Hint do</button>}
+          {s.phase === "repeat" && <button onClick={() => session.current?.replay()}>Play again</button>}
+        </div>
+
+        <button
+          className={`mic ${s.listening ? "on" : ""}`}
+          aria-pressed={s.listening}
+          disabled={s.busy}
+          onPointerDown={() => session.current?.micDown()}
+          onPointerUp={stop}
+          onPointerLeave={stop}
+          onPointerCancel={stop}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {s.listening ? "Sun raha hoon…" : s.busy ? "…" : "Hold to speak"}
+          <small>or hold Space</small>
+        </button>
+      </section>
+    </main>
+  );
+}

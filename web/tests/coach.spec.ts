@@ -1,0 +1,275 @@
+import { MAX_GAP_QUESTIONS } from "../lib/session";
+import { expect, test, type Page } from "@playwright/test";
+
+// Replaces browser speech recognition: each Space hold "hears" the next queued utterance.
+// Audio recording is off unless `record` is set, so most tests exercise the browser-transcript fallback.
+// "tone" is a loud stream (counts as speech), "silence" a silent one; both feed the real MediaRecorder.
+async function fakeMic(page: Page, record: false | "tone" | "silence" = false) {
+  await page.addInitScript((record) => {
+    const w = window as unknown as Record<string, unknown> & { __said: string[] };
+    w.__said = [];
+    navigator.mediaDevices.getUserMedia = record
+      ? async () => {
+          const ctx = new AudioContext();
+          await ctx.resume();
+          const dest = ctx.createMediaStreamDestination();
+          if (record === "tone") {
+            const osc = ctx.createOscillator();
+            osc.connect(dest);
+            osc.start();
+          }
+          return dest.stream;
+        }
+      : () => Promise.reject(new DOMException("denied", "NotAllowedError"));
+    class FakeRecognition {
+      onresult?: (e: unknown) => void;
+      onend?: () => void;
+      start() {}
+      stop() {
+        const t = w.__said.shift();
+        if (t) this.onresult?.({ results: [[{ transcript: t }]] });
+        setTimeout(() => this.onend?.(), 0);
+      }
+    }
+    w.SpeechRecognition = FakeRecognition;
+    w.webkitSpeechRecognition = FakeRecognition;
+  }, record);
+}
+
+async function speak(page: Page, text: string) {
+  await page.evaluate((t) => (window as unknown as { __said: string[] }).__said.push(t), text);
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+}
+
+const UNDERSTOOD = {
+  move: "restate",
+  message: "",
+  restatement: "Hash map mein har number ka complement check karoge.",
+  pseudocode: ["Create an empty hash map", "Loop through nums", "Return both indices when the complement is found"],
+  interview: "First, I store each number in a hash map. This runs in O(n) time and O(n) space.",
+};
+
+// Mocks Gemini via the route and records every POST body so tests can check what was sent.
+async function mockCoach(page: Page, understandReplies: object[]) {
+  const sent: { step: string; transcript: string; reference?: string; questions_asked?: number }[] = [];
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (body.step === "score")
+      return route.fulfill({ json: { score: 4, strength: "You named the complexity.", improve: "Say 'because' before the map lookup." } });
+    return route.fulfill({ json: understandReplies.shift() ?? UNDERSTOOD });
+  });
+  return sent;
+}
+
+test("main screen works without an API key", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Hold to speak/ })).toBeVisible();
+  await expect(page.getByText("GEMINI_API_KEY not set")).toBeVisible();
+
+  const res = await request.post("/api/coach", { data: { step: "understand", transcript: "hash map" } });
+  expect(res.status()).toBe(503);
+});
+
+test("full flow: Approach → Restatement → Confirmation → Pseudocode → Attempt → Explanation Score", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, []);
+  await page.goto("/");
+
+  await speak(page, "main ek hash map banaunga aur complement check karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await expect(page.getByText(UNDERSTOOD.restatement)).toBeVisible();
+
+  await speak(page, "haan");
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+
+  await speak(page, "First I use a hash map because lookup is constant time");
+  await expect(page.getByText("Score: 4/5")).toBeVisible();
+  expect(sent.at(-1)).toMatchObject({ step: "score", reference: UNDERSTOOD.interview });
+});
+
+const QUESTION = { ...UNDERSTOOD, move: "question", message: "Agar same number do baar aaye toh?" };
+const HINT = { ...UNDERSTOOD, move: "hint", message: "Pehle complement check karo, phir number map mein daalo." };
+
+test("Gap Question: the coach gets the whole conversation, including its own question", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [QUESTION]);
+  await page.goto("/");
+
+  await speak(page, "do loops lagaunga");
+  await expect(page.getByText("Agar same number do baar aaye toh?")).toBeVisible();
+
+  await speak(page, "index alag hona chahiye");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  expect(sent[1]).toMatchObject({
+    transcript: "Student: do loops lagaunga\nNischay (question): Agar same number do baar aaye toh?\nStudent: index alag hona chahiye",
+    questions_asked: 1,
+  });
+});
+
+test("Stuck: 'pata nahi' gets a Hint, then the Restatement (no more questions)", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [QUESTION, HINT]);
+  await page.goto("/");
+
+  await speak(page, "hash map banaunga");
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+  await speak(page, "pata nahi");
+
+  await expect(page.locator(".card.nischay", { hasText: HINT.message })).toContainText("Hint");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toBeVisible();
+});
+
+test(`Question cap: after ${MAX_GAP_QUESTIONS} Gap Questions the coach must move on, even if the model asks again`, async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [QUESTION, { ...QUESTION, message: "Q2?" }, { ...QUESTION, message: "Q3?" }]);
+  await page.goto("/");
+
+  await speak(page, "hash map banaunga");
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+  await speak(page, "jawab 1");
+  await expect(page.getByText("Q2?")).toBeVisible();
+  await speak(page, "jawab 2");
+
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible(); // Q3 shown, but no third gap round
+  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toBeVisible();
+  expect(sent.map((b) => b.questions_asked)).toEqual([0, 1, 2]);
+});
+
+test("Hint do button asks for a Hint while a Gap Question is open", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [QUESTION, HINT]);
+  await page.goto("/");
+
+  await speak(page, "hash map banaunga");
+  await page.getByRole("button", { name: "Hint do" }).click();
+
+  await expect(page.getByText(HINT.message)).toBeVisible();
+  expect(sent[1].transcript).toMatch(/\nStudent: Hint do$/);
+});
+
+test("Sarvam transcript replaces the browser's rough preview", async ({ page }) => {
+  await fakeMic(page, "tone");
+  const sent = await mockCoach(page, []);
+  let audioBytes = 0;
+  await page.route("**/api/transcribe", async (route) => {
+    audioBytes = route.request().postDataBuffer()?.length ?? 0;
+    await route.fulfill({ json: { transcript: "main ek hash map banaunga", language: "hi-IN" } });
+  });
+  await page.goto("/");
+
+  await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("mane ek has map"));
+  await page.keyboard.down("Space");
+  await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
+  await page.waitForTimeout(500);
+  await page.keyboard.up("Space");
+
+  await expect(page.locator(".card.you")).toHaveText("main ek hash map banaunga");
+  expect(audioBytes).toBeGreaterThan(0);
+  expect(sent[0].transcript).toBe("Student: main ek hash map banaunga");
+});
+
+// Holds Space for `ms` with nothing queued for the browser recognizer, i.e. the Student says nothing.
+async function holdSilently(page: Page, ms: number) {
+  await page.keyboard.down("Space");
+  if (ms > 0) {
+    await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
+    await page.waitForTimeout(ms);
+  }
+  await page.keyboard.up("Space");
+}
+
+async function countTranscribeCalls(page: Page, reply: { status: number; json: object }) {
+  const calls = { n: 0 };
+  await page.route("**/api/transcribe", (route) => {
+    calls.n++;
+    return route.fulfill(reply);
+  });
+  return calls;
+}
+
+test("silent hold: no Sarvam call, one friendly line, no error", async ({ page }) => {
+  await fakeMic(page, "silence");
+  await mockCoach(page, []);
+  const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
+  await page.goto("/");
+
+  await holdSilently(page, 600);
+
+  await expect(page.getByText("Kuch sunai nahi diya")).toBeVisible();
+  expect(calls.n).toBe(0);
+  await expect(page.locator(".card.error")).toHaveCount(0);
+});
+
+test("quick tap: no Sarvam call, tells the Student to hold the mic", async ({ page }) => {
+  await fakeMic(page, "tone");
+  await mockCoach(page, []);
+  const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
+  await page.goto("/");
+
+  await holdSilently(page, 0);
+
+  await expect(page.getByText("Mic ko dabake rakho jab tak bol rahe ho")).toBeVisible();
+  expect(calls.n).toBe(0);
+});
+
+test("Sarvam failure: browser transcript used, one soft note per session, no error card", async ({ page }) => {
+  await fakeMic(page, "tone");
+  const sent = await mockCoach(page, [QUESTION]);
+  await countTranscribeCalls(page, { status: 502, json: { error: "Failed to read the file" } });
+  await page.goto("/");
+
+  for (const said of ["hash map banaunga", "index alag rakhunga"]) {
+    await page.evaluate((t) => (window as unknown as { __said: string[] }).__said.push(t), said);
+    await holdSilently(page, 500);
+    await expect(page.locator(".card.you", { hasText: said })).toBeVisible();
+  }
+
+  await expect(page.getByText("Behtar transcription abhi nahi chal rahi")).toHaveCount(1);
+  await expect(page.locator(".card.error")).toHaveCount(0);
+  expect(sent[0].transcript).toBe("Student: hash map banaunga");
+});
+
+test("Model Explanation voice is fetched once; Play again reuses it (Sarvam bills per character)", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, []);
+  const spoken: string[] = [];
+  await page.route("**/api/speak", async (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    await route.fulfill({ body: Buffer.from("fake mp3"), contentType: "audio/mpeg" });
+  });
+  await page.goto("/");
+
+  await speak(page, "hash map use karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await speak(page, "haan");
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await page.getByRole("button", { name: "Play again" }).click();
+  await page.getByRole("button", { name: "Play again" }).click();
+
+  await expect.poll(() => spoken).toEqual([UNDERSTOOD.interview]);
+});
+
+test("Correction: rejecting a Restatement re-sends the Approach with the fix", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, []);
+  await page.goto("/");
+
+  await speak(page, "hash map use karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+
+  await page.getByRole("button", { name: "Nahi, fix karo" }).click();
+  await expect(page.getByText("Kaunsa part galat hai?")).toBeVisible();
+
+  await speak(page, "index store karna hai value nahi");
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].transcript).toBe(
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (correction): index store karna hai value nahi`,
+  );
+  await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
+});

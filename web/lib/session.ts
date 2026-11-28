@@ -1,0 +1,383 @@
+// The coaching session (phases, mic, transcription, voice), framework-free so the web page and the
+// Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
+// Pseudocode reaches its editor. Terms are from GLOSSARY.md.
+
+export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string };
+export type Phase = "explain" | "gap" | "confirm" | "repeat";
+export type Problem = { title: string; statement: string };
+export type State = { cards: Card[]; phase: Phase; live: string; listening: boolean; busy: boolean };
+// move: ask one Gap Question, give a Hint (then restate), or restate directly
+type Understanding = {
+  move: "question" | "hint" | "restate";
+  message: string;
+  restatement: string;
+  pseudocode: string[];
+  interview: string;
+};
+type Reply = { ok: boolean; status: number; data: any };
+
+export type Api = {
+  coach(body: object): Promise<Reply>;
+  transcribe(audio: Blob): Promise<Reply>;
+  speak(text: string): Promise<Blob | null>;
+};
+
+export type Host = {
+  api: Api;
+  problem(): Problem | undefined; // undefined: the server's demo Problem
+  writePseudocode(steps: string[]): void;
+  onChange(state: State): void;
+};
+
+export type Session = ReturnType<typeof createSession>;
+
+const GREETING: Card = {
+  who: "nischay",
+  text: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
+};
+export const initialState: State = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false };
+
+const YES = /^(haan|han|ha|yes|yeah|sahi|correct|theek)\b/i;
+const NO = /^(nahi|nahin|nah|no)\b/i;
+const MAX_UTTERANCE_MS = 28_000; // Sarvam's sync API takes ≤ 30 s
+const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~300 ms)
+// Peak RMS (0–1) below this is room noise, not speech. Chrome's auto-gain puts speech around 0.05–0.3.
+const SPEECH_LEVEL = 0.015;
+export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never questioned in a loop
+export const HINT_REQUEST = "Hint do";
+
+export const fetchApi = (base = ""): Api => ({
+  async coach(body) {
+    const r = await fetch(`${base}/api/coach`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  },
+  async transcribe(audio) {
+    const body = new FormData();
+    body.append("audio", audio);
+    const r = await fetch(`${base}/api/transcribe`, { method: "POST", body });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+  },
+  async speak(text) {
+    const r = await fetch(`${base}/api/speak`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    return r.ok ? r.blob() : null;
+  },
+});
+
+// Tracks the loudest moment of a mic stream; call the returned function to stop and read it.
+// If the audio graph can't run (suspended context), returns Infinity so the clip is never wrongly skipped.
+function meter(stream: MediaStream): () => number {
+  const ctx = new AudioContext();
+  const analyser = ctx.createAnalyser();
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  const buf = new Float32Array(analyser.fftSize);
+  let peak = 0;
+  const timer = setInterval(() => {
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    peak = Math.max(peak, Math.sqrt(sum / buf.length));
+  }, 50);
+  return () => {
+    clearInterval(timer);
+    const running = ctx.state === "running";
+    ctx.close();
+    return running ? peak : Infinity;
+  };
+}
+
+function browserSay(text: string) {
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-IN";
+  const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === "en-IN");
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+
+export function createSession(host: Host) {
+  let state = initialState;
+  // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
+  let turns: string[] = [];
+  let questionsAsked = 0;
+  let problem: Problem | undefined;
+  let understood: Understanding | null = null;
+  let mic: { stop(): void } | null = null;
+
+  const set = (patch: Partial<State>) => {
+    state = { ...state, ...patch };
+    host.onChange(state);
+  };
+  const add = (c: Card) => set({ cards: [...state.cards, c] });
+
+  // ---- voice output: Sarvam, cached per text so "Play again" isn't billed twice; browser voice as fallback
+  const voices = new Map<string, Promise<string | null>>();
+  let playing: HTMLAudioElement | null = null;
+  let sayId = 0;
+
+  function hush() {
+    sayId++;
+    speechSynthesis.cancel();
+    playing?.pause();
+  }
+
+  async function say(text: string) {
+    hush();
+    const id = sayId;
+    if (!voices.has(text))
+      voices.set(
+        text,
+        host.api
+          .speak(text)
+          .then((b) => (b?.size ? URL.createObjectURL(b) : null))
+          .catch(() => null)
+          .then((url) => {
+            if (!url) voices.delete(text); // retry next time instead of caching a failure
+            return url;
+          }),
+      );
+    const url = await voices.get(text);
+    if (id !== sayId) return; // mic pressed or restarted while fetching
+    if (!url) return browserSay(text);
+    playing = new Audio(url);
+    playing.play().catch(() => browserSay(text));
+  }
+
+  // ---- coaching
+  async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
+    set({ busy: true });
+    try {
+      const r = await host.api.coach({ ...body, problem });
+      if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
+      return r.data;
+    } catch (e) {
+      add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
+      return null;
+    } finally {
+      set({ busy: false });
+    }
+  }
+
+  async function understand() {
+    const u: Understanding | null = await coach({
+      step: "understand",
+      transcript: turns.join("\n"),
+      questions_asked: questionsAsked,
+    });
+    if (!u) return;
+    understood = u;
+    if (u.move === "question" && u.message && questionsAsked < MAX_GAP_QUESTIONS) {
+      questionsAsked++;
+      turns.push(`Nischay (question): ${u.message}`);
+      add({ who: "nischay", text: u.message });
+      return set({ phase: "gap" });
+    }
+    // A Hint, or a question past the cap: say it, then move on to the Restatement either way.
+    if (u.move !== "restate" && u.message) {
+      turns.push(`Nischay (hint): ${u.message}`);
+      add({ who: "nischay", title: u.move === "hint" ? "Hint" : undefined, text: u.message });
+    }
+    turns.push(`Nischay (restatement): ${u.restatement}`);
+    add({ who: "nischay", title: "Maine yeh samjha", text: `${u.restatement}\n\nSahi hai? "Haan" ya "nahi" bolo.` });
+    set({ phase: "confirm" });
+  }
+
+  function accept() {
+    if (!understood) return;
+    host.writePseudocode(understood.pseudocode);
+    add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview });
+    add({ who: "nischay", text: "Ab tum English mein bolo. Mic dabao aur same approach explain karo." });
+    say(understood.interview);
+    set({ phase: "repeat" });
+  }
+
+  const reject = () => add({ who: "nischay", text: "Kaunsa part galat hai? Bas woh part bolo." });
+
+  async function hear(text: string) {
+    add({ who: "you", text });
+    if (state.phase === "explain") {
+      problem = host.problem(); // read now: on LeetCode the student may have navigated to another Problem
+      turns = [`Student: ${text}`];
+      questionsAsked = 0;
+      return understand();
+    }
+    if (state.phase === "gap") {
+      turns.push(`Student: ${text}`);
+      return understand();
+    }
+    if (state.phase === "confirm") {
+      if (YES.test(text)) return accept();
+      if (NO.test(text) && text.split(/\s+/).length < 3) return reject();
+      turns.push(`Student (correction): ${text}`);
+      return understand();
+    }
+    const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
+    if (s) add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}` });
+  }
+
+  // Sarvam transcript, or null to fall back to the browser's (no key, or Sarvam failed).
+  let warnedFallback = false;
+  async function transcribe(blob: Blob): Promise<string | null> {
+    set({ busy: true });
+    try {
+      const r = await host.api.transcribe(blob);
+      if (r.status === 502) {
+        console.warn("Sarvam transcription failed:", r.data?.error);
+        // Once per session, softly: the Student only needs to know transcripts may be rougher.
+        if (!warnedFallback)
+          add({ who: "nischay", text: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon." });
+        warnedFallback = true;
+      }
+      return r.ok ? r.data?.transcript?.trim() || null : null;
+    } catch {
+      return null;
+    } finally {
+      set({ busy: false });
+    }
+  }
+
+  // ---- mic: browser recognition for the live preview + fallback, recorded audio for Sarvam
+  function micDown() {
+    if (mic || state.busy) return;
+    const w = window as any;
+    const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
+    const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+    if (!SR && !canRecord) return add({ who: "error", text: "Voice input needs Chrome or Edge." });
+    hush();
+    let heard = "";
+    let stopped = false;
+    let denied = false;
+    let recorder: MediaRecorder | undefined;
+    const pressedAt = Date.now();
+    let opened = false;
+
+    const speech = SR ? new SR() : null;
+    const speechDone = new Promise<void>((resolve) => {
+      if (!speech) return resolve();
+      speech.lang = "en-IN";
+      speech.continuous = true;
+      speech.interimResults = true;
+      speech.onresult = (e: any) => {
+        heard = Array.from(e.results as ArrayLike<{ 0: { transcript: string } }>, (x) => x[0].transcript).join(" ");
+        set({ live: heard });
+      };
+      speech.onerror = (e: any) => {
+        if (e.error === "not-allowed") denied = true;
+      };
+      speech.onend = () => resolve();
+      speech.start();
+    });
+
+    const audio: Promise<{ blob: Blob; peak: number } | null> = canRecord
+      ? navigator.mediaDevices
+          .getUserMedia({ audio: true })
+          .then(
+            (stream) =>
+              new Promise<{ blob: Blob; peak: number }>((resolve) => {
+                const chunks: Blob[] = [];
+                const loudness = meter(stream);
+                recorder = new MediaRecorder(stream);
+                recorder.ondataavailable = (e) => chunks.push(e.data);
+                recorder.onstop = () => {
+                  const peak = loudness();
+                  stream.getTracks().forEach((t) => t.stop());
+                  resolve({ blob: new Blob(chunks, { type: recorder!.mimeType }), peak });
+                };
+                recorder.start();
+                if (stopped) recorder.stop(); // released before the mic opened
+                else {
+                  opened = true;
+                  set({ listening: true }); // only now, so the Student doesn't start talking into a closed mic
+                }
+              }),
+          )
+          .catch(() => {
+            denied = true;
+            return null;
+          })
+      : Promise.resolve(null);
+
+    const limit = setTimeout(() => mic?.stop(), MAX_UTTERANCE_MS);
+    mic = {
+      stop() {
+        if (stopped) return;
+        stopped = true;
+        clearTimeout(limit);
+        speech?.stop();
+        if (recorder?.state === "recording") recorder.stop();
+      },
+    };
+    if (!canRecord) set({ listening: true });
+
+    Promise.all([speechDone, audio]).then(async ([, rec]) => {
+      set({ listening: false, live: "" });
+      // a tap, or released before the mic opened: either way nothing usable was recorded
+      const tap = Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied);
+      // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
+      const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
+      const text = (worthSending ? await transcribe(rec!.blob) : null) ?? heard.trim();
+      mic = null;
+      if (text) hear(text);
+      else if (denied) add({ who: "error", text: "Mic permission chahiye. Browser mein allow karo." });
+      else if (tap) add({ who: "nischay", text: "Mic ko dabake rakho jab tak bol rahe ho, phir chhodo." });
+      else add({ who: "nischay", text: "Kuch sunai nahi diya. Thoda paas aake, thoda zor se bolo." });
+    });
+  }
+
+  function restart() {
+    hush();
+    turns = [];
+    questionsAsked = 0;
+    understood = null;
+    set(initialState);
+  }
+
+  // "Hint do" button: same as saying it; only meaningful while a Gap Question is open.
+  const askHint = () => state.phase === "gap" && !state.busy && hear(HINT_REQUEST);
+
+  return {
+    get state() {
+      return state;
+    },
+    micDown,
+    micUp: () => mic?.stop(),
+    accept,
+    reject,
+    replay: () => understood && say(understood.interview),
+    askHint,
+    restart,
+    note: add,
+    dispose: () => {
+      hush();
+      mic?.stop();
+    },
+  };
+}
+
+// Hold Space to talk, except while typing in an input or code editor. Returns an unbind function.
+export function bindSpaceKey(session: Session, target: Window = window) {
+  const typing = (e: KeyboardEvent) =>
+    e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, [contenteditable], .monaco-editor"));
+  const down = (e: KeyboardEvent) => {
+    if (e.code !== "Space" || typing(e)) return;
+    e.preventDefault();
+    if (!e.repeat) session.micDown();
+  };
+  const up = (e: KeyboardEvent) => {
+    if (e.code !== "Space" || typing(e)) return;
+    e.preventDefault();
+    session.micUp();
+  };
+  target.addEventListener("keydown", down);
+  target.addEventListener("keyup", up);
+  return () => {
+    target.removeEventListener("keydown", down);
+    target.removeEventListener("keyup", up);
+  };
+}
