@@ -235,7 +235,7 @@ test("Sarvam failure: browser transcript used, one soft note per session, no err
   expect(sent[0].transcript).toBe("Student: hash map banaunga");
 });
 
-test("Model Explanation voice is fetched once; Play again reuses it (Sarvam bills per character)", async ({ page }) => {
+test("Model Explanation is spoken only on request, fetched once, replays reuse it (Sarvam bills per character)", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, []);
   const spoken: string[] = [];
@@ -249,8 +249,11 @@ test("Model Explanation voice is fetched once; Play again reuses it (Sarvam bill
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await speak(page, "haan");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
-  await page.getByRole("button", { name: "Play again" }).click();
-  await page.getByRole("button", { name: "Play again" }).click();
+  await page.waitForTimeout(300);
+  expect(spoken).toEqual([]); // no surprise voice
+  await page.getByRole("button", { name: /Suno/ }).click();
+  await expect(page.getByRole("button", { name: /Suno/ })).toBeEnabled();
+  await page.getByRole("button", { name: /Suno/ }).click();
 
   await expect.poll(() => spoken).toEqual([UNDERSTOOD.interview]);
 });

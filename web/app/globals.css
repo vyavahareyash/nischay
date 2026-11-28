@@ -48,6 +48,8 @@ button { font: inherit; cursor: pointer; }
 .card.live { opacity: .7; font-style: italic; }
 .card.error { background: var(--error); align-self: stretch; max-width: 100%; }
 
+.card .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.card .speak:disabled { opacity: .6; cursor: wait; }
 .actions { display: flex; gap: 8px; padding: 0 16px; }
 .actions button { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
 

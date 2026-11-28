@@ -20,7 +20,7 @@ The dashboard showed **0.9 min of audio for ₹0.45**, which is exactly the list
 
 One Two Sum session, typical case: an **Approach** (~20 s), one **Follow-up** or **Correction** (~10 s), "haan" (~2 s), and two **Attempts** (~25 s each). That's **5 utterances, ~80 s of audio**.
 
-The only text worth speaking aloud is the **Model Explanation** (~350 characters). The fixed lines (greeting, "Ab tum English mein bolo") can be generated once and shipped as static files, and "Play again" replays the audio already downloaded, so neither costs anything per session.
+The only text worth speaking aloud is the **Model Explanation** (~350 characters). The fixed lines (greeting, "Ab tum English mein bolo") can be generated once and shipped as static files, and the "Suno" button on the card replays the audio already downloaded, so neither costs anything per session.
 
 | Item | Basis | List price | Observed basis |
 |---|---|---|---|
@@ -55,7 +55,7 @@ Hackathon needs, roughly: development and voice testing (~25 sessions), demo vid
 **Sarvam for both STT and TTS**: one Indian provider, one key, and the dashboard confirmed list-price billing (~₹1.35 per session, ~74 sessions on ₹100).
 
 - TTS speaks only the **Model Explanation**, with Bulbul v4 Flash, speaker `simran_en_customer`, MP3. Fixed lines stay silent or on screen.
-- "Play again" replays the audio already fetched, so each Model Explanation is billed once (covered by an e2e test).
+- The Model Explanation is spoken only when the Student taps "Suno" on its card; replays reuse the audio already fetched, so each Model Explanation is billed once (covered by an e2e test).
 - Requests over 800 characters are refused, so a runaway Model Explanation can't burn credit.
 - If Sarvam is unavailable or the credit runs out (402), both fall back to the browser: weaker transcripts, robotic voice, but nothing breaks.
 

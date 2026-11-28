@@ -105,6 +105,8 @@ test("extension on a LeetCode page: voice → Sarvam relay → coach with page P
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __edits: string[] }).__edits))
       .toEqual(["// 1. Create an empty hash map\n// 2. Loop through nums\n\n"]);
+    expect(spoken).toEqual([]); // voice only on request
+    await panel.getByRole("button", { name: /Suno/ }).click();
     await expect.poll(() => spoken).toEqual(["I use a hash map, which is O(n) time."]);
   } finally {
     await ctx.close();

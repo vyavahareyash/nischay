@@ -79,6 +79,11 @@ export default function Home() {
             <div key={i} className={`card ${c.who}`}>
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
+              {c.speak && (
+                <button className="speak" disabled={s.voiceLoading === c.text} onClick={() => session.current?.say(c.text)}>
+                  {s.voiceLoading === c.text ? "Aawaz bana raha hoon…" : "🔊 Suno"}
+                </button>
+              )}
             </div>
           ))}
           {s.live && (
@@ -101,7 +106,6 @@ export default function Home() {
             </>
           )}
           {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>Hint do</button>}
-          {s.phase === "repeat" && <button onClick={() => session.current?.replay()}>Play again</button>}
         </div>
 
         <button

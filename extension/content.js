@@ -4,7 +4,7 @@
     who: "nischay",
     text: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega."
   };
-  var initialState = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false };
+  var initialState = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false, voiceLoading: null };
   var YES = /^(haan|han|ha|yes|yeah|sahi|correct|theek)\b/i;
   var NO = /^(nahi|nahin|nah|no)\b/i;
   var MAX_UTTERANCE_MS = 28e3;
@@ -69,7 +69,9 @@
             return url2;
           })
         );
+      set({ voiceLoading: text });
       const url = await voices.get(text);
+      if (state.voiceLoading === text) set({ voiceLoading: null });
       if (id !== sayId) return;
       if (!url) return browserSay(text);
       playing = new Audio(url);
@@ -115,9 +117,8 @@ Sahi hai? "Haan" ya "nahi" bolo.` });
     function accept() {
       if (!understood) return;
       host2.writePseudocode(understood.pseudocode);
-      add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview });
+      add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview, speak: true });
       add({ who: "nischay", text: "Ab tum English mein bolo. Mic dabao aur same approach explain karo." });
-      say(understood.interview);
       set({ phase: "repeat" });
     }
     const reject = () => add({ who: "nischay", text: "Kaunsa part galat hai? Bas woh part bolo." });
@@ -251,7 +252,7 @@ Improve: ${s.improve}` });
       micUp: () => mic2?.stop(),
       accept,
       reject,
-      replay: () => understood && say(understood.interview),
+      say,
       askHint,
       restart,
       note: add,
@@ -324,6 +325,8 @@ Improve: ${s.improve}` });
   .you { background: #eef4ff; align-self: flex-end; }
   .live { opacity: .7; font-style: italic; }
   .error { background: #fdecea; align-self: stretch; max-width: 100%; }
+  .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
+  .speak:disabled { opacity: .6; cursor: wait; }
   .actions { display: flex; gap: 8px; padding: 0 12px; }
   .actions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .mic { margin: 10px auto 12px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #d9480f; color: #fff;
@@ -338,7 +341,7 @@ Improve: ${s.improve}` });
     .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
     header { border-color: #34332f; }
     .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
-    .actions button { background: #1f1f1d; border-color: #34332f; }
+    .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
@@ -353,11 +356,18 @@ Improve: ${s.improve}` });
   var feed = $(".feed");
   var actions = $(".actions");
   var mic = $(".mic");
-  function cardEl(c, extra = "") {
+  function cardEl(c, extra = "", voiceLoading = null) {
     const el = document.createElement("div");
     el.className = `card ${c.who} ${extra}`;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+    if (c.speak) {
+      const loading = voiceLoading === c.text;
+      const b = button(loading ? "Aawaz bana raha hoon\u2026" : "\u{1F50A} Suno", () => session.say(c.text));
+      b.className = "speak";
+      b.disabled = loading;
+      el.append(b);
+    }
     return el;
   }
   function button(label, onClick) {
@@ -365,15 +375,14 @@ Improve: ${s.improve}` });
   }
   function render(s) {
     feed.replaceChildren(
-      ...s.cards.map((c) => cardEl(c)),
+      ...s.cards.map((c) => cardEl(c, "", s.voiceLoading)),
       ...s.live ? [cardEl({ who: "you", text: s.live }, "live")] : [],
       ...s.busy ? [cardEl({ who: "nischay", text: "Soch raha hoon\u2026" })] : []
     );
     feed.scrollTop = feed.scrollHeight;
     actions.replaceChildren(
       ...s.phase === "confirm" && !s.busy ? [button("Haan, sahi hai", session.accept), button("Nahi, fix karo", session.reject)] : [],
-      ...s.phase === "gap" && !s.busy ? [button("Hint do", session.askHint)] : [],
-      ...s.phase === "repeat" ? [button("Play again", session.replay)] : []
+      ...s.phase === "gap" && !s.busy ? [button("Hint do", session.askHint)] : []
     );
     mic.classList.toggle("on", s.listening);
     mic.setAttribute("aria-pressed", String(s.listening));

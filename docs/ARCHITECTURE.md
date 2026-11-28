@@ -75,7 +75,7 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 `POST /api/transcribe`: multipart field `audio` (≤ 5 MB) → `{ transcript, language }`. `503` key not set, `400` bad input, `502` Sarvam failure. The page treats any non-200 as "use the browser transcript".
 
-`POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg`. Same error codes. The page caches audio per text, so replays are free, and uses the browser voice on any failure.
+`POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg`. Same error codes. Voice plays only when the Student taps "Suno" on a card; the page caches audio per text in memory, so replays are free, and uses the browser voice on any failure.
 
 `POST /api/coach`
 

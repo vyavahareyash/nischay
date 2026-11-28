@@ -2,10 +2,11 @@
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
 
-export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string };
+export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean };
 export type Phase = "explain" | "gap" | "confirm" | "repeat";
 export type Problem = { title: string; statement: string };
-export type State = { cards: Card[]; phase: Phase; live: string; listening: boolean; busy: boolean };
+// voiceLoading: the text whose voice is being fetched, so its card shows a loading button
+export type State = { cards: Card[]; phase: Phase; live: string; listening: boolean; busy: boolean; voiceLoading: string | null };
 // move: ask one Gap Question, give a Hint (then restate), or restate directly
 type Understanding = {
   move: "question" | "hint" | "restate";
@@ -35,7 +36,7 @@ const GREETING: Card = {
   who: "nischay",
   text: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
 };
-export const initialState: State = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false };
+export const initialState: State = { cards: [GREETING], phase: "explain", live: "", listening: false, busy: false, voiceLoading: null };
 
 const YES = /^(haan|han|ha|yes|yeah|sahi|correct|theek)\b/i;
 const NO = /^(nahi|nahin|nah|no)\b/i;
@@ -116,7 +117,8 @@ export function createSession(host: Host) {
   };
   const add = (c: Card) => set({ cards: [...state.cards, c] });
 
-  // ---- voice output: Sarvam, cached per text so "Play again" isn't billed twice; browser voice as fallback
+  // ---- voice output, only on the Student's request: Sarvam, cached per text in memory for the tab's
+  // lifetime so replaying any card isn't billed twice; browser voice as fallback
   const voices = new Map<string, Promise<string | null>>();
   let playing: HTMLAudioElement | null = null;
   let sayId = 0;
@@ -142,7 +144,9 @@ export function createSession(host: Host) {
             return url;
           }),
       );
+    set({ voiceLoading: text });
     const url = await voices.get(text);
+    if (state.voiceLoading === text) set({ voiceLoading: null });
     if (id !== sayId) return; // mic pressed or restarted while fetching
     if (!url) return browserSay(text);
     playing = new Audio(url);
@@ -191,9 +195,8 @@ export function createSession(host: Host) {
   function accept() {
     if (!understood) return;
     host.writePseudocode(understood.pseudocode);
-    add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview });
+    add({ who: "nischay", title: "Interview mein aise bolo", text: understood.interview, speak: true });
     add({ who: "nischay", text: "Ab tum English mein bolo. Mic dabao aur same approach explain karo." });
-    say(understood.interview);
     set({ phase: "repeat" });
   }
 
@@ -349,7 +352,7 @@ export function createSession(host: Host) {
     micUp: () => mic?.stop(),
     accept,
     reject,
-    replay: () => understood && say(understood.interview),
+    say,
     askHint,
     restart,
     note: add,
