@@ -31,7 +31,7 @@
     confirmNo: "No, fix it",
     whichPart: "Which part is wrong? Just say that part.",
     interviewTitle: "Say it like this in an interview",
-    nowYou: "Now you say it in English. Hold the mic and explain the same approach.",
+    nowYou: "The pseudocode steps are now at the top of the code editor. Next, say it in English: hold the mic and explain the same approach.",
     hintTitle: "Hint",
     askHint: "Give me a hint",
     hold: "Hold to speak",
@@ -47,7 +47,7 @@
     sttFallback: "Better transcription isn't working right now, so I'm using the browser's.",
     editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation done! The pseudocode is in the editor as comments. Now write the code yourself, one step at a time. Want to try another approach? Press Start over."
+    done: "Explanation done! The pseudocode steps are at the very top of the code editor, as comment lines. Now write the code yourself, one step at a time. Want to try another approach? Press Start over."
   };
   var UI_HINGLISH = {
     greeting: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
@@ -57,7 +57,7 @@
     confirmNo: "Nahi, fix karo",
     whichPart: "Kaunsa part galat hai? Bas woh part bolo.",
     interviewTitle: "Interview mein aise bolo",
-    nowYou: "Ab tum English mein bolo. Mic dabao aur same approach explain karo.",
+    nowYou: "Pseudocode ke steps ab code editor mein sabse upar hain. Ab English mein bolo: mic dabao aur same approach explain karo.",
     hintTitle: "Hint",
     askHint: "Hint do",
     hold: "Hold to speak",
@@ -73,7 +73,7 @@
     sttFallback: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon.",
     editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation ho gaya! Pseudocode editor mein comments ke roop mein hai. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao."
+    done: "Explanation ho gaya! Pseudocode ke steps code editor mein sabse upar, comments ke roop mein hain. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao."
   };
   var UI_BY_LANGUAGE = { hinglish: UI_HINGLISH };
   var uiFor = (l) => UI_BY_LANGUAGE[l] ?? UI_EN;
