@@ -280,6 +280,8 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   expect(sent[1].transcript).toBe(
     `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (reply to restatement): index store karna hai value nahi`,
   );
+  // Monaco loads from a CDN, so wait for it before checking it's empty ("not found" would fail the negative check)
+  await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
 });
 
