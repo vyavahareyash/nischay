@@ -434,10 +434,11 @@ Improve: ${s.improve}` });
   .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
   .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
   .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
-    border: 2px solid #e3e1da; background: #fff; color: #fff; font-size: 8px; line-height: 8px; text-align: center; }
+    border: 2px solid #e3e1da; background: #fff; }
   .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: #e3e1da; }
   .stages .past::before, .stages .now::before { background: #d9480f; border-color: #d9480f; }
-  .stages .past::before { content: "\u2713"; }
+  .stages .past::before { background: #d9480f center / 7px no-repeat
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2L8 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .stages .past + li::after { background: #d9480f; }
   .stages .now { color: inherit; font-weight: 600; }
   .stages .now::before { box-shadow: 0 0 0 3px rgba(217,72,15,.25); }
