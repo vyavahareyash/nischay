@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
 import { LANGUAGES, type Language } from "@/lib/languages";
-import { bindSpaceKey, createSession, fetchApi, initialState, type Session } from "@/lib/session";
+import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -88,7 +88,17 @@ export default function Home() {
             {s.ui.startOver}
           </button>
         </header>
-        {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+        <ol className="stages">
+          {s.ui.stages.map((label, i) => {
+            const at = stageOf(s.phase);
+            return (
+              <li key={label} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>
+                {label}
+              </li>
+            );
+          })}
+        </ol>
+        {!keySet &&<p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
 
         <div className="feed" ref={feed} aria-live="polite">
           {s.cards.map((c, i) => (

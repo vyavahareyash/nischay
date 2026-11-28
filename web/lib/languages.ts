@@ -14,7 +14,13 @@ export const LANGUAGES = {
   tamil: { label: "Tamil + English", name: "Tanglish (Tamil + English)", stt: "ta-IN", browser: "ta-IN" },
   telugu: { label: "Telugu + English", name: "Telugu + English mix", stt: "te-IN", browser: "te-IN" },
   kannada: { label: "Kannada + English", name: "Kannada + English mix", stt: "kn-IN", browser: "kn-IN" },
-  marathi: { label: "Marathi + English", name: "Marathi + English mix", stt: "mr-IN", browser: "mr-IN" },
+  marathi: {
+    label: "Marathi + English",
+    name: "Marathi + English mix",
+    stt: "mr-IN",
+    browser: "mr-IN",
+    tone: 'Use Marathi words, never Hindi ones: "ani" not "aur", "aadhi"/"pahile" not "pehle", "sathi" not "ke liye", "cha/chi/che" not "ka/ki/ke", "aahe" not "hai", "sanga" not "batao".',
+  },
   bengali: { label: "Bengali + English", name: "Bengali + English mix", stt: "bn-IN", browser: "bn-IN" },
   english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" },
 } as const;
@@ -47,6 +53,8 @@ export const UI_EN = {
   micDenied: "I need mic permission. Allow it in the browser.",
   sttFallback: "Better transcription isn't working right now, so I'm using the browser's.",
   editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
+  stages: ["Approach", "Interview English", "Code"],
+  done: "Explanation done! The pseudocode is in the editor as comments. Now write the code yourself, one step at a time. Want to try another approach? Press Start over.",
 };
 export type Ui = typeof UI_EN;
 
@@ -73,6 +81,8 @@ const UI_HINGLISH: Ui = {
   micDenied: "Mic permission chahiye. Browser mein allow karo.",
   sttFallback: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon.",
   editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
+  stages: ["Approach", "Interview English", "Code"],
+  done: "Explanation ho gaya! Pseudocode editor mein comments ke roop mein hai. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao.",
 };
 
 // Reviewed UI sets; add one here once a native speaker has written or checked it.

@@ -6,12 +6,18 @@
       name: "Hinglish (Hindi + English)",
       stt: "hi-IN",
       browser: "en-IN",
-      tone: 'Address the student as "tum". Never use "tu", "bhai", "Soch" or "Socho".'
+      tone: 'Address the student as "tum". Never use "tu", "Soch" or "Socho".'
     },
     tamil: { label: "Tamil + English", name: "Tanglish (Tamil + English)", stt: "ta-IN", browser: "ta-IN" },
     telugu: { label: "Telugu + English", name: "Telugu + English mix", stt: "te-IN", browser: "te-IN" },
     kannada: { label: "Kannada + English", name: "Kannada + English mix", stt: "kn-IN", browser: "kn-IN" },
-    marathi: { label: "Marathi + English", name: "Marathi + English mix", stt: "mr-IN", browser: "mr-IN" },
+    marathi: {
+      label: "Marathi + English",
+      name: "Marathi + English mix",
+      stt: "mr-IN",
+      browser: "mr-IN",
+      tone: 'Use Marathi words, never Hindi ones: "ani" not "aur", "aadhi"/"pahile" not "pehle", "sathi" not "ke liye", "cha/chi/che" not "ka/ki/ke", "aahe" not "hai", "sanga" not "batao".'
+    },
     bengali: { label: "Bengali + English", name: "Bengali + English mix", stt: "bn-IN", browser: "bn-IN" },
     english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
   };
@@ -39,7 +45,9 @@
     notHeard: "I couldn't hear anything. Come a little closer and speak a little louder.",
     micDenied: "I need mic permission. Allow it in the browser.",
     sttFallback: "Better transcription isn't working right now, so I'm using the browser's.",
-    editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it."
+    editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation done! The pseudocode is in the editor as comments. Now write the code yourself, one step at a time. Want to try another approach? Press Start over."
   };
   var UI_HINGLISH = {
     greeting: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
@@ -63,12 +71,15 @@
     notHeard: "Kuch sunai nahi diya. Thoda paas aake, thoda zor se bolo.",
     micDenied: "Mic permission chahiye. Browser mein allow karo.",
     sttFallback: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon.",
-    editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya."
+    editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation ho gaya! Pseudocode editor mein comments ke roop mein hai. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao."
   };
   var UI_BY_LANGUAGE = { hinglish: UI_HINGLISH };
   var uiFor = (l) => UI_BY_LANGUAGE[l] ?? UI_EN;
 
   // lib/session.ts
+  var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
   var freshState = (language) => ({
     cards: [{ who: "nischay", text: uiFor(language).greeting }],
     phase: "explain",
@@ -85,6 +96,8 @@
   var MIN_HOLD_MS = 300;
   var SPEECH_LEVEL = 0.015;
   var MAX_GAP_QUESTIONS = 2;
+  var PASS_SCORE = 4;
+  var MAX_ATTEMPTS = 3;
   function meter(stream) {
     const ctx = new AudioContext();
     const analyser = ctx.createAnalyser();
@@ -120,6 +133,7 @@
     let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
     let turns = [];
     let questionsAsked = 0;
+    let attempts = 0;
     let problem;
     let understood = null;
     let mic2 = null;
@@ -207,6 +221,7 @@ ${state.ui.confirmAsk}` });
     function accept() {
       if (!understood) return;
       host2.writePseudocode(understood.pseudocode);
+      attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
       add({ who: "nischay", text: state.ui.nowYou });
       set({ phase: "repeat" });
@@ -228,9 +243,17 @@ ${state.ui.confirmAsk}` });
         turns.push(`Student (reply to restatement): ${text}`);
         return understand();
       }
+      if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
       const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
-      if (s) add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}
+      if (!s) return;
+      if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou });
+      attempts++;
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}
 Improve: ${s.improve}` });
+      if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
+        add({ who: "nischay", text: state.ui.done });
+        set({ phase: "done" });
+      }
     }
     let warnedFallback = false;
     async function transcribe(blob) {
@@ -328,6 +351,7 @@ Improve: ${s.improve}` });
       mic2?.stop();
       turns = [];
       questionsAsked = 0;
+      attempts = 0;
       understood = null;
       set(freshState(language));
     }
@@ -407,6 +431,17 @@ Improve: ${s.improve}` });
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
   select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
+  .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
+  .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
+  .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+    border: 2px solid #e3e1da; background: #fff; color: #fff; font-size: 8px; line-height: 8px; text-align: center; }
+  .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: #e3e1da; }
+  .stages .past::before, .stages .now::before { background: #d9480f; border-color: #d9480f; }
+  .stages .past::before { content: "\u2713"; }
+  .stages .past + li::after { background: #d9480f; }
+  .stages .now { color: inherit; font-weight: 600; }
+  .stages .now::before { box-shadow: 0 0 0 3px rgba(217,72,15,.25); }
+  .min .stages { display: none; }
   .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
   .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
   .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
@@ -430,6 +465,8 @@ Improve: ${s.improve}` });
   @media (prefers-color-scheme: dark) {
     .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
     header { border-color: #34332f; }
+    .stages li::before { border-color: #34332f; background: #1f1f1d; } .stages li + li::after { background: #34332f; }
+    .stages .past + li::after { background: #d9480f; }
     .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
     .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
   }
@@ -437,6 +474,7 @@ Improve: ${s.improve}` });
 <section class="panel" aria-label="Nischay voice coach">
   <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
     <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
+  <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
@@ -469,6 +507,17 @@ Improve: ${s.improve}` });
     return Object.assign(document.createElement("button"), { textContent: label, onclick: onClick });
   }
   function render(s) {
+    const at = stageOf(s.phase);
+    $(".stages").replaceChildren(
+      ...s.ui.stages.map((label, i) => {
+        const li = Object.assign(document.createElement("li"), {
+          className: i < at ? "past" : i === at ? "now" : "",
+          textContent: label
+        });
+        if (i === at) li.setAttribute("aria-current", "step");
+        return li;
+      })
+    );
     feed.replaceChildren(
       ...s.cards.map((c) => cardEl(c, s)),
       ...s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : [],

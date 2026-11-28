@@ -42,8 +42,8 @@ const SCHEMAS = {
   },
   score: {
     type: "object",
-    properties: { score: { type: "integer", minimum: 0, maximum: 5 }, strength: str, improve: str },
-    required: ["score", "strength", "improve"],
+    properties: { attempt: { type: "boolean" }, score: { type: "integer", minimum: 0, maximum: 5 }, strength: str, improve: str },
+    required: ["attempt", "score", "strength", "improve"],
   },
 };
 
@@ -69,15 +69,18 @@ Return JSON:
 - message: the question (move "question") or the hint (move "hint") in Roman-script ${lang}, 1-2 short sentences, starting with what is right when something is. "" for the other moves.
 - restatement: one sentence in casual Roman-script ${lang} restating the complete, working approach, including anything from a hint or detail you filled in. Describe the approach or give the steps as instructions, never with a gendered verb form about the student.
 - pseudocode: 3-7 short English steps of that complete approach. No code syntax, no numbering.
-- interview: 2-3 sentences of clear professional English a candidate would say in an interview to explain this approach, including time and space complexity in plain words.`,
-  score: (t: string, ref: string) => `Model interview explanation:
+- interview: 2-3 short spoken sentences explaining the student's approach the way a confident Indian engineering student actually talks in an interview, not written English. Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently".`,
+  score: (t: string, ref: string, lang: string) => `Model interview explanation:
 """${ref}"""
 
 The student's own attempt in English:
 """${t}"""
 
 Score the student's attempt 0-5: covers every step of the approach, names time and space complexity, and uses connecting words (first, then, because, so). Accent and small grammar slips do not matter.
-Return JSON: score, strength (one short sentence of praise), improve (one specific phrase or step to add next time).`,
+Be strict: a 5 has nothing left to improve. Missing time complexity or missing space complexity caps the score at 4 (both missing: at most 3). Each missing step of the approach costs at least 1 point. If you would suggest adding something, the score is below 5.
+Write strength and improve in Roman-script ${lang}, never borrowing another Indian language's words.
+If the student is not trying to explain the approach at all (just "okay", "hmm", or asking what to do next), set attempt false and score 0. Otherwise attempt is true.
+Return JSON: attempt, score, strength (one short sentence of praise), improve (one specific phrase or step to add next time).`,
 };
 
 export function GET() {
@@ -101,7 +104,7 @@ export async function POST(req: Request) {
   try {
     const res = await new GoogleGenAI({ apiKey }).models.generateContent({
       model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-      contents: step === "understand" ? prompts.understand(transcript, asked, name) : prompts.score(transcript, reference),
+      contents: step === "understand" ? prompts.understand(transcript, asked, name) : prompts.score(transcript, reference, name),
       config: {
         systemInstruction: persona(readProblem(body?.problem), language),
         responseMimeType: "application/json",

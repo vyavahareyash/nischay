@@ -1,7 +1,7 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
 import { LANGUAGES, type Language } from "../../web/lib/languages";
-import { bindSpaceKey, createSession, type Api, type Card, type Problem, type State } from "../../web/lib/session";
+import { bindSpaceKey, createSession, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 
 declare const chrome: any;
 
@@ -52,6 +52,17 @@ root.innerHTML = `
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
   select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
+  .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
+  .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
+  .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
+    border: 2px solid #e3e1da; background: #fff; color: #fff; font-size: 8px; line-height: 8px; text-align: center; }
+  .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: #e3e1da; }
+  .stages .past::before, .stages .now::before { background: #d9480f; border-color: #d9480f; }
+  .stages .past::before { content: "✓"; }
+  .stages .past + li::after { background: #d9480f; }
+  .stages .now { color: inherit; font-weight: 600; }
+  .stages .now::before { box-shadow: 0 0 0 3px rgba(217,72,15,.25); }
+  .min .stages { display: none; }
   .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
   .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
   .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
@@ -75,6 +86,8 @@ root.innerHTML = `
   @media (prefers-color-scheme: dark) {
     .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
     header { border-color: #34332f; }
+    .stages li::before { border-color: #34332f; background: #1f1f1d; } .stages li + li::after { background: #34332f; }
+    .stages .past + li::after { background: #d9480f; }
     .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
     .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
   }
@@ -82,6 +95,7 @@ root.innerHTML = `
 <section class="panel" aria-label="Nischay voice coach">
   <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
     <button id="restart"></button><button id="min" aria-label="Minimise">–</button></header>
+  <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
@@ -119,6 +133,17 @@ function button(label: string, onClick: () => void) {
 }
 
 function render(s: State) {
+  const at = stageOf(s.phase);
+  $<HTMLElement>(".stages").replaceChildren(
+    ...s.ui.stages.map((label, i) => {
+      const li = Object.assign(document.createElement("li"), {
+        className: i < at ? "past" : i === at ? "now" : "",
+        textContent: label,
+      });
+      if (i === at) li.setAttribute("aria-current", "step");
+      return li;
+    }),
+  );
   feed.replaceChildren(
     ...s.cards.map((c) => cardEl(c, s)),
     ...(s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : []),

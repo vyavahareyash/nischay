@@ -4,7 +4,9 @@
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
 
 export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean };
-export type Phase = "explain" | "gap" | "confirm" | "repeat";
+export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
+// The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
+export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
 export type Problem = { title: string; statement: string };
 // voiceLoading: the text whose voice is being fetched, so its card shows a loading button
 export type State = {
@@ -63,6 +65,8 @@ const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~30
 // Peak RMS (0–1) below this is room noise, not speech. Chrome's auto-gain puts speech around 0.05–0.3.
 const SPEECH_LEVEL = 0.015;
 export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never questioned in a loop
+const PASS_SCORE = 4;
+const MAX_ATTEMPTS = 3; // then on to Code anyway, so the Student is never scored in a loop
 
 export const fetchApi = (base = ""): Api => ({
   async coach(body) {
@@ -130,6 +134,7 @@ export function createSession(host: Host) {
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
+  let attempts = 0;
   let problem: Problem | undefined;
   let understood: Understanding | null = null;
   let mic: { stop(): void } | null = null;
@@ -230,6 +235,7 @@ export function createSession(host: Host) {
   function accept() {
     if (!understood) return;
     host.writePseudocode(understood.pseudocode);
+    attempts = 0;
     add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
     add({ who: "nischay", text: state.ui.nowYou });
     set({ phase: "repeat" });
@@ -254,8 +260,16 @@ export function createSession(host: Host) {
       turns.push(`Student (reply to restatement): ${text}`);
       return understand();
     }
+    if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
     const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
-    if (s) add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}` });
+    if (!s) return;
+    if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou }); // "okay", "what next?": not scored
+    attempts++;
+    add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}` });
+    if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
+      add({ who: "nischay", text: state.ui.done });
+      set({ phase: "done" });
+    }
   }
 
   // Sarvam transcript, or null to fall back to the browser's (no key, or Sarvam failed).
@@ -371,6 +385,7 @@ export function createSession(host: Host) {
     mic?.stop();
     turns = [];
     questionsAsked = 0;
+    attempts = 0;
     understood = null;
     set(freshState(language));
   }
