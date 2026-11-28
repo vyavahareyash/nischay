@@ -8,7 +8,7 @@ Use Chrome, with your usual mic (laptop or earphones). Note which one: ______
 
 ## Part A: Chrome extension on real LeetCode
 
-Setup: server running (`npm run dev`), extension loaded (see README), https://leetcode.com/problems/two-sum/ open with the editor loaded. The **Nischay** panel sits bottom-right. **Hold** its orange button (or Space, when the editor isn't focused) while speaking. Allow the mic when Chrome asks.
+Setup: extension loaded with your keys (see README; no server needed), https://leetcode.com/problems/two-sum/ open with the editor loaded. The **Nischay** panel sits bottom-right. **Hold** its orange button (or Space, when the editor isn't focused) while speaking. Allow the mic when Chrome asks.
 
 | # | Say / do this | Expect | What happened |
 |---|---|---|---|

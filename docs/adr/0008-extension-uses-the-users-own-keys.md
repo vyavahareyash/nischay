@@ -5,7 +5,7 @@ Supersedes the key decision in [0006](0006-extension-shares-session.md). Relayin
 - **Prompts and API calls live in shared modules**, [web/lib/coach.ts](../../web/lib/coach.ts) and [web/lib/sarvam.ts](../../web/lib/sarvam.ts). The web app's API routes wrap them with the server's env keys; the extension's background worker ([extension/src/background.ts](../../extension/src/background.ts)) wraps them with the user's keys. There is one copy of the prompts.
 - **Keys are entered on the options page** (also opened by clicking the toolbar icon, and on install). They are stored in `chrome.storage.local`, or in `chrome.storage.session` (memory only) when the user unticks "Remember on this computer". Only the options page and the background worker read them; LeetCode's page can't, and the content script never receives them.
 - **Keys go only to Google and Sarvam.** `host_permissions` lists just those two APIs. No analytics or third-party scripts.
-- **Gemini is required, Sarvam optional.** Without a Sarvam key the panel falls back to the browser's speech recognition and voice, as the web app does.
+- **Gemini is required, Sarvam optional.** Without a Sarvam key the panel falls back to the browser's speech recognition and voice, as the web app does. (Since [ADR 0009](0009-gemini-voice-without-sarvam.md), Gemini transcribes and speaks instead.)
 
 ## Consequences
 
