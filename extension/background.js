@@ -26975,8 +26975,9 @@ ${problemSection}
 
 CRITICAL RULES:
 1. STRICTLY NO HYPOTHETICAL PROBLEMS: Do NOT assume, invent, or guess any coding problem. Never assume Two Sum, hash maps, complements, target, or any specific problem.
-2. IF THE STUDENT HAS NOT CLEARLY STATED OR NAMED THE PROBLEM in the conversation (for example, if they only said "I'm not understanding this problem", "help me solving this problem", "I don't understand", "can you help"), you MUST choose move "question" and explicitly ask them: "What problem are you encountering? Please share the problem statement first so I can help." Do NOT give a hint or solution for any hypothetical problem! Leave restatement "", pseudocode [], and interview "".
-3. NEVER assume hash map, complement, or any specific algorithm unless the student has explicitly described a problem or approach that calls for it.`;
+2. WHEN THE STUDENT SHARES A PROBLEM OR ASKS HOW TO SOLVE IT (for example, "How to add two numbers?", "reverse a linked list", "find maximum in array", etc.), immediately acknowledge the problem and guide them to think about their approach step by step (e.g. ask what inputs they need and what operation they should use).
+3. IF THE STUDENT HAS NOT STATED ANY PROBLEM OR APPROACH YET (for example, if they only said "I'm not understanding this problem", "help me solving this problem", "I don't understand", "can you help"), you MUST choose move "question" and explicitly ask them: "What problem are you encountering? Please share the problem statement first so I can help." Do NOT give a hint or solution for any hypothetical problem! Leave restatement "", pseudocode [], and interview "".
+4. NEVER assume hash map, complement, or any specific algorithm unless the student has explicitly described a problem or approach that calls for it.`;
   };
   var persona2 = (p, _lang) => persona(_lang, p);
   function readProblem(p) {
@@ -27088,15 +27089,6 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
         }
       });
       const parsed = JSON.parse(res.text ?? "");
-      if (step === "understand" && (!hasStudentStatedProblemOrApproach(transcript) || !parsed.restatement?.trim())) {
-        if (parsed.move === "hint" || parsed.move === "restate") {
-          parsed.move = "question";
-          parsed.message = "What problem are you encountering? Please share the problem statement first so I can help.";
-          parsed.restatement = "";
-          parsed.pseudocode = [];
-          parsed.interview = "";
-        }
-      }
       return { status: 200, data: parsed };
     } catch (e) {
       return { status: 502, data: { error: e instanceof Error ? e.message : String(e) } };
