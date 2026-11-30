@@ -216,16 +216,18 @@ export function createSession(host: Host) {
       if (u.move === "rejected") return reject();
     }
     understood = u;
-    if (u.move === "question" && u.message && questionsAsked < MAX_GAP_QUESTIONS) {
-      questionsAsked++;
+    if (u.move === "question" && u.message && (!u.restatement?.trim() || questionsAsked < MAX_GAP_QUESTIONS)) {
+      const hasRestatement = !!u.restatement?.trim();
+      if (hasRestatement) questionsAsked++;
       turns.push(`Nischay (question): ${u.message}`);
       add({ who: "nischay", text: u.message });
-      return set({ phase: "gap" });
+      return set({ phase: hasRestatement ? "gap" : "explain" });
     }
-    // A Hint, or a question past the cap: say it, then move on to the Restatement either way.
+    // A Hint, or a question past the cap: say it, then move on to the Restatement when one exists.
     if ((u.move === "hint" || u.move === "question") && u.message) {
       turns.push(`Nischay (hint): ${u.message}`);
       add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : undefined, text: u.message });
+      if (!u.restatement?.trim()) return set({ phase: "explain" });
     }
     turns.push(`Nischay (restatement): ${u.restatement}`);
     add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}\n\n${state.ui.confirmAsk}` });
@@ -246,9 +248,11 @@ export function createSession(host: Host) {
   async function hear(text: string) {
     add({ who: "you", text });
     if (state.phase === "explain") {
-      problem = host.problem(); // read now: on LeetCode the student may have navigated to another Problem
-      turns = [`Student: ${text}`];
-      questionsAsked = 0;
+      if (turns.length === 0) {
+        problem = host.problem(); // read now: on LeetCode the student may have navigated to another Problem
+        questionsAsked = 0;
+      }
+      turns.push(`Student: ${text}`);
       return understand();
     }
     if (state.phase === "gap") {

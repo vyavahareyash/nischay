@@ -332,15 +332,17 @@
         if (u.move === "rejected") return reject();
       }
       understood = u;
-      if (u.move === "question" && u.message && questionsAsked < MAX_GAP_QUESTIONS) {
-        questionsAsked++;
+      if (u.move === "question" && u.message && (!u.restatement?.trim() || questionsAsked < MAX_GAP_QUESTIONS)) {
+        const hasRestatement = !!u.restatement?.trim();
+        if (hasRestatement) questionsAsked++;
         turns.push(`Nischay (question): ${u.message}`);
         add({ who: "nischay", text: u.message });
-        return set({ phase: "gap" });
+        return set({ phase: hasRestatement ? "gap" : "explain" });
       }
       if ((u.move === "hint" || u.move === "question") && u.message) {
         turns.push(`Nischay (hint): ${u.message}`);
         add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : void 0, text: u.message });
+        if (!u.restatement?.trim()) return set({ phase: "explain" });
       }
       turns.push(`Nischay (restatement): ${u.restatement}`);
       add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}
@@ -360,9 +362,11 @@ ${state.ui.confirmAsk}` });
     async function hear(text) {
       add({ who: "you", text });
       if (state.phase === "explain") {
-        problem = host2.problem();
-        turns = [`Student: ${text}`];
-        questionsAsked = 0;
+        if (turns.length === 0) {
+          problem = host2.problem();
+          questionsAsked = 0;
+        }
+        turns.push(`Student: ${text}`);
         return understand();
       }
       if (state.phase === "gap") {
@@ -542,9 +546,12 @@ Improve: ${s.improve}` });
     }
   };
   function readProblem() {
+    if (!window.location.pathname.startsWith("/problems/")) return { title: "", statement: "" };
     const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-    const statement = document.querySelector('[data-track-load="description_content"]')?.textContent ?? document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
-    return { title, statement: statement.trim() };
+    const meta = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+    const rawStatement = document.querySelector('[data-track-load="description_content"]')?.textContent ?? (meta.startsWith("Level up your coding skills") ? "" : meta);
+    const statement = rawStatement.trim();
+    return statement ? { title, statement } : { title: "", statement: "" };
   }
   var host = document.createElement("div");
   host.id = "nischay-root";
