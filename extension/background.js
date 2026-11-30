@@ -26966,14 +26966,16 @@
   // lib/coach.ts
   var DEFAULT_MODEL = "gemini-3.5-flash-lite";
   var persona = (_p_lang, p) => {
+    const problemSection = p.statement || p.title ? `Problem: ${p.title}\n${p.statement}` : `Problem: NONE PROVIDED.
+Do NOT assume, guess, or invent any problem (never fall back to Two Sum or any other hardcoded problem).
+If the student has not clearly stated the problem in the conversation, you MUST choose move "question" and explicitly ask them to share or explain the problem statement first, leaving restatement "", pseudocode [], and interview "".`;
     return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
 Tone: simple, clear English. Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
 Never assume the student's gender. No "bro" or any other gendered word for them. Always reply in English, regardless of what language the student speaks in.
 The student's words come from speech-to-text (possibly in any Indian language or English, or rougher browser recognition as a fallback), so words may be oddly spelled and technical terms misheard (e.g. "has map" = hash map, "to pointer" = two pointer, "dee pee" = DP, "are ray" = array). Interpret generously.
 Never write real code.
 
-Problem: ${p.title}
-${p.statement}
+${problemSection}
 Useful terms: ${DSA_TERMS.join(", ")}`;
   };
   var persona2 = (p, _lang) => persona(_lang, p);
@@ -26981,7 +26983,7 @@ Useful terms: ${DSA_TERMS.join(", ")}`;
     const o = p;
     const title = typeof o?.title === "string" ? o.title.trim().slice(0, 200) : "";
     const statement = typeof o?.statement === "string" ? o.statement.trim().slice(0, 6e3) : "";
-    return title ? { title, statement } : problem;
+    return { title, statement };
   }
   var str = { type: "string" };
   var SCHEMAS = {
@@ -27015,8 +27017,8 @@ If the LAST line is "Student (reply to restatement)", first check whether it is 
 Never use "confirmed" or "rejected" in any other situation.
 
 Choose ONE move:
+- "question": If no problem statement was provided above AND the student has not explained what the problem is, you MUST choose "question" to explicitly ask for the problem statement first (leave restatement "", pseudocode [], interview ""). Otherwise, choose "question" ONLY if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
 - "restate": the approach would produce correct output. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
-- "question": ONLY if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
 - "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "theriyala", "teliyadu", "I don't know"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
 
 Return JSON:

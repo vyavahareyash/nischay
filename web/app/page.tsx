@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
+import { LANGUAGES, type Language } from "@/lib/languages";
 import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
@@ -17,7 +18,7 @@ export default function Home() {
   useEffect(() => {
     const ses = createSession({
       api: fetchApi(),
-      problem: () => undefined, // server's demo Problem (Two Sum)
+      problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
       writePseudocode: (steps) =>
         setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
       onChange: setS,
@@ -68,6 +69,21 @@ export default function Home() {
       <section className="panel coach">
         <header>
           <strong>Nischay</strong>
+          <select
+            className="chip"
+            aria-label="Language"
+            value={s.language}
+            onChange={(e) => {
+              session.current?.setLanguage(e.target.value as Language);
+              setCode(problem.starter);
+            }}
+          >
+            {Object.entries(LANGUAGES).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l.label}
+              </option>
+            ))}
+          </select>
           <button className="link" onClick={restart}>
             {s.ui.startOver}
           </button>

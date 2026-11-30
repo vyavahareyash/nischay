@@ -125,11 +125,12 @@ function browserSay(text: string) {
 }
 
 export function createSession(host: Host) {
-  // Language is locked to English; clear any previously saved preference.
+  // Restore saved language preference; default to English.
+  let saved: string | null = null;
   try {
-    localStorage.removeItem(LANGUAGE_KEY);
+    saved = localStorage.getItem(LANGUAGE_KEY);
   } catch {}
-  let state = freshState(DEFAULT_LANGUAGE);
+  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
@@ -144,8 +145,12 @@ export function createSession(host: Host) {
   };
   const add = (c: Card) => set({ cards: [...state.cards, c] });
 
-  function setLanguage(_l: Language) {
-    // Language is locked to English; no-op.
+  function setLanguage(l: Language) {
+    if (!isLanguage(l)) return;
+    try {
+      localStorage.setItem(LANGUAGE_KEY, l);
+    } catch {} // private window etc.: the choice just isn't remembered
+    reset(l);
   }
 
   // ---- voice output, only on the Student's request: Sarvam, cached per text in memory for the tab's
