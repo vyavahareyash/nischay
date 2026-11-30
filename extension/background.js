@@ -26963,8 +26963,10 @@
   var DEFAULT_MODEL = "gemini-3.5-flash-lite";
   var persona = (_p_lang, p) => {
     const hasProblem = Boolean(p.statement);
-    const problemSection = hasProblem ? `Reference Problem (ONLY if the student explicitly describes or confirms this problem):
-${p.title ? `Title: ${p.title}\n` : ""}${p.statement}` : `Problem: NONE PROVIDED.`;
+    const problemSection = hasProblem ? `Problem (picked from the current window):
+${p.title ? `Title: ${p.title}\n` : ""}${p.statement}
+Useful terms: ${DSA_TERMS.join(", ")}` : `Problem: NONE FOUND IN WINDOW.
+If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement "", pseudocode [], and interview "".`;
     return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
 Tone: simple, clear English. Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
 Never assume the student's gender. No "bro" or any other gendered word for them. Always reply in English, regardless of what language the student speaks in.
@@ -26973,11 +26975,10 @@ Never write real code.
 
 ${problemSection}
 
-CRITICAL RULES:
-1. STRICTLY NO HYPOTHETICAL PROBLEMS: Do NOT assume, invent, or guess any coding problem. Never assume Two Sum, hash maps, complements, target, or any specific problem.
-2. WHEN THE STUDENT SHARES A PROBLEM OR ASKS HOW TO SOLVE IT (for example, "How to add two numbers?", "reverse a linked list", "find maximum in array", etc.), immediately acknowledge the problem and guide them to think about their approach step by step (e.g. ask what inputs they need and what operation they should use).
-3. IF THE STUDENT HAS NOT STATED ANY PROBLEM OR APPROACH YET (for example, if they only said "I'm not understanding this problem", "help me solving this problem", "I don't understand", "can you help"), you MUST choose move "question" and explicitly ask them: "What problem are you encountering? Please share the problem statement first so I can help." Do NOT give a hint or solution for any hypothetical problem! Leave restatement "", pseudocode [], and interview "".
-4. NEVER assume hash map, complement, or any specific algorithm unless the student has explicitly described a problem or approach that calls for it.`;
+GUIDELINES:
+1. When a problem is picked from the window, guide the student on this specific problem. If they say they don't understand or ask for help, give a warm hint that breaks down this problem into a simple first step.
+2. If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask for the problem statement.
+3. If the student shares their approach, validate their logic, point out what is right, and guide them.`;
   };
   var persona2 = (p, _lang) => persona(_lang, p);
   function readProblem(p) {
@@ -27019,15 +27020,15 @@ Never use "confirmed" or "rejected" in any other situation.
 
 Choose ONE move:
 - "question":
-  * MANDATORY: If the student has NOT clearly stated, named, or explained the problem statement in the conversation (for example, if they only said "I'm not understanding this problem", "help me solving this problem", "I don't understand", "can you help", "I am stuck"), you MUST choose move "question" and ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement as "", pseudocode as [], and interview as "".
+  * If no problem was found in the window AND the student has not stated what problem they are solving, ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement as "", pseudocode as [], and interview as "".
   * Or if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
-- "restate": ONLY if the student has proposed a working approach for an explicit problem stated in the conversation. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
-- "hint": ONLY if the problem statement has been explicitly discussed in the conversation AND the student says they don't know, are stuck, or asks for a hint on their approach. If the problem statement has not been mentioned in the conversation, do NOT give a hint—choose "question" to ask for the problem statement instead.
+- "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "I don't know"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
+- "restate": the approach would produce correct output for the problem. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
 
 Return JSON:
 - move: "question" | "hint" | "restate" | "confirmed" | "rejected".
-- message: the question (move "question") or the hint (move "hint") in simple English, 1-2 short sentences. If asking for the problem statement, say "What problem are you encountering? Please share the problem statement first so I can help."
-- restatement: one sentence in simple English restating the complete, working approach that the student proposed (including any small details you filled in). IMPORTANT: If no problem statement was explicitly stated by the student in the conversation OR the student has not proposed any approach yet, leave restatement as "" (never invent a hypothetical approach).
+- message: the question (move "question") or the hint (move "hint") in simple English, 1-2 short sentences.
+- restatement: one sentence in simple English restating the complete, working approach (including any small details you filled in). Leave as "" if move is "question" or if no approach has been proposed.
 - pseudocode: 3-7 short English steps of that complete approach, or [] if restatement is "". No code syntax, no numbering.
 - interview: 2-3 short spoken sentences explaining the student's approach (or "" if restatement is ""). Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently".`,
     score: (t, ref, _lang) => `Model interview explanation:
@@ -27065,7 +27066,10 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
     if (step !== "understand" && step !== "score" || !transcript || step === "score" && !reference)
       return { status: 400, data: { error: "bad request" } };
 
-    if (step === "understand" && !hasStudentStatedProblemOrApproach(transcript)) {
+    const problemObj = readProblem(body?.problem);
+    const hasProblemInWindow = Boolean(problemObj.statement);
+
+    if (step === "understand" && !hasProblemInWindow && !hasStudentStatedProblemOrApproach(transcript)) {
       return {
         status: 200,
         data: {
@@ -27083,7 +27087,7 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
         model,
         contents: step === "understand" ? prompts.understand(transcript, asked, "") : prompts.score(transcript, reference, ""),
         config: {
-          systemInstruction: persona2(readProblem(body?.problem), "english"),
+          systemInstruction: persona2(problemObj, "english"),
           responseMimeType: "application/json",
           responseJsonSchema: SCHEMAS[step]
         }

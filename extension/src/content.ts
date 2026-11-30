@@ -29,11 +29,13 @@ const api: Api = {
 // Problem text is read when the student starts explaining, since LeetCode navigates between problems without reloading.
 function readProblem(): Problem {
   if (!window.location.pathname.startsWith("/problems/")) return { title: "", statement: "" };
-  const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-  const meta = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
+  const title =
+    document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
+    document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
   const rawStatement =
-    document.querySelector('[data-track-load="description_content"]')?.textContent ??
-    (meta.startsWith("Level up your coding skills") ? "" : meta);
+    document.querySelector('[data-track-load="description_content"]')?.textContent ||
+    document.querySelector('[data-qd-rendered-description]')?.textContent ||
+    "";
   const statement = rawStatement.trim();
   return statement ? { title, statement } : { title: "", statement: "" };
 }
