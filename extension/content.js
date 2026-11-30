@@ -210,8 +210,38 @@
 
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
-  var freshState = (language) => ({
-    cards: [{ who: "nischay", text: uiFor(language).greeting }],
+  function cleanStatement(raw) {
+    if (!raw) return "";
+    const cut = raw.split(/\b(?:Example\s*1|Examples|Constraints)\b/i)[0].trim();
+    if (cut) {
+      return cut.length > 500 ? cut.slice(0, 500).trim() + "…" : cut;
+    }
+    return raw.length > 500 ? raw.slice(0, 500).trim() + "…" : raw.trim();
+  }
+  function greetingCard(ui, problem) {
+    if (!problem || (!problem.title && !problem.statement)) {
+      return { who: "nischay", text: ui.greeting };
+    }
+    const title = (problem.title || "").trim();
+    const statement = cleanStatement(problem.statement || "");
+    let text = "";
+    if (title && statement) {
+      text = `Problem: ${title}\n\n"${statement}"\n\n${ui.greeting}`;
+    } else if (title) {
+      text = `Problem: ${title}\n\n${ui.greeting}`;
+    } else if (statement) {
+      text = `Problem Statement:\n"${statement}"\n\n${ui.greeting}`;
+    } else {
+      text = ui.greeting;
+    }
+    return {
+      who: "nischay",
+      title: title ? `Problem: ${title}` : void 0,
+      text
+    };
+  }
+  var freshState = (language, problem) => ({
+    cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
     live: "",
     listening: false,
@@ -260,11 +290,11 @@
       saved = localStorage.getItem(LANGUAGE_KEY);
     } catch {
     }
-    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
+    let problem = host2.problem?.();
+    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem);
     let turns = [];
     let questionsAsked = 0;
     let attempts = 0;
-    let problem;
     let understood = null;
     let mic2 = null;
     const set = (patch) => {
@@ -279,6 +309,14 @@
       } catch {
       }
       reset(l);
+    }
+    function updateProblem(p) {
+      if (!p) return;
+      const same = problem?.title === p.title && problem?.statement === p.statement;
+      problem = p;
+      if (!same && turns.length === 0 && state.phase === "explain") {
+        set({ cards: [greetingCard(state.ui, problem)] });
+      }
     }
     const voices = /* @__PURE__ */ new Map();
     let playing = null;
@@ -342,6 +380,9 @@
       if ((u.move === "hint" || u.move === "question") && u.message) {
         turns.push(`Nischay (hint): ${u.message}`);
         add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : void 0, text: u.message });
+        if (u.pseudocode && u.pseudocode.length > 0) {
+          host2.writePseudocode(u.pseudocode, problem?.title);
+        }
         if (!u.restatement?.trim()) return set({ phase: "explain" });
       }
       turns.push(`Nischay (restatement): ${u.restatement}`);
@@ -352,7 +393,7 @@ ${state.ui.confirmAsk}` });
     }
     function accept() {
       if (!understood) return;
-      host2.writePseudocode(understood.pseudocode);
+      host2.writePseudocode(understood.pseudocode, problem?.title);
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
       add({ who: "nischay", text: state.ui.nowYou });
@@ -487,7 +528,8 @@ Improve: ${s.improve}` });
       questionsAsked = 0;
       attempts = 0;
       understood = null;
-      set(freshState(language));
+      problem = host2.problem?.();
+      set(freshState(language, problem));
     }
     const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
     return {
@@ -501,6 +543,7 @@ Improve: ${s.improve}` });
       say,
       askHint,
       setLanguage,
+      updateProblem,
       restart: () => reset(state.language),
       note: add,
       dispose: () => {
@@ -546,16 +589,39 @@ Improve: ${s.improve}` });
     }
   };
   function readProblem() {
-    if (!window.location.pathname.startsWith("/problems/")) return { title: "", statement: "" };
-    const title =
-      document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
-      document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-    const rawStatement =
-      document.querySelector('[data-track-load="description_content"]')?.textContent ||
-      document.querySelector('[data-qd-rendered-description]')?.textContent ||
-      "";
-    const statement = rawStatement.trim();
-    return statement ? { title, statement } : { title: "", statement: "" };
+    // LeetCode
+    if (window.location.hostname.includes("leetcode.com")) {
+      const title =
+        document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
+        document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
+      const rawStatement =
+        document.querySelector('[data-track-load="description_content"]')?.textContent ||
+        document.querySelector('[data-qd-rendered-description]')?.textContent ||
+        "";
+      const statement = rawStatement.trim();
+      return { title, statement };
+    }
+
+    // HackerRank
+    if (window.location.hostname.includes("hackerrank.com")) {
+      const title =
+        document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() ||
+        document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim();
+      const statement = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
+      return { title, statement };
+    }
+
+    // CodeChef
+    if (window.location.hostname.includes("codechef.com")) {
+      const title =
+        document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
+        document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
+      const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
+      return { title, statement };
+    }
+
+    const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
+    return { title, statement: "" };
   }
   var host = document.createElement("div");
   host.id = "nischay-root";
@@ -683,13 +749,24 @@ Improve: ${s.improve}` });
   var session = createSession({
     api,
     problem: readProblem,
-    writePseudocode: (steps) => window.postMessage({ nischay: "pseudocode", steps }, "*"),
+    writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
     onChange: render
   });
   window.addEventListener("message", (e) => {
     if (e.source === window && e.data?.nischay === "pseudocode-failed")
       session.note({ who: "error", text: session.state.ui.editorMissing });
   });
+  let lastTitle = "";
+  const checkProblem = () => {
+    const p = readProblem();
+    if (p.title && p.title !== lastTitle) {
+      lastTitle = p.title;
+      session.updateProblem(p);
+    }
+  };
+  checkProblem();
+  const observer = new MutationObserver(checkProblem);
+  observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
   var stop = () => session.micUp();
   mic.addEventListener("pointerdown", () => session.micDown());
   mic.addEventListener("pointerup", stop);

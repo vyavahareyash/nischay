@@ -8,6 +8,42 @@ export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
 export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
 export type Problem = { title: string; statement: string };
+
+export function cleanStatement(raw: string): string {
+  if (!raw) return "";
+  const cut = raw.split(/\b(?:Example\s*1|Examples|Constraints)\b/i)[0].trim();
+  if (cut) {
+    return cut.length > 500 ? cut.slice(0, 500).trim() + "…" : cut;
+  }
+  return raw.length > 500 ? raw.slice(0, 500).trim() + "…" : raw.trim();
+}
+
+export function greetingCard(ui: Ui, problem?: Problem): Card {
+  if (!problem || (!problem.title && !problem.statement)) {
+    return { who: "nischay", text: ui.greeting };
+  }
+
+  const title = problem.title.trim();
+  const statement = cleanStatement(problem.statement);
+
+  let text = "";
+  if (title && statement) {
+    text = `Problem: ${title}\n\n"${statement}"\n\n${ui.greeting}`;
+  } else if (title) {
+    text = `Problem: ${title}\n\n${ui.greeting}`;
+  } else if (statement) {
+    text = `Problem Statement:\n"${statement}"\n\n${ui.greeting}`;
+  } else {
+    text = ui.greeting;
+  }
+
+  return {
+    who: "nischay",
+    title: title ? `Problem: ${title}` : undefined,
+    text,
+  };
+}
+
 // voiceLoading: the text whose voice is being fetched, so its card shows a loading button
 export type State = {
   cards: Card[];
@@ -39,14 +75,14 @@ export type Api = {
 export type Host = {
   api: Api;
   problem(): Problem | undefined; // undefined: the server's demo Problem
-  writePseudocode(steps: string[]): void;
+  writePseudocode(steps: string[], title?: string): void;
   onChange(state: State): void;
 };
 
 export type Session = ReturnType<typeof createSession>;
 
-const freshState = (language: Language): State => ({
-  cards: [{ who: "nischay", text: uiFor(language).greeting }],
+const freshState = (language: Language, problem?: Problem): State => ({
+  cards: [greetingCard(uiFor(language), problem)],
   phase: "explain",
   live: "",
   listening: false,
@@ -130,12 +166,12 @@ export function createSession(host: Host) {
   try {
     saved = localStorage.getItem(LANGUAGE_KEY);
   } catch {}
-  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
+  let problem = host.problem?.();
+  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem);
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
   let attempts = 0;
-  let problem: Problem | undefined;
   let understood: Understanding | null = null;
   let mic: { stop(): void } | null = null;
 
@@ -151,6 +187,15 @@ export function createSession(host: Host) {
       localStorage.setItem(LANGUAGE_KEY, l);
     } catch {} // private window etc.: the choice just isn't remembered
     reset(l);
+  }
+
+  function updateProblem(p?: Problem) {
+    if (!p) return;
+    const same = problem?.title === p.title && problem?.statement === p.statement;
+    problem = p;
+    if (!same && turns.length === 0 && state.phase === "explain") {
+      set({ cards: [greetingCard(state.ui, problem)] });
+    }
   }
 
   // ---- voice output, only on the Student's request: Sarvam, cached per text in memory for the tab's
@@ -227,6 +272,9 @@ export function createSession(host: Host) {
     if ((u.move === "hint" || u.move === "question") && u.message) {
       turns.push(`Nischay (hint): ${u.message}`);
       add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : undefined, text: u.message });
+      if (u.pseudocode && u.pseudocode.length > 0) {
+        host.writePseudocode(u.pseudocode, problem?.title);
+      }
       if (!u.restatement?.trim()) return set({ phase: "explain" });
     }
     turns.push(`Nischay (restatement): ${u.restatement}`);
@@ -236,7 +284,7 @@ export function createSession(host: Host) {
 
   function accept() {
     if (!understood) return;
-    host.writePseudocode(understood.pseudocode);
+    host.writePseudocode(understood.pseudocode, problem?.title);
     attempts = 0;
     add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
     add({ who: "nischay", text: state.ui.nowYou });
@@ -391,7 +439,8 @@ export function createSession(host: Host) {
     questionsAsked = 0;
     attempts = 0;
     understood = null;
-    set(freshState(language));
+    problem = host.problem?.();
+    set(freshState(language, problem));
   }
 
   // Hint button: same as saying its label; only meaningful while a Gap Question is open.
@@ -408,6 +457,7 @@ export function createSession(host: Host) {
     say,
     askHint,
     setLanguage,
+    updateProblem,
     restart: () => reset(state.language),
     note: add,
     dispose: () => {

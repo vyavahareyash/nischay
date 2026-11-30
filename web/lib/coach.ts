@@ -24,7 +24,7 @@ Never write real code.
 ${problemSection}
 
 GUIDELINES:
-1. When a problem is picked from the window, guide the student on this specific problem. If they say they don't understand or ask for help, give a warm hint that breaks down this problem into a simple first step.
+1. When a problem is picked from the window, guide the student on this specific problem. If they say they don't understand or ask for help, give a warm hint that breaks down this problem into a simple first step, and include 3-5 high-level pseudocode steps in "pseudocode" so they can be written as comments in the code editor.
 2. If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask for the problem statement.
 3. If the student shares their approach, validate their logic, point out what is right, and guide them.`;
 };
@@ -80,7 +80,7 @@ Return JSON:
 - move: "question" | "hint" | "restate" | "confirmed" | "rejected".
 - message: the question (move "question") or the hint (move "hint") in simple English, 1-2 short sentences.
 - restatement: one sentence in simple English restating the complete, working approach (including any small details you filled in). Leave as "" if move is "question" or if no approach has been proposed.
-- pseudocode: 3-7 short English steps of that complete approach, or [] if restatement is "". No code syntax, no numbering.
+- pseudocode: 3-7 short English steps of that complete approach or guidance steps (e.g. if the student asks for help, hints, or pseudocode), or [] if move is "question" or no guidance/approach is available. No code syntax, no numbering.
 - interview: 2-3 short spoken sentences explaining the student's approach (or "" if restatement is ""). Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently".`,
   score: (t: string, ref: string, _lang: string) => `Model interview explanation:
 """${ref}"""
