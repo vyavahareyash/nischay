@@ -89,14 +89,13 @@ export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): P
   const asked = Math.min(Math.max(Number.parseInt(body?.questions_asked, 10) || 0, 0), MAX_GAP_QUESTIONS);
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
-  const name = LANGUAGES[language].name;
   if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
     return { status: 400, data: { error: "bad request" } };
 
   try {
     const res = await new GoogleGenAI({ apiKey }).models.generateContent({
       model,
-      contents: step === "understand" ? prompts.understand(transcript, asked, name) : prompts.score(transcript, reference, name),
+      contents: step === "understand" ? prompts.understand(transcript, asked, "") : prompts.score(transcript, reference, ""),
       config: {
         systemInstruction: persona(readProblem(body?.problem), language),
         responseMimeType: "application/json",
