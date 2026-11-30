@@ -125,12 +125,11 @@ function browserSay(text: string) {
 }
 
 export function createSession(host: Host) {
-  // Not announced via onChange here: hosts read session.state once it exists.
-  let saved: string | null = null;
+  // Language is locked to English; clear any previously saved preference.
   try {
-    saved = localStorage.getItem(LANGUAGE_KEY);
+    localStorage.removeItem(LANGUAGE_KEY);
   } catch {}
-  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
+  let state = freshState(DEFAULT_LANGUAGE);
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
@@ -145,12 +144,8 @@ export function createSession(host: Host) {
   };
   const add = (c: Card) => set({ cards: [...state.cards, c] });
 
-  function setLanguage(l: Language) {
-    if (!isLanguage(l)) return;
-    try {
-      localStorage.setItem(LANGUAGE_KEY, l);
-    } catch {} // private window etc.: the choice just isn't remembered
-    reset(l);
+  function setLanguage(_l: Language) {
+    // Language is locked to English; no-op.
   }
 
   // ---- voice output, only on the Student's request: Sarvam, cached per text in memory for the tab's

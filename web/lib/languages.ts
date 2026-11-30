@@ -26,7 +26,7 @@ export const LANGUAGES = {
 } as const;
 
 export type Language = keyof typeof LANGUAGES;
-export const DEFAULT_LANGUAGE: Language = "hinglish";
+export const DEFAULT_LANGUAGE: Language = "english";
 export const isLanguage = (x: unknown): x is Language => typeof x === "string" && Object.hasOwn(LANGUAGES, x);
 
 // Every fixed line the Student sees.
