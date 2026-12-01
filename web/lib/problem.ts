@@ -12,6 +12,6 @@ export const DSA_TERMS = [
   "hash map", "hash set", "dictionary", "array", "string", "linked list", "stack", "queue", "heap",
   "priority queue", "tree", "binary tree", "BST", "trie", "graph", "matrix", "two pointer", "sliding window",
   "binary search", "prefix sum", "sort", "recursion", "backtracking", "greedy", "dynamic programming", "DP",
-  "memoization", "BFS", "DFS", "brute force", "complement", "index", "nums", "target", "time complexity",
+  "memoization", "BFS", "DFS", "brute force", "time complexity",
   "space complexity", "O of n", "O of n log n", "O of 1",
 ];

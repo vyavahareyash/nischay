@@ -26,14 +26,41 @@ const api: Api = {
   },
 };
 
-// Problem text is read when the student starts explaining, since LeetCode navigates between problems without reloading.
+// Problem text is read when the student starts explaining, or on page load / SPA navigation.
 function readProblem(): Problem {
+  // LeetCode
+  if (window.location.hostname.includes("leetcode.com")) {
+    const title =
+      document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
+      document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
+    const rawStatement =
+      document.querySelector('[data-track-load="description_content"]')?.textContent ||
+      document.querySelector('[data-qd-rendered-description]')?.textContent ||
+      "";
+    const statement = rawStatement.trim();
+    return { title, statement };
+  }
+
+  // HackerRank
+  if (window.location.hostname.includes("hackerrank.com")) {
+    const title =
+      document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() ||
+      document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim();
+    const statement = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
+    return { title, statement };
+  }
+
+  // CodeChef
+  if (window.location.hostname.includes("codechef.com")) {
+    const title =
+      document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
+      document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
+    const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
+    return { title, statement };
+  }
+
   const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-  const statement =
-    document.querySelector('[data-track-load="description_content"]')?.textContent ??
-    document.querySelector('meta[name="description"]')?.getAttribute("content") ??
-    "";
-  return { title, statement: statement.trim() };
+  return { title, statement: "" };
 }
 
 // ---- panel (shadow DOM so LeetCode's CSS can't reach it)
@@ -171,7 +198,7 @@ function render(s: State) {
 const session = createSession({
   api,
   problem: readProblem,
-  writePseudocode: (steps) => window.postMessage({ nischay: "pseudocode", steps }, "*"),
+  writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
   onChange: render,
 });
 
@@ -179,6 +206,18 @@ window.addEventListener("message", (e) => {
   if (e.source === window && e.data?.nischay === "pseudocode-failed")
     session.note({ who: "error", text: session.state.ui.editorMissing });
 });
+
+let lastTitle = "";
+const checkProblem = () => {
+  const p = readProblem();
+  if (p.title && p.title !== lastTitle) {
+    lastTitle = p.title;
+    session.updateProblem(p);
+  }
+};
+checkProblem();
+const observer = new MutationObserver(checkProblem);
+observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
 
 const stop = () => session.micUp();
 mic.addEventListener("pointerdown", () => session.micDown());

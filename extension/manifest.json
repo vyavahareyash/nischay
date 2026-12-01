@@ -10,7 +10,22 @@
   "options_page": "options.html",
   "background": { "service_worker": "background.js" },
   "content_scripts": [
-    { "matches": ["https://leetcode.com/problems/*"], "js": ["content.js"] },
-    { "matches": ["https://leetcode.com/problems/*"], "js": ["main-world.js"], "world": "MAIN" }
+    {
+      "matches": [
+        "https://leetcode.com/problems/*",
+        "https://*.hackerrank.com/challenges/*",
+        "https://*.codechef.com/*"
+      ],
+      "js": ["content.js"]
+    },
+    {
+      "matches": [
+        "https://leetcode.com/problems/*",
+        "https://*.hackerrank.com/challenges/*",
+        "https://*.codechef.com/*"
+      ],
+      "js": ["main-world.js"],
+      "world": "MAIN"
+    }
   ]
 }

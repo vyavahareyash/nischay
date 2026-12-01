@@ -21,7 +21,7 @@
     bengali: { label: "Bengali + English", name: "Bengali + English mix", stt: "bn-IN", browser: "bn-IN" },
     english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
   };
-  var DEFAULT_LANGUAGE = "hinglish";
+  var DEFAULT_LANGUAGE = "english";
   var isLanguage = (x) => typeof x === "string" && Object.hasOwn(LANGUAGES, x);
   var UI_EN = {
     greeting: "Understood the problem? Explain your approach, like you would to a friend. Any language mix works.",
@@ -75,13 +75,173 @@
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation ho gaya! Pseudocode ke steps code editor mein sabse upar, comments ke roop mein hain. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao."
   };
-  var UI_BY_LANGUAGE = { hinglish: UI_HINGLISH };
+  var UI_MARATHI = {
+    greeting: "Problem \u0938\u092e\u091c\u0932\u093e? \u0924\u0941\u092e\u091a\u093e approach \u0938\u093e\u0902\u0917\u093e, \u091c\u0938\u0902 \u092e\u093f\u0924\u094d\u0930\u093e\u0932\u093e \u0938\u093e\u0902\u0917\u0924\u093e. Marathi, English, mix - \u0938\u0917\u0933\u0902 \u091a\u093e\u0932\u0947\u0932.",
+    restated: "\u092e\u0932\u093e \u0939\u0947 \u0938\u092e\u091c\u0932\u0902",
+    confirmAsk: "\u092c\u0930\u094b\u092c\u0930 \u0906\u0939\u0947 \u0915\u093e? \"\u0939\u094b\" \u0915\u093f\u0902\u0935\u093e \"\u0928\u093e\u0939\u0940\" \u0938\u093e\u0902\u0917\u093e.",
+    confirmYes: "\u0939\u094b, \u092c\u0930\u094b\u092c\u0930 \u0906\u0939\u0947",
+    confirmNo: "\u0928\u093e\u0939\u0940, \u092c\u0926\u0932\u093e\u092f\u091a\u0902 \u0906\u0939\u0947",
+    whichPart: "\u0915\u094b\u0923\u0924\u093e \u092d\u093e\u0917 \u091a\u0941\u0915\u0940\u091a\u093e \u0906\u0939\u0947? \u0924\u094b\u091a \u0938\u093e\u0902\u0917\u093e.",
+    interviewTitle: "Interview \u092e\u0927\u094d\u092f\u0947 \u0905\u0938\u0902 \u0938\u093e\u0902\u0917\u093e",
+    nowYou: "Pseudocode steps \u0906\u0924\u093e code editor \u092e\u0927\u094d\u092f\u0947 \u0938\u0917\u0933\u094d\u092f\u093e\u0924 \u0935\u0930 \u0906\u0939\u0947\u0924. \u0906\u0924\u093e English \u092e\u0927\u094d\u092f\u0947 \u0938\u093e\u0902\u0917\u093e: mic \u0926\u093e\u092c\u093e \u0906\u0923\u093f \u0924\u094b\u091a approach explain \u0915\u0930\u093e.",
+    hintTitle: "Hint",
+    askHint: "Hint \u0926\u094d\u092f\u093e",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "\u0910\u0915\u0924\u094b\u092f\u2026",
+    thinking: "\u0935\u093f\u091a\u093e\u0930 \u0915\u0930\u0924\u094b\u092f\u2026",
+    listen: "\u{1F50A} \u0910\u0915\u093e",
+    voiceLoading: "\u0906\u0935\u093e\u091c \u0924\u092f\u093e\u0930 \u0915\u0930\u0924\u094b\u092f\u2026",
+    startOver: "Start over",
+    holdLonger: "\u092c\u094b\u0932\u0924 \u0905\u0938\u0924\u093e\u0928\u093e mic \u0926\u093e\u092c\u0942\u0928 \u0920\u0947\u0935\u093e, \u092e\u0917 \u0938\u094b\u0921\u093e.",
+    notHeard: "\u0915\u093e\u0939\u0940 \u0910\u0915\u0942 \u0906\u0932\u0902 \u0928\u093e\u0939\u0940. \u091c\u0935\u0933 \u092f\u093e \u0906\u0923\u093f \u091c\u094b\u0930\u093e\u0924 \u092c\u094b\u0932\u093e.",
+    micDenied: "Mic permission \u0939\u0935\u0902 \u0906\u0939\u0947. Browser \u092e\u0927\u094d\u092f\u0947 allow \u0915\u0930\u093e.",
+    sttFallback: "\u091a\u093e\u0902\u0917\u0932\u0940 transcription \u0906\u0924\u094d\u0924\u093e \u0915\u093e\u092e \u0915\u0930\u0924 \u0928\u093e\u0939\u0940, browser \u091a\u0940 \u0935\u093e\u092a\u0930\u0924\u094b\u092f.",
+    editorMissing: "LeetCode \u091a\u093e editor \u0938\u093e\u092a\u0921\u0932\u093e \u0928\u093e\u0939\u0940, pseudocode editor \u092e\u0927\u094d\u092f\u0947 \u0917\u0947\u0932\u093e \u0928\u093e\u0939\u0940.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation \u091d\u093e\u0932\u0902! Pseudocode steps code editor \u092e\u0927\u094d\u092f\u0947 \u0938\u0917\u0933\u094d\u092f\u093e\u0924 \u0935\u0930, comment lines \u092e\u094d\u0939\u0923\u0942\u0928 \u0906\u0939\u0947\u0924. \u0906\u0924\u093e \u090f\u0915-\u090f\u0915 step \u0938\u094d\u0935\u0924\u0903 code \u0932\u093f\u0939\u093e. \u0928\u0935\u0940\u0928 approach try \u0915\u0930\u093e\u092f\u091a\u093e \u0906\u0939\u0947? Start over \u0926\u093e\u092c\u093e."
+  };
+  var UI_TAMIL = {
+    greeting: "Problem \u0baa\u0bc1\u0bb0\u0bbf\u0ba8\u0bcd\u0ba4\u0ba4\u0bbe? \u0b89\u0b99\u0bcd\u0b95\u0bb3\u0bcd approach \u0b9a\u0bca\u0bb2\u0bcd\u0bb2\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd, \u0ba8\u0ba3\u0bcd\u0baa\u0ba9\u0bbf\u0b9f\u0bae\u0bcd \u0b9a\u0bca\u0bb2\u0bcd\u0bb5\u0ba4\u0bc1 \u0baa\u0bcb\u0bb2\u0bc1. Tamil, English, mix - \u0b8e\u0bb2\u0bcd\u0bb2\u0bbe\u0bae\u0bcd \u0b9a\u0bb0\u0bbf\u0ba4\u0bbe\u0ba9\u0bcd.",
+    restated: "\u0ba8\u0bbe\u0ba9\u0bcd \u0b87\u0ba4\u0bc8 \u0baa\u0bc1\u0bb0\u0bbf\u0ba8\u0bcd\u0ba4\u0bc1\u0b95\u0bca\u0ba3\u0bcd\u0b9f\u0bc7\u0ba9\u0bcd",
+    confirmAsk: '"\u0b9a\u0bb0\u0bbf\u0baf\u0bbe?" "\u0b86\u0bae\u0bbe" \u0b85\u0bb2\u0bcd\u0bb2\u0ba4\u0bc1 "\u0b87\u0bb2\u0bcd\u0bb2" \u0b9a\u0bca\u0bb2\u0bcd\u0bb2\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd.',
+    confirmYes: "\u0b86\u0bae\u0bbe, \u0b9a\u0bb0\u0bbf\u0ba4\u0bbe\u0ba9\u0bcd",
+    confirmNo: "\u0b87\u0bb2\u0bcd\u0bb2, \u0b9a\u0bb0\u0bbf\u0baa\u0ba3\u0bcd\u0ba3\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd",
+    whichPart: "\u0b8e\u0ba8\u0bcd\u0ba4 part \u0ba4\u0baa\u0bcd\u0baa\u0bc1? \u0b85\u0ba4\u0bc8 \u0bae\u0b9f\u0bcd\u0b9f\u0bc1\u0bae\u0bcd \u0b9a\u0bca\u0bb2\u0bcd\u0bb2\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd.",
+    interviewTitle: "Interview-\u0bb2 \u0b87\u0baa\u0bcd\u0baa\u0b9f\u0bbf \u0b9a\u0bca\u0bb2\u0bcd\u0bb2\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd",
+    nowYou: "Pseudocode steps \u0b87\u0baa\u0bcd\u0baa\u0bcb\u0ba4\u0bc1 code editor-\u0bb2 \u0bae\u0bc7\u0bb2\u0bc7 \u0b87\u0bb0\u0bc1\u0b95\u0bcd\u0b95\u0bc1. \u0b87\u0baa\u0bcd\u0baa\u0bcb\u0ba4\u0bc1 English-\u0bb2 \u0b9a\u0bca\u0bb2\u0bcd\u0bb2\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd: mic \u0baa\u0bbf\u0b9f\u0bbf\u0ba4\u0bcd\u0ba4\u0bc1 \u0b85\u0ba4\u0bc7 approach explain \u0baa\u0ba3\u0bcd\u0ba3\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd.",
+    hintTitle: "Hint",
+    askHint: "Hint \u0b95\u0bca\u0b9f\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "\u0b95\u0bc7\u0b95\u0bcd\u0b95\u0bc1\u0bb1\u0bc7\u0ba9\u0bcd\u2026",
+    thinking: "\u0baf\u0bcb\u0b9a\u0bbf\u0b95\u0bcd\u0b95\u0bc1\u0bb1\u0bc7\u0ba9\u0bcd\u2026",
+    listen: "\u{1F50A} \u0b95\u0bc7\u0bb3\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd",
+    voiceLoading: "Voice \u0ba4\u0baf\u0bbe\u0bb0\u0bcd \u0baa\u0ba3\u0bcd\u0bb1\u0bc7\u0ba9\u0bcd\u2026",
+    startOver: "Start over",
+    holdLonger: "\u0baa\u0bc7\u0b9a\u0bc1\u0bae\u0bcd\u0baa\u0bcb\u0ba4\u0bc1 mic \u0baa\u0bbf\u0b9f\u0bbf\u0ba4\u0bcd\u0ba4\u0bbf\u0bb0\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd, \u0baa\u0bbf\u0bb1\u0b95\u0bc1 \u0bb5\u0bbf\u0b9f\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd.",
+    notHeard: "\u0b92\u0ba3\u0bcd\u0ba3\u0bc1\u0bae\u0bcd \u0b95\u0bc7\u0b95\u0bcd\u0b95\u0bb2. \u0b95\u0bca\u0b9e\u0bcd\u0b9a\u0bae\u0bcd \u0ba8\u0bc6\u0bb0\u0bc1\u0b99\u0bcd\u0b95\u0bbf, \u0b95\u0bca\u0b9e\u0bcd\u0b9a\u0bae\u0bcd \u0b89\u0bb0\u0b95\u0bcd\u0b95 \u0baa\u0bc7\u0b9a\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd.",
+    micDenied: "Mic permission \u0bb5\u0bc7\u0ba3\u0bc1\u0bae\u0bcd. Browser-\u0bb2 allow \u0baa\u0ba3\u0bcd\u0ba3\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd.",
+    sttFallback: "Better transcription \u0b87\u0baa\u0bcd\u0baa\u0bcb\u0ba4\u0bc1 \u0bb5\u0bc7\u0bb2\u0bc8 \u0b9a\u0bc6\u0baf\u0bcd\u0baf\u0bb2, browser-\u0b90 use \u0baa\u0ba3\u0bcd\u0bb1\u0bc7\u0ba9\u0bcd.",
+    editorMissing: "LeetCode editor \u0b95\u0bbf\u0b9f\u0bc8\u0b95\u0bcd\u0b95\u0bb2, pseudocode editor-\u0bb2 \u0baa\u0bcb\u0b95\u0bb2.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation \u0bae\u0bc1\u0b9f\u0bbf\u0b9e\u0bcd\u0b9a\u0bc1\u0ba4\u0bc1! Pseudocode steps code editor-\u0bb2 \u0bae\u0bc7\u0bb2\u0bc7, comment lines-\u0b86 \u0b87\u0bb0\u0bc1\u0b95\u0bcd\u0b95\u0bc1. \u0b87\u0baa\u0bcd\u0baa\u0bcb\u0ba4\u0bc1 \u0b92\u0bb5\u0bcd\u0bb5\u0bca\u0bb0\u0bc1 step-\u0b86 \u0ba8\u0bc0\u0b99\u0bcd\u0b95\u0bb3\u0bc7 code \u0b8e\u0bb4\u0bc1\u0ba4\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd. \u0bb5\u0bc7\u0bb1\u0bc1 approach try \u0baa\u0ba3\u0bcd\u0ba3\u0ba3\u0bc1\u0bae\u0bbe? Start over \u0b85\u0bb4\u0bc1\u0ba4\u0bcd\u0ba4\u0bc1\u0b99\u0bcd\u0b95\u0bb3\u0bcd."
+  };
+  var UI_TELUGU = {
+    greeting: "Problem \u0c05\u0c30\u0c4d\u0c25\u0c2e\u0c48\u0c02\u0c26\u0c3e? \u0c2e\u0c40 approach \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f, \u0c38\u0c4d\u0c28\u0c47\u0c39\u0c3f\u0c24\u0c41\u0c21\u0c3f\u0c15\u0c3f \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c3f\u0c28\u0c1f\u0c4d\u0c1f\u0c41. Telugu, English, mix - \u0c05\u0c28\u0c4d\u0c28\u0c40 \u0c13\u0c15\u0c47.",
+    restated: "\u0c28\u0c47\u0c28\u0c41 \u0c07\u0c26\u0c3f \u0c05\u0c30\u0c4d\u0c25\u0c02 \u0c1a\u0c47\u0c38\u0c41\u0c15\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c28\u0c41",
+    confirmAsk: '"\u0c38\u0c30\u0c3f\u0c17\u0c4d\u0c17\u0c3e \u0c09\u0c02\u0c26\u0c3e?" "\u0c05\u0c35\u0c41\u0c28\u0c41" \u0c32\u0c47\u0c26\u0c3e "\u0c32\u0c47\u0c26\u0c41" \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f.',
+    confirmYes: "\u0c05\u0c35\u0c41\u0c28\u0c41, \u0c38\u0c30\u0c3f\u0c17\u0c4d\u0c17\u0c3e \u0c09\u0c02\u0c26\u0c3f",
+    confirmNo: "\u0c32\u0c47\u0c26\u0c41, \u0c2e\u0c3e\u0c30\u0c4d\u0c1a\u0c02\u0c21\u0c3f",
+    whichPart: "\u0c0f part \u0c24\u0c2a\u0c4d\u0c2a\u0c41? \u0c05\u0c26\u0c3f \u0c2e\u0c3e\u0c24\u0c4d\u0c30\u0c2e\u0c47 \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f.",
+    interviewTitle: "Interview \u0c32\u0c4b \u0c07\u0c32\u0c3e \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f",
+    nowYou: "Pseudocode steps \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 code editor \u0c32\u0c4b \u0c2a\u0c48\u0c28 \u0c09\u0c28\u0c4d\u0c28\u0c3e\u0c2f\u0c3f. \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 English \u0c32\u0c4b \u0c1a\u0c46\u0c2a\u0c4d\u0c2a\u0c02\u0c21\u0c3f: mic \u0c2a\u0c1f\u0c4d\u0c1f\u0c41\u0c15\u0c41\u0c28\u0c3f \u0c05\u0c26\u0c47 approach explain \u0c1a\u0c47\u0c2f\u0c02\u0c21\u0c3f.",
+    hintTitle: "Hint",
+    askHint: "Hint \u0c07\u0c35\u0c4d\u0c35\u0c02\u0c21\u0c3f",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "\u0c35\u0c3f\u0c02\u0c1f\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c28\u0c41\u2026",
+    thinking: "\u0c06\u0c32\u0c4b\u0c1a\u0c3f\u0c38\u0c4d\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c28\u0c41\u2026",
+    listen: "\u{1F50A} \u0c35\u0c3f\u0c28\u0c02\u0c21\u0c3f",
+    voiceLoading: "Voice \u0c24\u0c2f\u0c3e\u0c30\u0c41 \u0c1a\u0c47\u0c38\u0c4d\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c28\u0c41\u2026",
+    startOver: "Start over",
+    holdLonger: "\u0c2e\u0c3e\u0c1f\u0c4d\u0c32\u0c3e\u0c21\u0c41\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 mic \u0c2a\u0c1f\u0c4d\u0c1f\u0c41\u0c15\u0c4b\u0c02\u0c21\u0c3f, \u0c24\u0c30\u0c4d\u0c35\u0c3e\u0c24 \u0c35\u0c26\u0c32\u0c02\u0c21\u0c3f.",
+    notHeard: "\u0c0f\u0c2e\u0c40 \u0c35\u0c3f\u0c28\u0c2c\u0c21\u0c32\u0c47\u0c26\u0c41. \u0c15\u0c4a\u0c02\u0c1a\u0c46\u0c02 \u0c26\u0c17\u0c4d\u0c17\u0c30\u0c17\u0c3e \u0c35\u0c1a\u0c4d\u0c1a\u0c3f, \u0c15\u0c4a\u0c02\u0c1a\u0c46\u0c02 \u0c17\u0c1f\u0c4d\u0c1f\u0c3f\u0c17\u0c3e \u0c2e\u0c3e\u0c1f\u0c4d\u0c32\u0c3e\u0c21\u0c02\u0c21\u0c3f.",
+    micDenied: "Mic permission \u0c15\u0c3e\u0c35\u0c3e\u0c32\u0c3f. Browser \u0c32\u0c4b allow \u0c1a\u0c47\u0c2f\u0c02\u0c21\u0c3f.",
+    sttFallback: "\u0c2e\u0c02\u0c1a\u0c3f transcription \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 \u0c2a\u0c28\u0c3f \u0c1a\u0c47\u0c2f\u0c21\u0c02 \u0c32\u0c47\u0c26\u0c41, browser \u0c26\u0c3f use \u0c1a\u0c47\u0c38\u0c4d\u0c24\u0c41\u0c28\u0c4d\u0c28\u0c3e\u0c28\u0c41.",
+    editorMissing: "LeetCode editor \u0c15\u0c28\u0c2a\u0c21\u0c32\u0c47\u0c26\u0c41, pseudocode editor \u0c32\u0c4b \u0c35\u0c46\u0c33\u0c4d\u0c33\u0c32\u0c47\u0c26\u0c41.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation \u0c05\u0c2f\u0c3f\u0c02\u0c26\u0c3f! Pseudocode steps code editor \u0c32\u0c4b \u0c2a\u0c48\u0c28, comment lines \u0c17\u0c3e \u0c09\u0c28\u0c4d\u0c28\u0c3e\u0c2f\u0c3f. \u0c07\u0c2a\u0c4d\u0c2a\u0c41\u0c21\u0c41 \u0c12\u0c15\u0c4d\u0c15\u0c4b step \u0c1a\u0c47\u0c38\u0c41\u0c15\u0c41\u0c02\u0c1f\u0c42 \u0c2e\u0c40\u0c30\u0c47 code \u0c30\u0c3e\u0c2f\u0c02\u0c21\u0c3f. \u0c15\u0c4a\u0c24\u0c4d\u0c24 approach try \u0c1a\u0c47\u0c2f\u0c3e\u0c32\u0c3e? Start over \u0c28\u0c4a\u0c15\u0c4d\u0c15\u0c02\u0c21\u0c3f."
+  };
+  var UI_KANNADA = {
+    greeting: "Problem \u0c85\u0cb0\u0ccd\u0c97\u0cb5\u0cbe\u0caf\u0cbf\u0ca4\u0cbe? \u0ca8\u0cbf\u0cae\u0ccd\u0cae approach \u0cb9\u0cc7\u0cb3\u0cbf, \u0cb8\u0ccd\u0ca8\u0cc7\u0cb9\u0cbf\u0ca4\u0ca8\u0cbf\u0c97\u0cc6 \u0cb9\u0cc7\u0cb3\u0cc1\u0cb5\u0c82\u0ca4\u0cc6. Kannada, English, mix - \u0c8e\u0cb2\u0ccd\u0cb2\u0cbe \u0c86\u0c97\u0cc1\u0ca4\u0ccd\u0ca4\u0cc6.",
+    restated: "\u0ca8\u0cbe\u0ca8\u0cc1 \u0c87\u0ca6\u0ca8\u0ccd\u0ca8\u0cc1 \u0c85\u0cb0\u0ccd\u0c97 \u0cae\u0cbe\u0ca1\u0cbf\u0c95\u0cca\u0c82\u0ca1\u0cc6",
+    confirmAsk: '"\u0cb8\u0cb0\u0cbf\u0caf\u0cbe\u0c97\u0cbf\u0ca6\u0cc6\u0caf\u0cbe?" "\u0cb9\u0ccc\u0ca6\u0cc1" \u0c85\u0ca5\u0cb5\u0cbe "\u0c87\u0cb2\u0ccd\u0cb2" \u0cb9\u0cc7\u0cb3\u0cbf.',
+    confirmYes: "\u0cb9\u0ccc\u0ca6\u0cc1, \u0cb8\u0cb0\u0cbf\u0caf\u0cbe\u0c97\u0cbf\u0ca6\u0cc6",
+    confirmNo: "\u0c87\u0cb2\u0ccd\u0cb2, \u0cac\u0ca6\u0cb2\u0cbe\u0caf\u0cbf\u0cb8\u0cbf",
+    whichPart: "\u0caf\u0cbe\u0cb5 part \u0ca4\u0caa\u0ccd\u0caa\u0cbf\u0ca6\u0cc6? \u0c85\u0ca6\u0ca8\u0ccd\u0ca8\u0cc1 \u0cae\u0cbe\u0ca4\u0ccd\u0cb0 \u0cb9\u0cc7\u0cb3\u0cbf.",
+    interviewTitle: "Interview \u0ca8\u0cb2\u0ccd\u0cb2\u0cbf \u0cb9\u0cc0\u0c97\u0cc6 \u0cb9\u0cc7\u0cb3\u0cbf",
+    nowYou: "Pseudocode steps \u0c88\u0c97 code editor \u0ca8\u0cb2\u0ccd\u0cb2\u0cbf \u0cae\u0cc7\u0cb2\u0cc6 \u0c87\u0ca6\u0cc6. \u0c88\u0c97 English \u0ca8\u0cb2\u0ccd\u0cb2\u0cbf \u0cb9\u0cc7\u0cb3\u0cbf: mic \u0cb9\u0cbf\u0ca1\u0cbf\u0ca6\u0cc1 \u0c85\u0ca6\u0cc7 approach explain \u0cae\u0cbe\u0ca1\u0cbf.",
+    hintTitle: "Hint",
+    askHint: "Hint \u0c95\u0cca\u0ca1\u0cbf",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "\u0c95\u0cc7\u0cb3\u0cc1\u0ca4\u0ccd\u0ca4\u0cbf\u0ca6\u0ccd\u0ca6\u0cc7\u0ca8\u0cc6\u2026",
+    thinking: "\u0caf\u0ccb\u0c9a\u0cbf\u0cb8\u0cc1\u0ca4\u0ccd\u0ca4\u0cbf\u0ca6\u0ccd\u0ca6\u0cc7\u0ca8\u0cc6\u2026",
+    listen: "\u{1F50A} \u0c95\u0cc7\u0cb3\u0cbf",
+    voiceLoading: "Voice \u0ca4\u0caf\u0cbe\u0cb0\u0cbf\u0cb8\u0cc1\u0ca4\u0ccd\u0ca4\u0cbf\u0ca6\u0ccd\u0ca6\u0cc7\u0ca8\u0cc6\u2026",
+    startOver: "Start over",
+    holdLonger: "\u0cae\u0cbe\u0ca4\u0cbe\u0ca1\u0cc1\u0ca4\u0ccd\u0ca4\u0cbf\u0cb0\u0cc1\u0cb5\u0cbe\u0c97 mic \u0cb9\u0cbf\u0ca1\u0cbf\u0ca6\u0cbf\u0ca1\u0cbf, \u0ca8\u0c82\u0ca4\u0cb0 \u0cac\u0cbf\u0ca1\u0cbf.",
+    notHeard: "\u0c8f\u0ca8\u0cc2 \u0c95\u0cc7\u0cb3\u0cb2\u0cbf\u0cb2\u0ccd\u0cb2. \u0cb8\u0ccd\u0cb5\u0cb2\u0ccd\u0caa \u0cb9\u0ca4\u0ccd\u0ca4\u0cbf\u0cb0 \u0cac\u0c82\u0ca6\u0cc1, \u0cb8\u0ccd\u0cb5\u0cb2\u0ccd\u0caa \u0c9c\u0ccb\u0cb0\u0cbe\u0c97\u0cbf \u0cae\u0cbe\u0ca4\u0cbe\u0ca1\u0cbf.",
+    micDenied: "Mic permission \u0cac\u0cc7\u0c95\u0cc1. Browser \u0ca8\u0cb2\u0ccd\u0cb2\u0cbf allow \u0cae\u0cbe\u0ca1\u0cbf.",
+    sttFallback: "\u0c89\u0ca4\u0ccd\u0ca4\u0cae transcription \u0c88\u0c97 \u0c95\u0cc6\u0cb2\u0cb8 \u0cae\u0cbe\u0ca1\u0cc1\u0ca4\u0ccd\u0ca4\u0cbf\u0cb2\u0ccd\u0cb2, browser \u0ca6\u0ca8\u0ccd\u0ca8\u0cc1 \u0cac\u0cb3\u0cb8\u0cc1\u0ca4\u0ccd\u0ca4\u0cbf\u0ca6\u0ccd\u0ca6\u0cc7\u0ca8\u0cc6.",
+    editorMissing: "LeetCode editor \u0cb8\u0cbf\u0c97\u0cb2\u0cbf\u0cb2\u0ccd\u0cb2, pseudocode editor \u0c97\u0cc6 \u0cb9\u0ccb\u0c97\u0cb2\u0cbf\u0cb2\u0ccd\u0cb2.",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation \u0cae\u0cc1\u0c97\u0cbf\u0caf\u0cbf\u0ca4\u0cc1! Pseudocode steps code editor \u0ca8\u0cb2\u0ccd\u0cb2\u0cbf \u0cae\u0cc7\u0cb2\u0cc6, comment lines \u0c86\u0c97\u0cbf \u0c87\u0ca6\u0cc6. \u0c88\u0c97 \u0c92\u0c82\u0ca6\u0cca\u0c82\u0ca6\u0cc1 step \u0cae\u0cbe\u0ca1\u0cc1\u0ca4\u0cbe \u0ca8\u0cc0\u0cb5\u0cc7 code \u0cac\u0cb0\u0cc6\u0caf\u0cbf\u0cb0\u0cbf. \u0cb9\u0cca\u0cb8 approach try \u0cae\u0cbe\u0ca1\u0cac\u0cc7\u0c95\u0cbe? Start over \u0c92\u0ca4\u0ccd\u0ca4\u0cbf."
+  };
+  var UI_BENGALI = {
+    greeting: "Problem \u09ac\u09c1\u099d\u09b2\u09c7? \u09a4\u09cb\u09ae\u09be\u09b0 approach \u09ac\u09b2\u09cb, \u09af\u09c7\u09ae\u09a8 \u09ac\u09a8\u09cd\u09a7\u09c1\u0995\u09c7 \u09ac\u09b2\u09a4\u09c7\u0964 Bengali, English, mix - \u09b8\u09ac \u099a\u09b2\u09ac\u09c7\u0964",
+    restated: "\u0986\u09ae\u09bf \u098f\u099f\u09be \u09ac\u09c1\u099d\u09b2\u09be\u09ae",
+    confirmAsk: '"\u09a0\u09bf\u0995 \u0986\u099b\u09c7?" "\u09b9\u09cd\u09af\u09be\u0981" \u09ac\u09be "\u09a8\u09be" \u09ac\u09b2\u09cb\u0964',
+    confirmYes: "\u09b9\u09cd\u09af\u09be\u0981, \u09a0\u09bf\u0995 \u0986\u099b\u09c7",
+    confirmNo: "\u09a8\u09be, \u09a0\u09bf\u0995 \u0995\u09b0\u09cb",
+    whichPart: "\u0995\u09cb\u09a8 part \u09ad\u09c1\u09b2? \u09b6\u09c1\u09a7\u09c1 \u09b8\u09c7\u099f\u09be \u09ac\u09b2\u09cb\u0964",
+    interviewTitle: "Interview-\u098f \u098f\u09ad\u09be\u09ac\u09c7 \u09ac\u09b2\u09cb",
+    nowYou: "Pseudocode steps \u098f\u0996\u09a8 code editor-\u098f \u09b8\u09ac\u09be\u09b0 \u0989\u09aa\u09b0\u09c7 \u0986\u099b\u09c7\u0964 \u098f\u0996\u09a8 English-\u098f \u09ac\u09b2\u09cb: mic \u09a7\u09b0\u09cb \u0986\u09b0 same approach explain \u0995\u09b0\u09cb\u0964",
+    hintTitle: "Hint",
+    askHint: "Hint \u09a6\u09be\u0993",
+    hold: "Hold to speak",
+    holdSpace: "or hold Space",
+    listening: "\u09b6\u09c1\u09a8\u099b\u09bf\u2026",
+    thinking: "\u09ad\u09be\u09ac\u099b\u09bf\u2026",
+    listen: "\u{1F50A} \u09b6\u09cb\u09a8\u09cb",
+    voiceLoading: "Voice \u09a4\u09c8\u09b0\u09bf \u0995\u09b0\u099b\u09bf\u2026",
+    startOver: "Start over",
+    holdLonger: "\u09ac\u09b2\u09be\u09b0 \u09b8\u09ae\u09af\u09bc mic \u09a7\u09b0\u09c7 \u09b0\u09be\u0996\u09cb, \u09a4\u09be\u09b0\u09aa\u09b0 \u099b\u09be\u09a1\u09bc\u09cb\u0964",
+    notHeard: "\u0995\u09bf\u099b\u09c1 \u09b6\u09c1\u09a8\u09a4\u09c7 \u09aa\u09be\u0987\u09a8\u09bf\u0964 \u098f\u0995\u099f\u09c1 \u0995\u09be\u099b\u09c7 \u098f\u09b8\u09cb \u0986\u09b0 \u098f\u0995\u099f\u09c1 \u099c\u09cb\u09b0\u09c7 \u09ac\u09b2\u09cb\u0964",
+    micDenied: "Mic permission \u09a6\u09b0\u0995\u09be\u09b0\u0964 Browser-\u098f allow \u0995\u09b0\u09cb\u0964",
+    sttFallback: "\u09ad\u09be\u09b2\u09cb transcription \u098f\u0996\u09a8 \u0995\u09be\u099c \u0995\u09b0\u099b\u09c7 \u09a8\u09be, browser-\u098f\u09b0\u099f\u09be \u09ac\u09cd\u09af\u09ac\u09b9\u09be\u09b0 \u0995\u09b0\u099b\u09bf\u0964",
+    editorMissing: "LeetCode editor \u09aa\u09be\u0993\u09af\u09bc\u09be \u09af\u09be\u09af\u09bc\u09a8\u09bf, pseudocode editor-\u098f \u09af\u09be\u09af\u09bc\u09a8\u09bf\u0964",
+    stages: ["Approach", "Interview English", "Code"],
+    done: "Explanation \u09b6\u09c7\u09b7! Pseudocode steps code editor-\u098f \u09b8\u09ac\u09be\u09b0 \u0989\u09aa\u09b0\u09c7, comment lines \u09b9\u09bf\u09b8\u09c7\u09ac\u09c7 \u0986\u099b\u09c7\u0964 \u098f\u0996\u09a8 \u098f\u0995-\u098f\u0995 step \u0995\u09b0\u09c7 \u09a8\u09bf\u099c\u09c7 code \u09b2\u09c7\u0996\u09cb\u0964 \u09a8\u09a4\u09c1\u09a8 approach try \u0995\u09b0\u09a4\u09c7 \u099a\u09be\u0993? Start over \u099a\u09be\u09aa\u09cb\u0964"
+  };
+  var UI_BY_LANGUAGE = { hinglish: UI_HINGLISH, marathi: UI_MARATHI, tamil: UI_TAMIL, telugu: UI_TELUGU, kannada: UI_KANNADA, bengali: UI_BENGALI };
   var uiFor = (l) => UI_BY_LANGUAGE[l] ?? UI_EN;
 
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
-  var freshState = (language) => ({
-    cards: [{ who: "nischay", text: uiFor(language).greeting }],
+  function cleanStatement(raw) {
+    if (!raw) return "";
+    const cut = raw.split(/\b(?:Example\s*1|Examples|Constraints)\b/i)[0].trim();
+    if (cut) {
+      return cut.length > 500 ? cut.slice(0, 500).trim() + "…" : cut;
+    }
+    return raw.length > 500 ? raw.slice(0, 500).trim() + "…" : raw.trim();
+  }
+  function greetingCard(ui, problem) {
+    if (!problem || (!problem.title && !problem.statement)) {
+      return { who: "nischay", text: ui.greeting };
+    }
+    const title = (problem.title || "").trim();
+    const statement = cleanStatement(problem.statement || "");
+    let text = "";
+    if (title && statement) {
+      text = `Problem: ${title}\n\n"${statement}"\n\n${ui.greeting}`;
+    } else if (title) {
+      text = `Problem: ${title}\n\n${ui.greeting}`;
+    } else if (statement) {
+      text = `Problem Statement:\n"${statement}"\n\n${ui.greeting}`;
+    } else {
+      text = ui.greeting;
+    }
+    return {
+      who: "nischay",
+      title: title ? `Problem: ${title}` : void 0,
+      text
+    };
+  }
+  var freshState = (language, problem) => ({
+    cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
     live: "",
     listening: false,
@@ -130,11 +290,11 @@
       saved = localStorage.getItem(LANGUAGE_KEY);
     } catch {
     }
-    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
+    let problem = host2.problem?.();
+    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem);
     let turns = [];
     let questionsAsked = 0;
     let attempts = 0;
-    let problem;
     let understood = null;
     let mic2 = null;
     const set = (patch) => {
@@ -149,6 +309,14 @@
       } catch {
       }
       reset(l);
+    }
+    function updateProblem(p) {
+      if (!p) return;
+      const same = problem?.title === p.title && problem?.statement === p.statement;
+      problem = p;
+      if (!same && turns.length === 0 && state.phase === "explain") {
+        set({ cards: [greetingCard(state.ui, problem)] });
+      }
     }
     const voices = /* @__PURE__ */ new Map();
     let playing = null;
@@ -202,15 +370,20 @@
         if (u.move === "rejected") return reject();
       }
       understood = u;
-      if (u.move === "question" && u.message && questionsAsked < MAX_GAP_QUESTIONS) {
-        questionsAsked++;
+      if (u.move === "question" && u.message && (!u.restatement?.trim() || questionsAsked < MAX_GAP_QUESTIONS)) {
+        const hasRestatement = !!u.restatement?.trim();
+        if (hasRestatement) questionsAsked++;
         turns.push(`Nischay (question): ${u.message}`);
         add({ who: "nischay", text: u.message });
-        return set({ phase: "gap" });
+        return set({ phase: hasRestatement ? "gap" : "explain" });
       }
       if ((u.move === "hint" || u.move === "question") && u.message) {
         turns.push(`Nischay (hint): ${u.message}`);
         add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : void 0, text: u.message });
+        if (u.pseudocode && u.pseudocode.length > 0) {
+          host2.writePseudocode(u.pseudocode, problem?.title);
+        }
+        if (!u.restatement?.trim()) return set({ phase: "explain" });
       }
       turns.push(`Nischay (restatement): ${u.restatement}`);
       add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}
@@ -220,7 +393,7 @@ ${state.ui.confirmAsk}` });
     }
     function accept() {
       if (!understood) return;
-      host2.writePseudocode(understood.pseudocode);
+      host2.writePseudocode(understood.pseudocode, problem?.title);
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
       add({ who: "nischay", text: state.ui.nowYou });
@@ -230,9 +403,11 @@ ${state.ui.confirmAsk}` });
     async function hear(text) {
       add({ who: "you", text });
       if (state.phase === "explain") {
-        problem = host2.problem();
-        turns = [`Student: ${text}`];
-        questionsAsked = 0;
+        if (turns.length === 0) {
+          problem = host2.problem();
+          questionsAsked = 0;
+        }
+        turns.push(`Student: ${text}`);
         return understand();
       }
       if (state.phase === "gap") {
@@ -353,7 +528,8 @@ Improve: ${s.improve}` });
       questionsAsked = 0;
       attempts = 0;
       understood = null;
-      set(freshState(language));
+      problem = host2.problem?.();
+      set(freshState(language, problem));
     }
     const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
     return {
@@ -367,6 +543,7 @@ Improve: ${s.improve}` });
       say,
       askHint,
       setLanguage,
+      updateProblem,
       restart: () => reset(state.language),
       note: add,
       dispose: () => {
@@ -412,9 +589,39 @@ Improve: ${s.improve}` });
     }
   };
   function readProblem() {
+    // LeetCode
+    if (window.location.hostname.includes("leetcode.com")) {
+      const title =
+        document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
+        document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
+      const rawStatement =
+        document.querySelector('[data-track-load="description_content"]')?.textContent ||
+        document.querySelector('[data-qd-rendered-description]')?.textContent ||
+        "";
+      const statement = rawStatement.trim();
+      return { title, statement };
+    }
+
+    // HackerRank
+    if (window.location.hostname.includes("hackerrank.com")) {
+      const title =
+        document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() ||
+        document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim();
+      const statement = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
+      return { title, statement };
+    }
+
+    // CodeChef
+    if (window.location.hostname.includes("codechef.com")) {
+      const title =
+        document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
+        document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
+      const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
+      return { title, statement };
+    }
+
     const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-    const statement = document.querySelector('[data-track-load="description_content"]')?.textContent ?? document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
-    return { title, statement: statement.trim() };
+    return { title, statement: "" };
   }
   var host = document.createElement("div");
   host.id = "nischay-root";
@@ -542,13 +749,24 @@ Improve: ${s.improve}` });
   var session = createSession({
     api,
     problem: readProblem,
-    writePseudocode: (steps) => window.postMessage({ nischay: "pseudocode", steps }, "*"),
+    writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
     onChange: render
   });
   window.addEventListener("message", (e) => {
     if (e.source === window && e.data?.nischay === "pseudocode-failed")
       session.note({ who: "error", text: session.state.ui.editorMissing });
   });
+  let lastTitle = "";
+  const checkProblem = () => {
+    const p = readProblem();
+    if (p.title && p.title !== lastTitle) {
+      lastTitle = p.title;
+      session.updateProblem(p);
+    }
+  };
+  checkProblem();
+  const observer = new MutationObserver(checkProblem);
+  observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
   var stop = () => session.micUp();
   mic.addEventListener("pointerdown", () => session.micDown());
   mic.addEventListener("pointerup", stop);

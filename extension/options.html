@@ -12,6 +12,10 @@
   .check { font-weight: 400; }
   small, .note { color: #6b6a65; }
   .note { margin-top: 24px; padding: 12px; border-radius: 8px; background: #f6f5f1; }
+  .warn { margin-top: 12px; padding: 12px; border-radius: 8px; background: #fff4e6; border-left: 3px solid #d9480f; }
+  @media (prefers-color-scheme: dark) {
+    .warn { background: #2a1a0a; }
+  }
   button { margin-top: 16px; margin-right: 8px; padding: 8px 16px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; font: inherit; cursor: pointer; }
   button.primary { background: #d9480f; border-color: #d9480f; color: #fff; }
   button:focus-visible, input:focus-visible { outline: 2px solid #d9480f; outline-offset: 2px; }
@@ -50,6 +54,14 @@
     never sees them. LeetCode's page can't read them.</p>
   <p>To be extra safe, <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">restrict your Gemini key</a>
     to the Generative Language API and set a spending limit, so even a leaked key can't cost you much.</p>
+</div>
+
+<div class="warn">
+  <strong>⚠️ Ad blocker or privacy extension installed?</strong>
+  <p>Extensions like uBlock Origin, AdGuard, Brave Shields, or any other ad / tracker blocker can block the API
+    calls Nischay makes to Google and Sarvam. If coaching stops responding or you see errors, try
+    <strong>disabling your ad blocker on this page</strong> (or allowlisting <code>generativelanguage.googleapis.com</code>
+    and <code>api.sarvam.ai</code>) and then saving your keys again.</p>
 </div>
 <script src="options.js"></script>
 </body>

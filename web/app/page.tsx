@@ -18,7 +18,7 @@ export default function Home() {
   useEffect(() => {
     const ses = createSession({
       api: fetchApi(),
-      problem: () => undefined, // server's demo Problem (Two Sum)
+      problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
       writePseudocode: (steps) =>
         setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
       onChange: setS,

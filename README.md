@@ -53,6 +53,10 @@ Works on LeetCode today. More platforms are coming.
 3. Paste a [Gemini API key](https://aistudio.google.com/apikey). A Sarvam key is optional and improves Indian-language speech.
 4. Open any problem on [LeetCode](https://leetcode.com/problems/two-sum/). The Nischay panel appears bottom-right.
 
+> **⚠️ Using an ad blocker or privacy extension?**
+> Extensions like uBlock Origin, AdGuard, or Brave Shields can block the API calls Nischay makes to Google and Sarvam, causing coaching to silently fail.
+> If Nischay stops responding, disable your ad blocker on the LeetCode tab (or allowlist `generativelanguage.googleapis.com` and `api.sarvam.ai`) and reload the page.
+
 <img src=".github/divider-kn.svg" width="100%" alt="">
 
 ## Privacy
