@@ -24,7 +24,12 @@ jobs:
       - name: Extension bundle matches its source
         run: |
           npm run build:extension
-          git diff --exit-code -- ../extension || (echo "::error::Committed extension bundle is stale: run 'cd web && npm run build:extension' and commit." && exit 1)
+          # status, not diff: also catches new output files that were never committed
+          if [ -n "$(git status --porcelain -- ../extension)" ]; then
+            git status --short -- ../extension
+            echo "::error::Committed extension bundle is stale: run 'cd web && npm run build:extension' and commit."
+            exit 1
+          fi
       - run: npx playwright install --with-deps chromium
       - run: npm test
       - if: failure()
