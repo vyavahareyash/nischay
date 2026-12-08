@@ -4,15 +4,9 @@ import { DSA_TERMS } from "./problem";
 // Shared by the web app's API routes (server key) and the extension's background worker (the user's own key).
 // Each returns the HTTP status and body the matching /api route sends.
 
-const MAX_BYTES = 5_000_000; // ~28 s of browser opus is far below this
-// Bulbul bills per character (₹2 / 1,000 on v4 Flash); a Model Explanation is ~350 chars, so cap well above it.
-const MAX_CHARS = 800;
-
 const fail = (e: unknown) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
 
-export async function transcribe(audio: unknown, language: unknown, apiKey: string): Promise<{ status: number; data: any }> {
-  if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return { status: 400, data: { error: "bad request" } };
-
+export async function transcribe(audio: Blob, language: unknown, apiKey: string): Promise<{ status: number; data: any }> {
   const form = new FormData();
   // Sarvam rejects MIME params like "audio/webm;codecs=opus", so send the bare type
   const type = audio.type.split(";")[0] || "audio/webm";
@@ -38,10 +32,7 @@ export async function transcribe(audio: unknown, language: unknown, apiKey: stri
 }
 
 // On success `audio` is base64 MP3; otherwise `data` holds the error.
-export async function speak(text: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
-  const t = typeof text === "string" ? text.trim() : "";
-  if (!t || t.length > MAX_CHARS) return { status: 400, data: { error: "bad request" } };
-
+export async function speak(t: string, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
   try {
     const r = await fetch("https://api.sarvam.ai/text-to-speech", {
       method: "POST",

@@ -6,14 +6,11 @@ import { DSA_TERMS } from "./problem";
 // Gemini stand-ins for sarvam.ts, used when only a Gemini key is set (ADR 0009). Same signatures and replies,
 // so callers pick a provider by which key they have.
 
-const MAX_BYTES = 5_000_000;
-const MAX_CHARS = 800;
 export const TTS_MODEL = "gemini-3.8-flash-lite-tts"; // ~4 s for a Model Explanation; 3.8-flash-tts took ~8.5 s
 
 const fail = (e: unknown) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
 
-export async function transcribe(audio: unknown, language: unknown, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any }> {
-  if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return { status: 400, data: { error: "bad request" } };
+export async function transcribe(audio: Blob, language: unknown, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any }> {
   const name = isLanguage(language) ? LANGUAGES[language].name : LANGUAGES.hinglish.name;
   let bin = "";
   for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
@@ -43,10 +40,7 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
 }
 
 // On success `audio` is base64 audio of MIME `type` (the API returns WAV); otherwise `data` holds the error.
-export async function speak(text: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
-  const t = typeof text === "string" ? text.trim() : "";
-  if (!t || t.length > MAX_CHARS) return { status: 400, data: { error: "bad request" } };
-
+export async function speak(t: string, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
   try {
     // TTS models and speechConfig exist only on v1beta; the SDK defaults to v1.
     const res = await new GoogleGenAI({ apiKey, apiVersion: "v1beta" }).models.generateContent({

@@ -224,3 +224,40 @@ test("options page: keys saved to memory only when not remembered, removable, an
     await ctx.close();
   }
 });
+
+test("extension: a Hint with a Restatement writes no Pseudocode; confirming writes one block of one-line comments", async () => {
+  const ctx = await launch();
+  try {
+    await (await worker(ctx)).evaluate(() => (globalThis as any).chrome.storage.local.set({ gemini: "user-gemini", sarvam: "user-sarvam" }));
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
+    await ctx.route("https://generativelanguage.googleapis.com/**", (r) => {
+      const reply = {
+        move: "hint",
+        message: "Pehle complement check karo.",
+        restatement: "Hash map mein complement dhundoge.",
+        pseudocode: ["Create an empty hash map", "Loop through\nnums"],
+        interview: "I use a hash map, which is O(n) time.",
+      };
+      return r.fulfill({ json: { candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(reply) }] } }] } });
+    });
+    await ctx.route("https://api.sarvam.ai/speech-to-text", (r) => r.fulfill({ json: { transcript: "pata nahi", language_code: "hi-IN" } }));
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    await expect(panel.getByText("Problem samajh aaya?")).toBeVisible();
+    await page.keyboard.down("Space");
+    await expect(panel.locator(".mic.on")).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.keyboard.up("Space");
+
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    const edits = () => page.evaluate(() => (window as unknown as { __edits: string[] }).__edits);
+    expect(await edits()).toEqual([]); // the Hint's own steps are not written when a Restatement follows
+
+    await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
+    await expect.poll(edits).toEqual(["// Problem: 1. Two Sum\n// 1. Create an empty hash map\n// 2. Loop through nums\n\n"]);
+  } finally {
+    await ctx.close();
+  }
+});

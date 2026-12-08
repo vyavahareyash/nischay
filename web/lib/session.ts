@@ -2,6 +2,7 @@
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
+import { SHARE_PROBLEM } from "./problem";
 
 export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean };
 export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
@@ -249,6 +250,10 @@ export function createSession(host: Host) {
     }
   }
 
+  // One line per step, so every step becomes exactly one comment line in any editor
+  const writePseudocode = (steps: string[]) =>
+    host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
+
   async function understand() {
     const u: Understanding | null = await coach({
       step: "understand",
@@ -260,23 +265,27 @@ export function createSession(host: Host) {
       if (u.move === "confirmed") return accept(); // keeps the Pseudocode the Student just agreed to
       if (u.move === "rejected") return reject();
     }
-    understood = u;
-    if (u.move === "question" && u.message && (!u.restatement?.trim() || questionsAsked < MAX_GAP_QUESTIONS)) {
-      const hasRestatement = !!u.restatement?.trim();
-      if (hasRestatement) questionsAsked++;
-      turns.push(`Nischay (question): ${u.message}`);
-      add({ who: "nischay", text: u.message });
-      return set({ phase: hasRestatement ? "gap" : "explain" });
+    const restatement = u.restatement?.trim() ?? "";
+    if (u.move === "question" && u.message) {
+      const shareProblem = u.message.trim() === SHARE_PROBLEM; // not a Gap Question: no count, no Hint button
+      if (shareProblem || questionsAsked < MAX_GAP_QUESTIONS) {
+        if (!shareProblem) questionsAsked++;
+        turns.push(`Nischay (question): ${u.message}`);
+        add({ who: "nischay", text: u.message });
+        return set({ phase: shareProblem ? "explain" : "gap" });
+      }
+      // past the cap: said as a Hint below
     }
     // A Hint, or a question past the cap: say it, then move on to the Restatement when one exists.
     if ((u.move === "hint" || u.move === "question") && u.message) {
       turns.push(`Nischay (hint): ${u.message}`);
-      add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : undefined, text: u.message });
-      if (u.pseudocode && u.pseudocode.length > 0) {
-        host.writePseudocode(u.pseudocode, problem?.title);
-      }
-      if (!u.restatement?.trim()) return set({ phase: "explain" });
+      add({ who: "nischay", title: state.ui.hintTitle, text: u.message });
+      // With a Restatement coming, the confirmation writes the Pseudocode: writing it here too would put two blocks in the editor
+      if (!restatement && u.pseudocode?.length) writePseudocode(u.pseudocode);
     }
+    // Nothing to confirm (or a yes/no with nothing awaiting it): the Student keeps explaining
+    if (!restatement || u.move === "confirmed" || u.move === "rejected") return set({ phase: "explain" });
+    understood = u;
     turns.push(`Nischay (restatement): ${u.restatement}`);
     add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}\n\n${state.ui.confirmAsk}` });
     set({ phase: "confirm" });
@@ -284,7 +293,7 @@ export function createSession(host: Host) {
 
   function accept() {
     if (!understood) return;
-    host.writePseudocode(understood.pseudocode, problem?.title);
+    writePseudocode(understood.pseudocode);
     attempts = 0;
     add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
     add({ who: "nischay", text: state.ui.nowYou });

@@ -26859,6 +26859,7 @@
     "O of n log n",
     "O of 1"
   ];
+  var SHARE_PROBLEM = "What problem are you encountering? Please share the problem statement first so I can help.";
 
   // lib/languages.ts
   var LANGUAGES = {
@@ -27137,7 +27138,7 @@ ${ui.greeting}`;
 ${p.title ? `Title: ${p.title}
 ` : ""}${p.statement}
 Useful terms: ${DSA_TERMS.join(", ")}` : `Problem: NONE FOUND IN WINDOW.
-If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement "", pseudocode [], and interview "".`;
+If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "${SHARE_PROBLEM}" Leave restatement "", pseudocode [], and interview "".`;
     return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
 Tone: simple, clear English. Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
 Never assume the student's gender. No "bro" or any other gendered word for them. Always reply in English, regardless of what language the student speaks in.
@@ -27190,7 +27191,7 @@ Never use "confirmed" or "rejected" in any other situation.
 
 Choose ONE move:
 - "question":
-  * If no problem was found in the window AND the student has not stated what problem they are solving, ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement as "", pseudocode as [], and interview as "".
+  * If no problem was found in the window AND the student has not stated what problem they are solving, ask: "${SHARE_PROBLEM}" Leave restatement as "", pseudocode as [], and interview as "".
   * Or if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
 - "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "I don't know"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
 - "restate": the approach would produce correct output for the problem. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
@@ -27235,7 +27236,7 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
         status: 200,
         data: {
           move: "question",
-          message: "What problem are you encountering? Please share the problem statement first so I can help.",
+          message: SHARE_PROBLEM,
           restatement: "",
           pseudocode: [],
           interview: ""
@@ -27260,12 +27261,9 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
   }
 
   // lib/geminiVoice.ts
-  var MAX_BYTES = 5e6;
-  var MAX_CHARS = 800;
   var TTS_MODEL = "gemini-3.8-flash-lite-tts";
   var fail2 = (e) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
   async function transcribe(audio, language, apiKey, model = DEFAULT_MODEL) {
-    if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return { status: 400, data: { error: "bad request" } };
     const name = isLanguage(language) ? LANGUAGES[language].name : LANGUAGES.hinglish.name;
     let bin = "";
     for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
@@ -27292,9 +27290,7 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
       return fail2(e);
     }
   }
-  async function speak(text, apiKey) {
-    const t = typeof text === "string" ? text.trim() : "";
-    if (!t || t.length > MAX_CHARS) return { status: 400, data: { error: "bad request" } };
+  async function speak(t, apiKey) {
     try {
       const res = await new GoogleGenAI2({ apiKey, apiVersion: "v1beta" }).models.generateContent({
         model: TTS_MODEL,
@@ -27311,11 +27307,8 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
   }
 
   // lib/sarvam.ts
-  var MAX_BYTES2 = 5e6;
-  var MAX_CHARS2 = 800;
   var fail3 = (e) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
   async function transcribe2(audio, language, apiKey) {
-    if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES2) return { status: 400, data: { error: "bad request" } };
     const form = new FormData();
     const type = audio.type.split(";")[0] || "audio/webm";
     form.append("file", new Blob([audio], { type }), `speech.${type.split("/")[1]}`);
@@ -27336,9 +27329,7 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
       return fail3(e);
     }
   }
-  async function speak2(text, apiKey) {
-    const t = typeof text === "string" ? text.trim() : "";
-    if (!t || t.length > MAX_CHARS2) return { status: 400, data: { error: "bad request" } };
+  async function speak2(t, apiKey) {
     try {
       const r = await fetch("https://api.sarvam.ai/text-to-speech", {
         method: "POST",
@@ -27361,20 +27352,26 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
   }
 
   // lib/voice.ts
+  var MAX_BYTES = 5e6;
+  var MAX_CHARS = 800;
+  var BAD_REQUEST = { status: 400, data: { error: "bad request" } };
   var NO_KEY = { status: 503, data: { error: "no speech key set" } };
   var keepSarvam = (r, k) => {
     if (r && r.status !== 200 && r.status !== 400 && k.gemini) console.warn("Sarvam failed, trying Gemini:", r.data?.error);
     return r && (r.status === 200 || r.status === 400 || !k.gemini);
   };
   async function transcribe3(audio, language, k) {
+    if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return BAD_REQUEST;
     const r = k.sarvam ? await transcribe2(audio, language, k.sarvam) : null;
     if (keepSarvam(r, k)) return r;
     return k.gemini ? transcribe(audio, language, k.gemini, k.model) : NO_KEY;
   }
   async function speak3(text, k) {
-    const r = k.sarvam ? await speak2(text, k.sarvam) : null;
+    const t = typeof text === "string" ? text.trim() : "";
+    if (!t || t.length > MAX_CHARS) return BAD_REQUEST;
+    const r = k.sarvam ? await speak2(t, k.sarvam) : null;
     if (keepSarvam(r, k)) return r;
-    return k.gemini ? speak(text, k.gemini) : NO_KEY;
+    return k.gemini ? speak(t, k.gemini) : NO_KEY;
   }
 
   // ../extension/src/background.ts

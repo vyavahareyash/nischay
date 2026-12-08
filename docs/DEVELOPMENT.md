@@ -59,6 +59,12 @@ npm run lint        # ESLint, Next.js recommended config
 
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on every pull request and every push to `main`: typecheck, lint, a check that the committed extension bundle matches a fresh `npm run build:extension`, and `npm test` (no API keys). Any red step blocks the merge. When tests fail, the Playwright report is uploaded as the `playwright-report` artifact. If the bundle check fails, run `cd web && npm run build:extension` and commit the result.
 
+## Pre-commit hook
+
+[.githooks/pre-commit](../.githooks/pre-commit) runs the fast CI checks before each commit: typecheck and lint, and, when the commit touches [extension/src/](../extension/src/) or [web/lib/](../web/lib/), `npm run build:extension` with the fresh bundle staged into the same commit. It does not run `npm test` (about 2 minutes and a browser): that stays in CI. A commit that touches only docs skips every check.
+
+`npm install` in `web/` turns it on (the `prepare` script sets `core.hooksPath` to `.githooks`). In a real emergency, skip it once with `git commit --no-verify`; CI still runs the same checks.
+
 ## Docs
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit, session flow, API contract

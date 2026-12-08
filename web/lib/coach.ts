@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { DSA_TERMS } from "./problem";
+import { DSA_TERMS, SHARE_PROBLEM } from "./problem";
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from "./languages";
 import { MAX_GAP_QUESTIONS } from "./session";
 
@@ -13,7 +13,7 @@ const persona = (p: { title: string; statement: string }, _lang: Language) => {
 ${p.title ? `Title: ${p.title}\n` : ""}${p.statement}
 Useful terms: ${DSA_TERMS.join(", ")}`
     : `Problem: NONE FOUND IN WINDOW.
-If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement "", pseudocode [], and interview "".`;
+If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "${SHARE_PROBLEM}" Leave restatement "", pseudocode [], and interview "".`;
 
   return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
 Tone: simple, clear English. Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
@@ -71,7 +71,7 @@ Never use "confirmed" or "rejected" in any other situation.
 
 Choose ONE move:
 - "question":
-  * If no problem was found in the window AND the student has not stated what problem they are solving, ask: "What problem are you encountering? Please share the problem statement first so I can help." Leave restatement as "", pseudocode as [], and interview as "".
+  * If no problem was found in the window AND the student has not stated what problem they are solving, ask: "${SHARE_PROBLEM}" Leave restatement as "", pseudocode as [], and interview as "".
   * Or if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
 - "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "I don't know"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
 - "restate": the approach would produce correct output for the problem. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
@@ -129,7 +129,7 @@ export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): P
       status: 200,
       data: {
         move: "question",
-        message: "What problem are you encountering? Please share the problem statement first so I can help.",
+        message: SHARE_PROBLEM,
         restatement: "",
         pseudocode: [],
         interview: "",

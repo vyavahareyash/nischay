@@ -1,4 +1,5 @@
 import { uiFor } from "../lib/languages";
+import { SHARE_PROBLEM } from "../lib/problem";
 import { MAX_GAP_QUESTIONS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -323,4 +324,81 @@ test("Language: picking Tamil coaches, transcribes and shows its UI in it, and i
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("tamil");
   await expect(page.getByText(tamilUi.greeting)).toBeVisible();
+});
+
+// The coach's own prompt tells it to leave the Restatement empty on a question, so real Gap Questions look like this.
+const BARE_QUESTION = { ...QUESTION, restatement: "", pseudocode: [], interview: "" };
+
+test("Gap Question with an empty Restatement is counted and shows the Hint button", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [BARE_QUESTION, { ...BARE_QUESTION, message: "Q2?" }, HINT]);
+  await page.goto("/");
+
+  await speak(page, "do loops lagaunga");
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hint do" })).toBeVisible();
+
+  await speak(page, "jawab 1");
+  await expect(page.getByText("Q2?")).toBeVisible();
+  expect(sent.map((b) => b.questions_asked)).toEqual([0, 1]);
+});
+
+test("Question cap holds when the model's questions come with an empty Restatement", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [BARE_QUESTION, { ...BARE_QUESTION, message: "Q2?" }, { ...BARE_QUESTION, message: "Q3?" }]);
+  await page.goto("/");
+
+  await speak(page, "hash map banaunga");
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+  await speak(page, "jawab 1");
+  await expect(page.getByText("Q2?")).toBeVisible();
+  await speak(page, "jawab 2");
+
+  // Q3 is shown as a Hint, not a third question; with no Restatement the Student keeps explaining
+  await expect(page.locator(".card.nischay", { hasText: "Q3?" })).toContainText("Hint");
+});
+
+test("the 'share the problem' question is not a Gap Question: not counted, no Hint button", async ({ page }) => {
+  await fakeMic(page);
+  const share = { ...BARE_QUESTION, message: SHARE_PROBLEM };
+  const sent = await mockCoach(page, [share]);
+  await page.goto("/");
+
+  await speak(page, "hash map");
+  await expect(page.getByText(SHARE_PROBLEM)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hint do" })).toHaveCount(0);
+  await speak(page, "two sum, hash map se");
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1].questions_asked).toBe(0);
+});
+
+test("an empty Restatement never shows a blank card: the Student stays in the Approach step", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [{ ...UNDERSTOOD, restatement: "" }, CONFIRMED]);
+  await page.goto("/");
+
+  await speak(page, "main ek hash map banaunga");
+  await expect.poll(() => sent.length).toBe(1);
+  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toHaveCount(0);
+  await expect(page.getByText("Maine yeh samjha")).toHaveCount(0);
+
+  // "confirmed" with nothing to confirm does the same, and writes no Pseudocode
+  await speak(page, "haan");
+  await expect.poll(() => sent.length).toBe(2);
+  await expect(page.getByText("Interview mein aise bolo")).toHaveCount(0);
+  await expect(page.getByText("Maine yeh samjha")).toHaveCount(0);
+  await expect(page.locator(".card.nischay")).toHaveCount(1); // only the greeting
+});
+
+test("a Pseudocode step with a line break stays one comment line in the editor", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [{ ...UNDERSTOOD, pseudocode: ["Create an empty hash map", "Loop through\nnums\r\n  once", "Return the indices"] }, CONFIRMED]);
+  await page.goto("/");
+
+  await speak(page, "main ek hash map banaunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await speak(page, "haan");
+  const code = page.locator(".monaco-editor .view-lines");
+  await expect(code).toContainText("# 2. Loop through nums once");
+  await expect(code).toContainText("# 3. Return the indices"); // not pushed down by an un-commented line
 });

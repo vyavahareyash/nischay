@@ -26,37 +26,39 @@ const api: Api = {
   },
 };
 
-// Problem text is read when the student starts explaining, or on page load / SPA navigation.
-function readProblem(): Problem {
-  // LeetCode
-  if (window.location.hostname.includes("leetcode.com")) {
-    const title =
-      document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
-      document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-    const rawStatement =
-      document.querySelector('[data-track-load="description_content"]')?.textContent ||
-      document.querySelector('[data-qd-rendered-description]')?.textContent ||
-      "";
-    const statement = rawStatement.trim();
-    return { title, statement };
-  }
-
-  // HackerRank
-  if (window.location.hostname.includes("hackerrank.com")) {
-    const title =
-      document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() ||
-      document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim();
-    const statement = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
-    return { title, statement };
-  }
-
+// Per site: the title is cheap and read on every page change; the statement is read only when needed.
+const site = (() => {
+  const hostname = window.location.hostname;
+  if (hostname.includes("leetcode.com"))
+    return {
+      title: () =>
+        document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
+        document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
+      statement: () =>
+        (
+          document.querySelector('[data-track-load="description_content"]')?.textContent ||
+          document.querySelector("[data-qd-rendered-description]")?.textContent ||
+          ""
+        ).trim(),
+    };
+  if (hostname.includes("hackerrank.com"))
+    return {
+      title: () =>
+        document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() ||
+        document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
+      statement: () => document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "",
+    };
   // CodeChef: the only other site in the manifest's matches
-  const title =
-    document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
-    document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
-  const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
-  return { title, statement };
-}
+  return {
+    title: () =>
+      document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
+      document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
+    statement: () => document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "",
+  };
+})();
+
+// Problem text is read when the student starts explaining, or when the title changes (page load / SPA navigation).
+const readProblem = (): Problem => ({ title: site.title(), statement: site.statement() });
 
 // ---- panel (shadow DOM so LeetCode's CSS can't reach it)
 const host = document.createElement("div");
@@ -204,10 +206,10 @@ window.addEventListener("message", (e) => {
 
 let lastTitle = "";
 const checkProblem = () => {
-  const p = readProblem();
-  if (p.title && p.title !== lastTitle) {
-    lastTitle = p.title;
-    session.updateProblem(p);
+  const title = site.title(); // cheap: runs on every DOM change, including each editor keystroke
+  if (title && title !== lastTitle) {
+    lastTitle = title;
+    session.updateProblem(readProblem());
   }
 };
 checkProblem();

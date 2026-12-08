@@ -215,6 +215,9 @@
   };
   var uiFor = (l) => UI_BY_LANGUAGE[l] ?? UI_EN;
 
+  // lib/problem.ts
+  var SHARE_PROBLEM = "What problem are you encountering? Please share the problem statement first so I can help.";
+
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
   function cleanStatement(raw) {
@@ -374,6 +377,7 @@ ${ui.greeting}`;
         set({ busy: false });
       }
     }
+    const writePseudocode = (steps) => host2.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
     async function understand() {
       const u = await coach({
         step: "understand",
@@ -385,22 +389,23 @@ ${ui.greeting}`;
         if (u.move === "confirmed") return accept();
         if (u.move === "rejected") return reject();
       }
-      understood = u;
-      if (u.move === "question" && u.message && (!u.restatement?.trim() || questionsAsked < MAX_GAP_QUESTIONS)) {
-        const hasRestatement = !!u.restatement?.trim();
-        if (hasRestatement) questionsAsked++;
-        turns.push(`Nischay (question): ${u.message}`);
-        add({ who: "nischay", text: u.message });
-        return set({ phase: hasRestatement ? "gap" : "explain" });
+      const restatement = u.restatement?.trim() ?? "";
+      if (u.move === "question" && u.message) {
+        const shareProblem = u.message.trim() === SHARE_PROBLEM;
+        if (shareProblem || questionsAsked < MAX_GAP_QUESTIONS) {
+          if (!shareProblem) questionsAsked++;
+          turns.push(`Nischay (question): ${u.message}`);
+          add({ who: "nischay", text: u.message });
+          return set({ phase: shareProblem ? "explain" : "gap" });
+        }
       }
       if ((u.move === "hint" || u.move === "question") && u.message) {
         turns.push(`Nischay (hint): ${u.message}`);
-        add({ who: "nischay", title: u.move === "hint" ? state.ui.hintTitle : void 0, text: u.message });
-        if (u.pseudocode && u.pseudocode.length > 0) {
-          host2.writePseudocode(u.pseudocode, problem?.title);
-        }
-        if (!u.restatement?.trim()) return set({ phase: "explain" });
+        add({ who: "nischay", title: state.ui.hintTitle, text: u.message });
+        if (!restatement && u.pseudocode?.length) writePseudocode(u.pseudocode);
       }
+      if (!restatement || u.move === "confirmed" || u.move === "rejected") return set({ phase: "explain" });
+      understood = u;
       turns.push(`Nischay (restatement): ${u.restatement}`);
       add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}
 
@@ -409,7 +414,7 @@ ${state.ui.confirmAsk}` });
     }
     function accept() {
       if (!understood) return;
-      host2.writePseudocode(understood.pseudocode, problem?.title);
+      writePseudocode(understood.pseudocode);
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
       add({ who: "nischay", text: state.ui.nowYou });
@@ -604,22 +609,24 @@ Improve: ${s.improve}` });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
     }
   };
-  function readProblem() {
-    if (window.location.hostname.includes("leetcode.com")) {
-      const title2 = document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-      const rawStatement = document.querySelector('[data-track-load="description_content"]')?.textContent || document.querySelector("[data-qd-rendered-description]")?.textContent || "";
-      const statement2 = rawStatement.trim();
-      return { title: title2, statement: statement2 };
-    }
-    if (window.location.hostname.includes("hackerrank.com")) {
-      const title2 = document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() || document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim();
-      const statement2 = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
-      return { title: title2, statement: statement2 };
-    }
-    const title = document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
-    const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
-    return { title, statement };
-  }
+  var site = (() => {
+    const hostname = window.location.hostname;
+    if (hostname.includes("leetcode.com"))
+      return {
+        title: () => document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
+        statement: () => (document.querySelector('[data-track-load="description_content"]')?.textContent || document.querySelector("[data-qd-rendered-description]")?.textContent || "").trim()
+      };
+    if (hostname.includes("hackerrank.com"))
+      return {
+        title: () => document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() || document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
+        statement: () => document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || ""
+      };
+    return {
+      title: () => document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
+      statement: () => document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || ""
+    };
+  })();
+  var readProblem = () => ({ title: site.title(), statement: site.statement() });
   var host = document.createElement("div");
   host.id = "nischay-root";
   document.documentElement.append(host);
@@ -755,10 +762,10 @@ Improve: ${s.improve}` });
   });
   var lastTitle = "";
   var checkProblem = () => {
-    const p = readProblem();
-    if (p.title && p.title !== lastTitle) {
-      lastTitle = p.title;
-      session.updateProblem(p);
+    const title = site.title();
+    if (title && title !== lastTitle) {
+      lastTitle = title;
+      session.updateProblem(readProblem());
     }
   };
   checkProblem();
