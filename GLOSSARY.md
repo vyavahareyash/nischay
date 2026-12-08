@@ -72,7 +72,7 @@ The voice mode where the Student just talks: Nischay notices when they stop, rep
 _Avoid_: Live mode, conversation mode
 
 **Session Cost**:
-What one practice session has cost us in rupees so far (speech-to-text, voice and coaching calls), shown in the panel.
+What one practice session has cost us in rupees (speech-to-text, voice and coaching calls). The server logs it; it is never shown to the Student.
 _Avoid_: Bill, usage, spend
 
 ## Relationships

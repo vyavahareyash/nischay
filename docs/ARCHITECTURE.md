@@ -11,7 +11,7 @@ Both go through the same routes, which call the shared modules, so prompts and A
 >
 > - **Landed:** the extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
 > - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md))
-> - Every reply reports its cost; the panel shows the session total. ([ADR 0013](adr/0013-session-cost-tracking.md))
+> - The server prices and logs every call; the cost is read from the Vercel logs, never shown to the Student. ([ADR 0013](adr/0013-session-cost-tracking.md))
 > - The final targets LeetCode only.
 
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).

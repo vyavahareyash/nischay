@@ -87,4 +87,4 @@ Voice is about two-thirds of the cost. Ways to cut it, for the pitch:
 
 For comparison, Gemini Live costs about the same per minute, but it is harder to predict ([research](research/final-round-architecture.md)).
 
-**Measured:** _to be filled in by plan Task 5 from the panel's session total over real LeetCode problems._
+**Measured:** _to be filled in by plan Task 5 from the logged Session Cost (Vercel logs) over real LeetCode problems._
