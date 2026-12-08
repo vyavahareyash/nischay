@@ -27132,7 +27132,9 @@ ${ui.greeting}`;
 
   // lib/coach.ts
   var DEFAULT_MODEL = "gemini-3.5-flash-lite";
-  var persona = (p, _lang) => {
+  var persona = (p, lang) => {
+    const { name, ...rest } = LANGUAGES[lang];
+    const tone = "tone" in rest ? ` ${rest.tone}` : "";
     const hasProblem = Boolean(p.statement);
     const problemSection = hasProblem ? `Problem (picked from the current window):
 ${p.title ? `Title: ${p.title}
@@ -27140,8 +27142,8 @@ ${p.title ? `Title: ${p.title}
 Useful terms: ${DSA_TERMS.join(", ")}` : `Problem: NONE FOUND IN WINDOW.
 If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "${SHARE_PROBLEM}" Leave restatement "", pseudocode [], and interview "".`;
     return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
-Tone: simple, clear English. Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
-Never assume the student's gender. No "bro" or any other gendered word for them. Always reply in English, regardless of what language the student speaks in.
+Tone: simple, clear words. Reply to the student in ${name}, written in Roman script (questions, hints and restatements). Pseudocode and the interview explanation stay in plain English.${tone} Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
+Never assume the student's gender. No "bro" or any other gendered word for them.
 The student's words come from speech-to-text (possibly in any Indian language or English, or rougher browser recognition as a fallback). Interpret generously.
 Never write real code.
 
@@ -27178,7 +27180,7 @@ GUIDELINES:
     }
   };
   var prompts = {
-    understand: (t, asked, _lang) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
+    understand: (t, asked) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
 """${t}"""
 
 Gap questions already asked: ${asked} of at most ${MAX_GAP_QUESTIONS}.
@@ -27198,11 +27200,11 @@ Choose ONE move:
 
 Return JSON:
 - move: "question" | "hint" | "restate" | "confirmed" | "rejected".
-- message: the question (move "question") or the hint (move "hint") in simple English, 1-2 short sentences.
-- restatement: one sentence in simple English restating the complete, working approach (including any small details you filled in). Leave as "" if move is "question" or if no approach has been proposed.
+- message: the question (move "question") or the hint (move "hint") in the language you reply in, 1-2 short sentences.
+- restatement: one sentence in the language you reply in restating the complete, working approach (including any small details you filled in). Leave as "" if move is "question" or if no approach has been proposed.
 - pseudocode: 3-7 short English steps of that complete approach or guidance steps (e.g. if the student asks for help, hints, or pseudocode), or [] if move is "question" or no guidance/approach is available. No code syntax, no numbering.
 - interview: 2-3 short spoken sentences explaining the student's approach (or "" if restatement is ""). Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently".`,
-    score: (t, ref, _lang) => `Model interview explanation:
+    score: (t, ref) => `Model interview explanation:
 """${ref}"""
 
 The student's own attempt in English:
@@ -27246,7 +27248,7 @@ Return JSON: attempt, score, strength (one short sentence of praise), improve (o
     try {
       const res = await new GoogleGenAI2({ apiKey }).models.generateContent({
         model,
-        contents: step === "understand" ? prompts.understand(transcript, asked, "") : prompts.score(transcript, reference, ""),
+        contents: step === "understand" ? prompts.understand(transcript, asked) : prompts.score(transcript, reference),
         config: {
           systemInstruction: persona(problemObj, language),
           responseMimeType: "application/json",

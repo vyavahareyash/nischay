@@ -1,3 +1,4 @@
+import { persona } from "../lib/coach";
 import { uiFor } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
 import { MAX_GAP_QUESTIONS } from "../lib/session";
@@ -401,4 +402,12 @@ test("a Pseudocode step with a line break stays one comment line in the editor",
   const code = page.locator(".monaco-editor .view-lines");
   await expect(code).toContainText("# 2. Loop through nums once");
   await expect(code).toContainText("# 3. Return the indices"); // not pushed down by an un-commented line
+});
+
+test("the coach persona carries the Language Mix's name and tone rules", () => {
+  const p = { title: "Two Sum", statement: "Given nums…" };
+  expect(persona(p, "tamil")).toContain("Tanglish (Tamil + English)");
+  expect(persona(p, "marathi")).toContain('"aahe" not "hai"'); // Marathi tone rules
+  expect(persona(p, "tamil")).not.toContain("aahe");
+  expect(persona(p, "hinglish")).toContain('Address the student as "tum"');
 });
