@@ -5,6 +5,11 @@ import * as sarvam from "./sarvam";
 // fails (402 out of credit, outage), but not on bad input. The caller falls back to the browser on any non-200.
 // Shared by the web app's API routes (server keys) and the extension's background worker (the user's keys).
 
+const MAX_BYTES = 5_000_000; // ~28 s of browser opus is far below this
+// Bulbul bills per character (₹2 / 1,000 on v4 Flash); a Model Explanation is ~350 chars, so cap well above it.
+const MAX_CHARS = 800;
+const BAD_REQUEST = { status: 400, data: { error: "bad request" } };
+
 type Keys = { sarvam?: string; gemini?: string; model?: string };
 const NO_KEY = { status: 503, data: { error: "no speech key set" } };
 const keepSarvam = (r: { status: number; data?: any } | null, k: Keys) => {
@@ -13,13 +18,16 @@ const keepSarvam = (r: { status: number; data?: any } | null, k: Keys) => {
 };
 
 export async function transcribe(audio: unknown, language: unknown, k: Keys): Promise<{ status: number; data: any }> {
+  if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return BAD_REQUEST;
   const r = k.sarvam ? await sarvam.transcribe(audio, language, k.sarvam) : null;
   if (keepSarvam(r, k)) return r!;
   return k.gemini ? gemini.transcribe(audio, language, k.gemini, k.model) : NO_KEY;
 }
 
 export async function speak(text: unknown, k: Keys): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
-  const r = k.sarvam ? await sarvam.speak(text, k.sarvam) : null;
+  const t = typeof text === "string" ? text.trim() : "";
+  if (!t || t.length > MAX_CHARS) return BAD_REQUEST;
+  const r = k.sarvam ? await sarvam.speak(t, k.sarvam) : null;
   if (keepSarvam(r, k)) return r!;
-  return k.gemini ? gemini.speak(text, k.gemini) : NO_KEY;
+  return k.gemini ? gemini.speak(t, k.gemini) : NO_KEY;
 }

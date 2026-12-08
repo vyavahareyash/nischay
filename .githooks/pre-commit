@@ -1,0 +1,17 @@
+#!/bin/sh
+# Same commands CI runs (.github/workflows/ci.yml), minus the end-to-end tests. Skip once with `git commit --no-verify`.
+set -e
+staged=$(git diff --cached --name-only)
+
+# Docs-only commits have nothing to check
+echo "$staged" | grep -qE '^(web|extension)/' || exit 0
+
+cd "$(git rev-parse --show-toplevel)/web"
+npm run typecheck
+npm run lint
+
+# The extension bundles its sources and the shared code in web/lib: rebuild and stage the bundle
+if echo "$staged" | grep -qE '^(extension/src/|web/lib/)'; then
+  npm run build:extension
+  git add ../extension/background.js ../extension/content.js
+fi

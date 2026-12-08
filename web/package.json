@@ -11,6 +11,7 @@
     "build:extension": "esbuild ../extension/src/content.ts ../extension/src/background.ts --bundle --format=iife --target=chrome120 --outdir=../extension",
     "brand": "node scripts/brand.mjs",
     "compare:stt": "esbuild scripts/compare-stt.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.compare-stt.mjs --log-level=warning && node --env-file=../.env scripts/.compare-stt.mjs",
+    "prepare": "git -C .. config core.hooksPath .githooks || true",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
   },

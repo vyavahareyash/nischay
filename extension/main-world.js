@@ -2,6 +2,10 @@
 // Inserts Pseudocode as comments at the top of the solution editor, keeping the student's code and undo history.
 const COMMENT = { python: "#", python3: "#", ruby: "#", r: "#", shell: "#", sql: "--", mysql: "--", pgsql: "--" };
 
+// The comment block for the top of the editor, `c` being the language's comment marker. Steps arrive one line each.
+const commentBlock = (c, title, steps) =>
+  (title ? `${c} Problem: ${title}\n` : "") + steps.map((s, i) => `${c} ${i + 1}. ${s}`).join("\n") + "\n\n";
+
 window.addEventListener("message", (e) => {
   if (e.source !== window || e.data?.nischay !== "pseudocode") return;
 
@@ -16,10 +20,7 @@ window.addEventListener("message", (e) => {
     const ed = [...editors].sort((a, b) => (b.getLayoutInfo?.()?.height ?? 0) - (a.getLayoutInfo?.()?.height ?? 0))[0];
     const model = ed?.getModel?.();
     if (model) {
-      const c = COMMENT[model.getLanguageId?.()] ?? "//";
-      const header = title ? `${c} Problem: ${title}\n` : "";
-      const stepsText = steps.map((s, i) => `${c} ${i + 1}. ${s}`).join("\n");
-      const text = header + stepsText + "\n\n";
+      const text = commentBlock(COMMENT[model.getLanguageId?.()] ?? "//", title, steps);
       ed.pushUndoStop();
       ed.executeEdits("nischay", [{ range: new window.monaco.Range(1, 1, 1, 1), text, forceMoveMarkers: true }]);
       ed.pushUndoStop();
@@ -35,10 +36,7 @@ window.addEventListener("message", (e) => {
       if (editor) {
         const mode = editor.session?.getMode?.()?.$id || "";
         const c = mode.includes("python") || mode.includes("ruby") ? "#" : "//";
-        const header = title ? `${c} Problem: ${title}\n` : "";
-        const stepsText = steps.map((s, i) => `${c} ${i + 1}. ${s}`).join("\n");
-        const text = header + stepsText + "\n\n";
-        editor.session.insert({ row: 0, column: 0 }, text);
+        editor.session.insert({ row: 0, column: 0 }, commentBlock(c, title, steps));
         return;
       }
     }
@@ -50,10 +48,7 @@ window.addEventListener("message", (e) => {
     const cm = cmEl.CodeMirror;
     const mode = cm.getMode?.()?.name || "";
     const c = mode.includes("python") || mode.includes("ruby") ? "#" : "//";
-    const header = title ? `${c} Problem: ${title}\n` : "";
-    const stepsText = steps.map((s, i) => `${c} ${i + 1}. ${s}`).join("\n");
-    const text = header + stepsText + "\n\n";
-    cm.replaceRange(text, { line: 0, ch: 0 });
+    cm.replaceRange(commentBlock(c, title, steps), { line: 0, ch: 0 });
     return;
   }
 
