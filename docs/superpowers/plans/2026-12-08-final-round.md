@@ -30,7 +30,7 @@
 | Production domain | `https://nischay.vercel.app` (change it in one place if Vercel assigns another) |
 | `SILENCE_MS` | `1200` |
 | `MAX_UTTERANCE_MS` | `28_000` (unchanged) |
-| Rate-limit rule ID | `nischay-api` |
+| Rate-limit rule IDs | `nischay-api` (install ID + IP, 30 / 60 s); `nischay-api-ip` (IP alone, 300 / 60 s) |
 | Install-ID header | `X-Nischay-Install` |
 | Speak cost header | `X-Cost-INR` |
 
@@ -138,6 +138,7 @@ A one-off measurement script, run by hand with real keys. It ships no product co
 - [ ] **Step 3: Run both.** `cd web && npm test -- -g "install header|rate limited"`. Expect FAIL.
 - [ ] **Step 4: Implement.**
   - `rateLimit.ts`: `checkRateLimit("nischay-api", { request: req, rateLimitKey: \`${req.headers.get("x-nischay-install") ?? "web"}:${ip}\` })`.
+    - Also check `nischay-api-ip` keyed on the IP alone, so a new install ID per call can't dodge the limit. Over either rule → `429`. Warn in the log when a rule returns `error: "not-found"`.
     - Read `ip` from `x-forwarded-for`.
     - Fail open on a `TimeoutError`: a firewall hiccup must not take the demo down.
   - Each route: `const blocked = await limited(req); if (blocked) return blocked;` as the first line.
@@ -152,11 +153,11 @@ A one-off measurement script, run by hand with real keys. It ships no product co
 - [ ] **Step 6: Deploy (a person with the Vercel account does this).**
   1. Create the Vercel project with root directory `web`.
   2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
-  3. Add the firewall rule `nischay-api`: rate limit, 30 requests per 60 s per key, action deny.
+  3. Add the firewall rules, both rate limit, action deny: `nischay-api`, 30 requests per 60 s per key; `nischay-api-ip`, 300 requests per 60 s per key (a classroom shares one IP).
   4. Set spending limits in AI Studio and in the Sarvam dashboard.
   5. Check `curl https://nischay.vercel.app/api/coach` returns `{"keySet":true}`.
 
-  If the domain differs, change the `--define` and `host_permissions`, rebuild, and commit.
+  If the domain differs, change the `--define`, `host_permissions` and `API` in `web/tests/extension.spec.ts`, rebuild, and commit.
 - [ ] **Step 7: Update the docs in the same PR.**
   - Mark this change as landed in the ARCHITECTURE.md note.
   - DEVELOPMENT.md gets the Deploy steps from Step 6.
