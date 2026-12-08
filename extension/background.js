@@ -27362,18 +27362,18 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
 
   // lib/voice.ts
   var NO_KEY = { status: 503, data: { error: "no speech key set" } };
-  var useSarvam = (r, k) => {
+  var keepSarvam = (r, k) => {
     if (r && r.status !== 200 && r.status !== 400 && k.gemini) console.warn("Sarvam failed, trying Gemini:", r.data?.error);
     return r && (r.status === 200 || r.status === 400 || !k.gemini);
   };
   async function transcribe3(audio, language, k) {
     const r = k.sarvam ? await transcribe2(audio, language, k.sarvam) : null;
-    if (useSarvam(r, k)) return r;
+    if (keepSarvam(r, k)) return r;
     return k.gemini ? transcribe(audio, language, k.gemini, k.model) : NO_KEY;
   }
   async function speak3(text, k) {
     const r = k.sarvam ? await speak2(text, k.sarvam) : null;
-    if (useSarvam(r, k)) return r;
+    if (keepSarvam(r, k)) return r;
     return k.gemini ? speak(text, k.gemini) : NO_KEY;
   }
 

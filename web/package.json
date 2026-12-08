@@ -10,7 +10,9 @@
     "test": "playwright test",
     "build:extension": "esbuild ../extension/src/content.ts ../extension/src/background.ts --bundle --format=iife --target=chrome120 --outdir=../extension",
     "brand": "node scripts/brand.mjs",
-    "compare:stt": "esbuild scripts/compare-stt.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.compare-stt.mjs --log-level=warning && node --env-file=../.env scripts/.compare-stt.mjs"
+    "compare:stt": "esbuild scripts/compare-stt.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.compare-stt.mjs --log-level=warning && node --env-file=../.env scripts/.compare-stt.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
@@ -20,11 +22,14 @@
     "react-dom": "19.1.0"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "^1.65.1",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "typescript": "^5"
   }
 }
