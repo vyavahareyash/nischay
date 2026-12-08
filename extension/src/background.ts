@@ -1,23 +1,36 @@
-// Calls Gemini and Sarvam directly with the user's own keys. Only this worker and the options page read
-// the keys: they live in chrome.storage, which LeetCode's page can't reach, and go only to Google and Sarvam.
-// Audio crosses the message channel as data URLs.
-import { coach } from "../../web/lib/coach";
-import { speak, transcribe } from "../../web/lib/voice";
+// Relays the panel's coach, transcribe and speak calls to our hosted API, which holds the keys (ADR 0011).
+// Content scripts are bound by LeetCode's CORS rules, so the calls go through this worker. Each carries a
+// random install ID so the API can rate limit per install. Audio crosses the message channel as data URLs.
+import { fetchApi } from "../../web/lib/session";
 
 declare const chrome: any;
+declare const API_BASE: string; // set at build time (build:extension --define)
 
-const NO_GEMINI_KEY = "Add your Gemini API key: click the Nischay icon in Chrome's toolbar.";
+// Memoized, so messages arriving together on a fresh install share one ID
+let idPromise: Promise<string> | undefined;
+const installId = () =>
+  (idPromise ??= (async () => {
+    const { installId } = await chrome.storage.local.get("installId");
+    if (installId) return installId as string;
+    const id = crypto.randomUUID();
+    await chrome.storage.local.set({ installId: id });
+    return id;
+  })());
 
-// "Remember on this computer" keeps keys in storage.local; otherwise storage.session (memory only).
-async function keys(): Promise<{ gemini?: string; sarvam?: string }> {
-  const [s, l] = await Promise.all([chrome.storage.session.get(), chrome.storage.local.get()]);
-  return { gemini: s.gemini || l.gemini, sarvam: s.sarvam || l.sarvam };
-}
-
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+// Versions before ADR 0011 stored the Student's own Gemini and Sarvam keys; the UI to remove them is gone.
 chrome.runtime.onInstalled.addListener((d: { reason: string }) => {
-  if (d.reason === "install") chrome.runtime.openOptionsPage();
+  if (d.reason === "update") {
+    chrome.storage.local.remove(["gemini", "sarvam"]);
+    chrome.storage.session.clear();
+  }
 });
+
+const toDataUrl = async (blob: Blob) => {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return `data:${blob.type || "audio/mpeg"};base64,${btoa(s)}`;
+};
 
 chrome.runtime.onMessage.addListener((msg: any, _sender: unknown, reply: (r: object) => void) => {
   handle(msg).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
@@ -25,25 +38,12 @@ chrome.runtime.onMessage.addListener((msg: any, _sender: unknown, reply: (r: obj
 });
 
 async function handle(msg: any) {
-  const k = await keys();
-
-  if (msg.type === "coach") {
-    if (!k.gemini) return { ok: false, status: 503, data: { error: NO_GEMINI_KEY } };
-    const r = await coach(msg.body, k.gemini);
-    return { ok: r.status === 200, ...r };
-  }
-
-  // Sarvam, then Gemini (ADR 0009). On any failure the panel quietly falls back to the browser's own
-  // speech recognition and voice.
-  if (msg.type === "transcribe") {
-    const r = await transcribe(await (await fetch(msg.audio)).blob(), msg.language, k);
-    return { ok: r.status === 200, ...r };
-  }
-
+  const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId() });
+  if (msg.type === "coach") return api.coach(msg.body);
+  if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language);
   if (msg.type === "speak") {
-    const r = await speak(msg.text, k);
-    return r.audio ? { ok: true, status: 200, audio: `data:${r.type};base64,${r.audio}` } : { ok: false, status: r.status };
+    const blob = await api.speak(msg.text);
+    return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };
   }
-
   return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };
 }

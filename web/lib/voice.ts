@@ -3,7 +3,7 @@ import * as sarvam from "./sarvam";
 
 // Which provider transcribes and speaks (ADR 0009): Sarvam first; Gemini when there is no Sarvam key or Sarvam
 // fails (402 out of credit, outage), but not on bad input. The caller falls back to the browser on any non-200.
-// Shared by the web app's API routes (server keys) and the extension's background worker (the user's keys).
+// Called by the web app's API routes with the server's keys; the extension reaches it through those routes (ADR 0011).
 
 const MAX_BYTES = 5_000_000; // ~28 s of browser opus is far below this
 // Bulbul bills per character (₹2 / 1,000 on v4 Flash); a Model Explanation is ~350 chars, so cap well above it.

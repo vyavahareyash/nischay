@@ -53,6 +53,7 @@ export const UI_EN = {
   micDenied: "I need mic permission. Allow it in the browser.",
   sttFallback: "Better transcription isn't working right now, so I'm using the browser's.",
   editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
+  busy: "Lots of students practising right now. Try again in a minute.",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation done! The pseudocode steps are at the very top of the code editor, as comment lines. Now write the code yourself, one step at a time. Want to try another approach? Press Start over.",
 };
@@ -81,6 +82,7 @@ const UI_HINGLISH: Ui = {
   micDenied: "Mic permission chahiye. Browser mein allow karo.",
   sttFallback: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon.",
   editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
+  busy: "Abhi bahut students practice kar rahe hain. Ek minute mein phir try karo.",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation ho gaya! Pseudocode ke steps code editor mein sabse upar, comments ke roop mein hain. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao.",
 };
@@ -108,6 +110,7 @@ const UI_MARATHI: Ui = {
   micDenied: "Mic permission हवं आहे. Browser मध्ये allow करा.",
   sttFallback: "चांगली transcription आत्ता काम करत नाही, browser ची वापरतोय.",
   editorMissing: "LeetCode चा editor सापडला नाही, त्यामुळे pseudocode editor मध्ये गेला नाही.",
+  busy: "आत्ता खूप students practice करत आहेत. एक मिनिटाने परत try करा.",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation झालं! Pseudocode steps code editor मध्ये सगळ्यात वर, comment lines म्हणून आहेत. आता एक-एक step स्वतः code लिहा. नवीन approach try करायचा आहे? Start over दाबा.",
 };
@@ -135,6 +138,7 @@ const UI_TAMIL: Ui = {
   micDenied: "Mic permission வேணும். Browser-ல allow பண்ணுங்கள்.",
   sttFallback: "Better transcription இப்போது வேலை செய்யல, browser-ஐ use பண்றேன்.",
   editorMissing: "LeetCode editor கிடைக்கல, pseudocode editor-ல போகல.",
+  busy: "இப்போ நிறைய students practice பண்றாங்க. ஒரு நிமிஷம் கழிச்சு மறுபடி try பண்ணுங்க.",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation முடிஞ்சது! Pseudocode steps code editor-ல மேலே, comment lines-ஆ இருக்கு. இப்போது ஒவ்வொரு step-ஆ நீங்களே code எழுதுங்கள். வேற approach try பண்ணணுமா? Start over அழுத்துங்கள்.",
 };
@@ -162,6 +166,7 @@ const UI_TELUGU: Ui = {
   micDenied: "Mic permission కావాలి. Browser లో allow చేయండి.",
   sttFallback: "మంచి transcription ఇప్పుడు పని చేయడం లేదు, browser ది use చేస్తున్నాను.",
   editorMissing: "LeetCode editor కనపడలేదు, pseudocode editor లో వెళ్ళలేదు.",
+  busy: "ఇప్పుడు చాలా మంది students practice చేస్తున్నారు. ఒక నిమిషం తర్వాత మళ్ళీ try చేయండి.",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation అయింది! Pseudocode steps code editor లో పైన, comment lines గా ఉన్నాయి. ఇప్పుడు ఒక్కో step చేసుకుంటూ మీరే code రాయండి. కొత్త approach try చేయాలా? Start over నొక్కండి.",
 };
@@ -189,6 +194,7 @@ const UI_KANNADA: Ui = {
   micDenied: "Mic permission ಬೇಕು. Browser ನಲ್ಲಿ allow ಮಾಡಿ.",
   sttFallback: "ಉತ್ತಮ transcription ಈಗ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ, browser ದನ್ನು ಬಳಸುತ್ತಿದ್ದೇನೆ.",
   editorMissing: "LeetCode editor ಸಿಗಲಿಲ್ಲ, pseudocode editor ಗೆ ಹೋಗಲಿಲ್ಲ.",
+  busy: "ಈಗ ತುಂಬಾ students practice ಮಾಡ್ತಿದ್ದಾರೆ. ಒಂದು ನಿಮಿಷ ಆದ್ಮೇಲೆ ಮತ್ತೆ try ಮಾಡಿ.",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation ಮುಗಿಯಿತು! Pseudocode steps code editor ನಲ್ಲಿ ಮೇಲೆ, comment lines ಆಗಿ ಇದೆ. ಈಗ ಒಂದೊಂದು step ಮಾಡುತ್ತಾ ನೀವೇ code ಬರೆಯಿರಿ. ಹೊಸ approach try ಮಾಡಬೇಕಾ? Start over ಒತ್ತಿ.",
 };
@@ -216,6 +222,7 @@ const UI_BENGALI: Ui = {
   micDenied: "Mic permission দরকার। Browser-এ allow করো।",
   sttFallback: "ভালো transcription এখন কাজ করছে না, browser-এরটা ব্যবহার করছি।",
   editorMissing: "LeetCode editor পাওয়া যায়নি, pseudocode editor-এ যায়নি।",
+  busy: "এখন অনেক students practice করছে। এক মিনিট পরে আবার try করো।",
   stages: ["Approach", "Interview English", "Code"],
   done: "Explanation শেষ! Pseudocode steps code editor-এ সবার উপরে, comment lines হিসেবে আছে। এখন এক-এক step করে নিজে code লেখো। নতুন approach try করতে চাও? Start over চাপো।",
 };

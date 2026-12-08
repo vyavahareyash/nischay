@@ -3,7 +3,7 @@ import { DSA_TERMS, SHARE_PROBLEM } from "./problem";
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, type Language } from "./languages";
 import { MAX_GAP_QUESTIONS } from "./session";
 
-// Shared by the web app's /api/coach route (server key) and the extension's background worker (the user's own key).
+// Called by the web app's /api/coach route with the server's key; the extension reaches it through that route (ADR 0011).
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 export const persona = (p: { title: string; statement: string }, lang: Language) => {
