@@ -89,7 +89,7 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 ## Server contract
 
-Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web app sends none). On Vercel, each route first checks the firewall rules `nischay-api`, keyed on that ID (or `web`) plus the client IP, and `nischay-api-ip`, keyed on the IP alone, and answers `429 { error: "rate limited" }` when over either limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
+Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, and a reload resets only `nischay-api`, not `nischay-api-ip`). On Vercel, each route first checks the firewall rules `nischay-api`, keyed on that ID (or `web`) plus the client IP, and `nischay-api-ip`, keyed on the IP alone, and answers `429 { error: "rate limited" }` when over either limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 

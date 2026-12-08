@@ -17,6 +17,7 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string,
   let bin = "";
   for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
 
+  let cost: Cost | undefined; // kept if reading the reply throws: the call was still billed
   try {
     const res = await new GoogleGenAI({ apiKey }).models.generateContent({
       model,
@@ -35,14 +36,16 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
         },
       ],
     });
-    return { status: 200, data: { transcript: (res.text ?? "").trim(), language: null }, cost: geminiCost(res.usageMetadata) };
+    cost = geminiCost(res.usageMetadata);
+    return { status: 200, data: { transcript: (res.text ?? "").trim(), language: null }, cost };
   } catch (e) {
-    return fail(e);
+    return { ...fail(e), cost };
   }
 }
 
 // On success `audio` is base64 audio of MIME `type` (the API returns WAV); otherwise `data` holds the error.
 export async function speak(t: string, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string; cost?: Cost }> {
+  let cost: Cost | undefined; // kept if reading the reply throws: the call was still billed
   try {
     // TTS models and speechConfig exist only on v1beta; the SDK defaults to v1.
     const res = await new GoogleGenAI({ apiKey, apiVersion: "v1beta" }).models.generateContent({
@@ -51,12 +54,12 @@ export async function speak(t: string, apiKey: string): Promise<{ status: number
       contents: t,
       config: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
     });
-    const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
     // shortcut: priced at the text model's rates; TTS audio tokens cost more. Fine while this is only the fallback.
-    const cost = geminiCost(res.usageMetadata);
+    cost = geminiCost(res.usageMetadata);
+    const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
     if (!part?.data) return { status: 502, data: { error: "Gemini returned no audio" }, cost };
     return { status: 200, audio: part.data, type: part.mimeType ?? "audio/wav", cost };
   } catch (e) {
-    return fail(e);
+    return { ...fail(e), cost };
   }
 }

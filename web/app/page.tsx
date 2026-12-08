@@ -17,7 +17,7 @@ export default function Home() {
 
   useEffect(() => {
     const ses = createSession({
-      api: fetchApi(),
+      api: fetchApi("", { "X-Nischay-Install": crypto.randomUUID() }), // per page load, so the cost log groups a demo session (ADR 0013)
       problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
       writePseudocode: (steps) =>
         setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),

@@ -8,7 +8,7 @@ Refines [ADR 0003](0003-no-persistence.md). Now that we pay for every call ([ADR
   - Sarvam voice: characters × ₹2/1,000.
 - **The server logs one JSON line per call**: route, provider, units, cost and install ID.
 - **The cost is not sent to the client or shown in the panel.** It is what the call costs us, not something the Student pays or needs to see. We read it in two places:
-  - one session or one problem: the Vercel logs, filtered by `"cost"` and an install ID;
+  - one session or one problem: the Vercel logs, filtered by `"cost"`, the install ID and the time window of the run (an install ID covers every session on that install);
   - total spend: the AI Studio and Sarvam dashboards, which are what actually bill us.
 - **No database.** The logs are enough to measure the pitch number, consistent with ADR 0003.
 

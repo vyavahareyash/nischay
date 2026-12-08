@@ -280,7 +280,7 @@ No new code unless this run finds bugs. Each bug gets a test and a fix in a smal
   - the number of turns;
   - the slowest reply, timed by hand;
   - any bug.
-- [ ] **Step 3: Read the cost** in the Vercel logs right after each run, before they expire: filter `"cost"` and add up `inr` for the run's install ID. Check the total against the AI Studio and Sarvam dashboards.
+- [ ] **Step 3: Read the cost** in the Vercel logs right after each run, before they expire: filter `"cost"` and add up `inr` for the run's install ID within the run's time window (the ID covers every session on that install). Check the total against the AI Studio and Sarvam dashboards.
 - [ ] **Step 4: Record the results.**
   - COSTS.md **Measured**: the average per problem, ×10 for the "10 problems" pitch line.
   - VOICE_TEST.md: the table from Step 2.
