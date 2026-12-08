@@ -188,7 +188,8 @@ The cost is never sent to the panel or shown to the Student ([ADR 0013](../../ad
   - `geminiInr(u: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } | undefined): number`;
   - `sttInr(seconds: number): number`;
   - `ttsInr(chars: number): number`;
-  - `logCost(e: { route: string; provider: "gemini" | "sarvam"; units: number; inr: number; install?: string | null }): void`, which writes one `console.log(JSON.stringify({ cost: e }))`.
+  - `Cost = { provider: "gemini" | "sarvam"; units: number; inr: number }` and `geminiCost(usageMetadata): Cost`. Provider results carry an optional `cost`;
+  - `logCost(route: string, req: Request, cost: Cost | undefined): void`, which writes one `console.log(JSON.stringify({ cost: { route, ...cost, install } }))`, with `install` taken from the `x-nischay-install` header.
 - Reply shapes don't change, so Task 4 doesn't depend on this task.
 
 - [ ] **Step 1: Write the failing unit tests** in `cost.spec.ts` (pure, no page, like the persona test):

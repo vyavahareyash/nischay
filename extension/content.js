@@ -463,10 +463,10 @@ Improve: ${s.improve}` });
       }
     }
     let warnedFallback = false;
-    async function transcribe(blob) {
+    async function transcribe(blob, seconds) {
       set({ busy: true });
       try {
-        const r = await host2.api.transcribe(blob, state.language);
+        const r = await host2.api.transcribe(blob, state.language, seconds);
         if (r.status === 502) {
           console.warn("Transcription failed:", r.data?.error);
           if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
@@ -517,9 +517,11 @@ Improve: ${s.improve}` });
           recorder.onstop = () => {
             const peak = loudness();
             stream.getTracks().forEach((t) => t.stop());
-            resolve({ blob: new Blob(chunks, { type: recorder.mimeType }), peak });
+            const seconds = (Date.now() - startedAt) / 1e3;
+            resolve({ blob: new Blob(chunks, { type: recorder.mimeType }), peak, seconds });
           };
           recorder.start();
+          const startedAt = Date.now();
           if (stopped) recorder.stop();
           else {
             opened = true;
@@ -545,7 +547,7 @@ Improve: ${s.improve}` });
         set({ listening: false, live: "" });
         const tap = Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied;
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-        const text = (worthSending ? await transcribe(rec.blob) : null) ?? heard.trim();
+        const text = (worthSending ? await transcribe(rec.blob, rec.seconds) : null) ?? heard.trim();
         mic2 = null;
         if (text) hear(text);
         else if (denied) add({ who: "error", text: state.ui.micDenied });
@@ -614,7 +616,7 @@ Improve: ${s.improve}` });
   });
   var api = {
     coach: (body) => send({ type: "coach", body }),
-    transcribe: async (audio, language) => send({ type: "transcribe", audio: await toDataUrl(audio), language }),
+    transcribe: async (audio, language, seconds) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }),
     speak: async (text) => {
       const r = await send({ type: "speak", text });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;

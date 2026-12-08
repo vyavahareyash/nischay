@@ -11,7 +11,7 @@ Both go through the same routes, which call the shared modules, so prompts and A
 >
 > - **Landed:** the extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
 > - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md))
-> - The server prices and logs every call; the cost is read from the Vercel logs, never shown to the Student. ([ADR 0013](adr/0013-session-cost-tracking.md))
+> - **Landed:** the server prices and logs every call; the cost is read from the Vercel logs, never shown to the Student. ([ADR 0013](adr/0013-session-cost-tracking.md))
 > - The final targets LeetCode only.
 
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
@@ -92,7 +92,9 @@ Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; t
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 
-`POST /api/transcribe`: multipart fields `audio` (≤ 5 MB) and optional `language` (a Language Mix key, sent as a hint) → `{ transcript, language }` (`language` is `null` from Gemini). `503` no Sarvam or Gemini key, `400` bad input, `502` provider failure. The page treats any non-200 as "use the browser transcript".
+Each route logs one JSON line per provider call: `{"cost":{"route","provider","units","inr","install"}}`. `units` is tokens (Gemini), seconds (Sarvam speech-to-text) or characters (Sarvam voice). Prices live in [web/lib/cost.ts](../web/lib/cost.ts). The cost is never sent to the client ([ADR 0013](adr/0013-session-cost-tracking.md)).
+
+`POST /api/transcribe`: multipart fields `audio` (≤ 5 MB), optional `language` (a Language Mix key, sent as a hint) and `seconds` (the clip length the session measured, clamped to 0–30; it only prices the call) → `{ transcript, language }` (`language` is `null` from Gemini). `503` no Sarvam or Gemini key, `400` bad input, `502` provider failure. The page treats any non-200 as "use the browser transcript".
 
 `POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg` (Sarvam) or `audio/wav` (Gemini). Same error codes. Voice plays only when the Student taps the listen button on a card; the page caches audio per text in memory, so replays are free, and uses the browser voice on any failure.
 

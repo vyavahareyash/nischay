@@ -43,6 +43,8 @@ The extension calls the web app's API routes on Vercel. Someone with access to t
 4. Set spending limits in Google AI Studio and in the Sarvam dashboard.
 5. Check that `curl https://nischay.vercel.app/api/coach` returns `{"keySet":true}`.
 
+**Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Vercel project's runtime logs, filter `"cost"`, then an install ID for one session, and add up `inr`. Vercel keeps runtime logs only briefly, so read them right after a measured run. Total spend is in the AI Studio and Sarvam dashboards.
+
 If Vercel assigns a different domain, change it in the three places listed under [Extension](#extension), run `npm run build:extension` and commit.
 
 ## Brand assets

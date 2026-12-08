@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_MODEL } from "./coach";
+import { geminiCost, type Cost } from "./cost";
 import { LANGUAGES, isLanguage } from "./languages";
 import { DSA_TERMS } from "./problem";
 
@@ -10,7 +11,7 @@ export const TTS_MODEL = "gemini-3.8-flash-lite-tts"; // ~4 s for a Model Explan
 
 const fail = (e: unknown) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
 
-export async function transcribe(audio: Blob, language: unknown, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any }> {
+export async function transcribe(audio: Blob, language: unknown, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any; cost?: Cost }> {
   const name = isLanguage(language) ? LANGUAGES[language].name : LANGUAGES.hinglish.name;
   let bin = "";
   for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
@@ -33,14 +34,14 @@ Do not translate, fix grammar, or add anything. Output only the transcript; if t
         },
       ],
     });
-    return { status: 200, data: { transcript: (res.text ?? "").trim(), language: null } };
+    return { status: 200, data: { transcript: (res.text ?? "").trim(), language: null }, cost: geminiCost(res.usageMetadata) };
   } catch (e) {
     return fail(e);
   }
 }
 
 // On success `audio` is base64 audio of MIME `type` (the API returns WAV); otherwise `data` holds the error.
-export async function speak(t: string, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
+export async function speak(t: string, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string; cost?: Cost }> {
   try {
     // TTS models and speechConfig exist only on v1beta; the SDK defaults to v1.
     const res = await new GoogleGenAI({ apiKey, apiVersion: "v1beta" }).models.generateContent({
@@ -50,8 +51,10 @@ export async function speak(t: string, apiKey: string): Promise<{ status: number
       config: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } } } },
     });
     const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-    if (!part?.data) return { status: 502, data: { error: "Gemini returned no audio" } };
-    return { status: 200, audio: part.data, type: part.mimeType ?? "audio/wav" };
+    // shortcut: priced at the text model's rates; TTS audio tokens cost more. Fine while this is only the fallback.
+    const cost = geminiCost(res.usageMetadata);
+    if (!part?.data) return { status: 502, data: { error: "Gemini returned no audio" }, cost };
+    return { status: 200, audio: part.data, type: part.mimeType ?? "audio/wav", cost };
   } catch (e) {
     return fail(e);
   }
