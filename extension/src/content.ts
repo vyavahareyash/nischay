@@ -75,6 +75,7 @@ root.innerHTML = `
   header strong { color: #d9480f; }
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
+  header label { font: 12px system-ui, sans-serif; color: #6b6a65; display: flex; align-items: center; gap: 3px; }
   select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
   .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
   .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
@@ -119,6 +120,7 @@ root.innerHTML = `
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+    <label><input type="checkbox" id="hands-free"><span></span></label>
     <button id="restart"></button><button id="min" aria-label="Minimise">–</button></header>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
@@ -137,6 +139,8 @@ languageSelect.append(
   ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label })),
 );
 languageSelect.onchange = () => session.setLanguage(languageSelect.value as Language);
+const handsFree = $<HTMLInputElement>("#hands-free");
+handsFree.onchange = () => session.setHandsFree(handsFree.checked);
 
 function cardEl(c: Card, s: State, extra = "") {
   const el = document.createElement("div");
@@ -182,13 +186,15 @@ function render(s: State) {
     ...(s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []),
   );
   languageSelect.value = s.language;
+  handsFree.checked = s.handsFree;
+  $<HTMLElement>("#hands-free + span").textContent = s.ui.handsFree;
   $<HTMLButtonElement>("#restart").textContent = s.ui.startOver;
   mic.classList.toggle("on", s.listening);
   mic.setAttribute("aria-pressed", String(s.listening));
   mic.disabled = s.busy;
   mic.replaceChildren(
-    s.listening ? s.ui.listening : s.busy ? "…" : s.ui.hold,
-    Object.assign(document.createElement("small"), { textContent: s.ui.holdSpace }),
+    s.listening ? s.ui.listening : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold,
+    Object.assign(document.createElement("small"), { textContent: s.handsFree ? s.ui.tapSpace : s.ui.holdSpace }),
   );
 }
 

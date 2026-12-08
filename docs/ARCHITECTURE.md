@@ -10,7 +10,7 @@ Both go through the same routes, which call the shared modules, so prompts and A
 > **Final round: changes in progress.** The decisions below are made; those not marked **Landed** are not built yet, and until they land this document describes the code as it is. When each task of the [implementation plan](superpowers/plans/2026-12-08-final-round.md) lands, it updates the sections it changes. Research: [final-round-architecture.md](research/final-round-architecture.md).
 >
 > - **Landed:** the extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
-> - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md))
+> - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md)) **Landed:** listening (silence ends the turn, listening resumes). Not yet: spoken replies, Stage 2.
 > - **Landed:** the server prices and logs every call; the cost is read from the Vercel logs, never shown to the Student. ([ADR 0013](adr/0013-session-cost-tracking.md))
 > - The final targets LeetCode only.
 
@@ -87,6 +87,8 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 - **Stuck → Hint:** the model chooses `question`, `hint` or `restate`. "Pata nahi", "hint do" (also a button) or a wrong repeat gets a **Hint**, followed straight by the Restatement.
 - **Hard cap:** the session allows at most `MAX_GAP_QUESTIONS` (2) Gap Questions per Approach. A third question from the model is shown and then the Restatement follows, so the loop can't continue whatever the model returns.
 
+**Hands-free** (default on; a header toggle, remembered in the browser, switches to hold-to-talk). The mic opens on its own when the session starts. The loudness meter that already guards against sending silence also ends the turn: once speech has been heard, `SILENCE_MS` (1.2 s) of quiet stops the recorder, a short 660 Hz chime confirms, and the clip goes through the same path as a released hold. Shorter pauses don't end the turn. If nothing is said within `MAX_UTTERANCE_MS`, listening restarts silently, with nothing sent. After each reply, listening resumes once the session isn't busy. The loop stops at the end of the session (`done`), after an error card (a coach error or mic denial, so there's no tight retry loop), and on Start over, a language change, a new Problem mid-session or the toggle turned off; a clip recorded before any of these is dropped. Tapping the mic (or Space) starts listening again, or ends the current turn early.
+
 ## Server contract
 
 Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, and a reload resets only `nischay-api`, not `nischay-api-ip`). On Vercel, each route first checks the firewall rules `nischay-api`, keyed on that ID (or `web`) plus the client IP, and `nischay-api-ip`, keyed on the IP alone, and answers `429 { error: "rate limited" }` when over either limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
@@ -121,6 +123,7 @@ Env is read per request (`dynamic = "force-dynamic"`), so the same image works w
 ## Known limits
 
 - One utterance is at most 28 s (Sarvam's sync limit is 30 s). See [ADR 0005](adr/0005-sarvam-speech-to-text.md).
+- Hands-free turn detection is by loudness only: a noisy room can keep a turn open until the 28 s limit, and a thinking pause over 1.2 s ends the turn early. Without earphones, the mic can pick up other voices.
 - The live preview and no-key fallback use browser recognition, which works only in Chromium browsers and is poor at Hinglish.
 - No persistence: a session lives in the page. See [ADR 0003](adr/0003-no-persistence.md).
 - Gemini free-tier rate limits cap concurrent demo users. See [ADR 0002](adr/0002-gemini-one-call-per-step.md). Without a Sarvam key every utterance is a Gemini call too, and Gemini voice allows only 10 requests a day per project ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)).
