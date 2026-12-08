@@ -260,10 +260,11 @@ ${ui.greeting}`;
       });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
     },
-    async transcribe(audio, language) {
+    async transcribe(audio, language, seconds) {
       const body = new FormData();
       body.append("audio", audio);
       body.append("language", language);
+      body.append("seconds", String(seconds));
       const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
     },
@@ -305,7 +306,7 @@ ${ui.greeting}`;
   async function handle(msg) {
     const api = fetchApi("https://nischay.vercel.app", { "X-Nischay-Install": await installId() });
     if (msg.type === "coach") return api.coach(msg.body);
-    if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language);
+    if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
     if (msg.type === "speak") {
       const blob = await api.speak(msg.text);
       return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };

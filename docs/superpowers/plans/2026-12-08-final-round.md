@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** For the Dec 13 final, a student installs the extension, opens a LeetCode problem and just talks. No keys, replies spoken aloud, and the panel shows what the session has cost.
+**Goal:** For the Dec 13 final, a student installs the extension, opens a LeetCode problem and just talks. No keys, and replies are spoken aloud. We know what each session costs us; the Student never sees it.
 
 **Architecture:**
 - The existing Next.js routes (`/api/coach`, `/api/transcribe`, `/api/speak`) run on Vercel with our keys. The extension's background worker relays the panel's calls to them ([ADR 0011](../../adr/0011-hosted-backend-with-our-keys.md)).
@@ -11,7 +11,7 @@
   2. a short tone confirms the student was heard;
   3. every Nischay reply is spoken;
   4. listening resumes when the voice ends ([ADR 0012](../../adr/0012-hands-free-pipeline-not-gemini-live.md)).
-- Each API reply carries its cost in rupees, and the session adds them up ([ADR 0013](../../adr/0013-session-cost-tracking.md)).
+- The server prices every call and logs one JSON cost line per call. The cost is read from the Vercel logs and the provider dashboards, never shown in the panel ([ADR 0013](../../adr/0013-session-cost-tracking.md)).
 
 **Tech Stack:** Next.js 15 route handlers on Vercel, `@vercel/firewall`, `@google/genai`, Sarvam REST (`saaras:v4`, `bulbul:v4-flash`), Chrome MV3 extension bundled by esbuild, Playwright for all tests.
 
@@ -32,7 +32,6 @@
 | `MAX_UTTERANCE_MS` | `28_000` (unchanged) |
 | Rate-limit rule IDs | `nischay-api` (install ID + IP, 30 / 60 s); `nischay-api-ip` (IP alone, 300 / 60 s) |
 | Install-ID header | `X-Nischay-Install` |
-| Speak cost header | `X-Cost-INR` |
 
 - Prices in `web/lib/cost.ts`, as checked on 8 Dec 2026:
 
@@ -53,7 +52,7 @@
 2. **Mid-sentence pauses.** A pause shorter than `SILENCE_MS` must not end the turn. → Task 4 test: "Hands-free: a short pause does not end the turn".
 3. **Backend down or rate limited.** A `429` or a network error must show one friendly card, and Hands-free must not retry in a tight loop. → Task 2 test: "rate limited: one friendly card, no crash"; Task 4 test: "Hands-free stops after a coach error".
 4. **Restart, language change or a new Problem mid-turn.** The listening loop must stop: no ghost mic, and no voice from the old session. → Task 4 test: "Hands-free: Start over stops listening and voice".
-5. **Missing cost.** A reply without a `cost` field (a failure, or the Gemini fallback) must add ₹0, never NaN. → Task 3 test: "Session Cost ignores replies without a cost".
+5. **Missing usage.** A provider reply without usage data must log ₹0, never NaN, and a cost line must never break the reply. → Task 3 test: "no usage = ₹0".
 
 ---
 
@@ -168,26 +167,20 @@ A one-off measurement script, run by hand with real keys. It ships no product co
 
 ---
 
-### Task 3: Every reply carries its cost; the panel shows the Session Cost
+### Task 3: The server prices and logs every call
+
+The cost is never sent to the panel or shown to the Student ([ADR 0013](../../adr/0013-session-cost-tracking.md)). It is read from the Vercel logs (one session) and the AI Studio and Sarvam dashboards (total spend).
 
 **Files:**
 - Create: `web/lib/cost.ts`
 - Modify:
-  - `web/lib/coach.ts`: `data.cost` from `res.usageMetadata`;
-  - `web/lib/voice.ts`: `transcribe(audio, language, k, seconds)` returns `data.cost`; `speak` returns `cost`;
-  - `web/lib/geminiVoice.ts`: return `usageMetadata`-based cost on the fallback path;
-  - `web/app/api/transcribe/route.ts`: read the form field `seconds`;
-  - `web/app/api/speak/route.ts`: `X-Cost-INR` header;
-  - each route: call `logCost`.
-- Modify `web/lib/session.ts`:
-  - `State.cost: number` (starts at 0);
-  - `Api.speak` returns `Promise<{ blob: Blob; cost: number } | null>`;
-  - `Api.transcribe(audio, language, seconds)`;
-  - add each reply's `cost` to the total.
-- Modify `extension/src/background.ts` and `extension/src/content.ts`: pass `cost` and `seconds` through.
-- Modify `web/app/page.tsx` and `extension/src/content.ts`: show `ui.cost(state.cost)` in the header, e.g. "₹2.31 this session".
-- Modify `web/lib/languages.ts`: `cost: (inr: number) => string` in every UI set; English `` `₹${inr.toFixed(2)} this session` ``.
-- Create test: `web/tests/cost.spec.ts`. Modify `web/tests/coach.spec.ts`.
+  - `web/lib/coach.ts`: log the cost from `res.usageMetadata`;
+  - `web/lib/voice.ts` and `web/lib/geminiVoice.ts`: log the cost on both the Sarvam and the Gemini fallback paths;
+  - `web/app/api/transcribe/route.ts`: read the form field `seconds`, clamp it to 0–30;
+  - each route: call `logCost` with the `x-nischay-install` header.
+- Modify `web/lib/session.ts`: `Api.transcribe(audio, language, seconds)`. The session measures `seconds` from the recorder opening to stopping, because the server can't cheaply read a webm clip's length.
+- Modify `extension/src/background.ts` and `extension/src/content.ts`: pass `seconds` through.
+- Create test: `web/tests/cost.spec.ts`.
 
 **Interfaces:**
 - Produces, from `web/lib/cost.ts`:
@@ -195,28 +188,21 @@ A one-off measurement script, run by hand with real keys. It ships no product co
   - `geminiInr(u: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number } | undefined): number`;
   - `sttInr(seconds: number): number`;
   - `ttsInr(chars: number): number`;
-  - `logCost(e: { route: string; provider: "gemini" | "sarvam"; units: number; inr: number; install?: string | null }): void`, which writes one `console.log(JSON.stringify({ cost: e }))`.
-- Consumed by Task 4: `State.cost`, and `Api.speak`'s new return shape.
+  - `Cost = { provider: "gemini" | "sarvam"; units: number; inr: number }` and `geminiCost(usageMetadata): Cost`. Provider results carry an optional `cost`;
+  - `logCost(route: string, req: Request, cost: Cost | undefined): void`, which writes one `console.log(JSON.stringify({ cost: { route, ...cost, install } }))`, with `install` taken from the `x-nischay-install` header.
+- Reply shapes don't change, so Task 4 doesn't depend on this task.
 
 - [ ] **Step 1: Write the failing unit tests** in `cost.spec.ts` (pure, no page, like the persona test):
   - `geminiInr({ promptTokenCount: 1_000_000, candidatesTokenCount: 0 })` is about `0.30 * 85` (`toBeCloseTo(25.5)`);
   - thinking tokens are billed as output: `geminiInr({ thoughtsTokenCount: 1_000_000 })` is close to `212.5`;
   - `sttInr(60)` is close to `0.49`;
   - `ttsInr(1000)` is close to `2`;
-  - `geminiInr(undefined) === 0`.
-- [ ] **Step 2: Write the failing page tests** in `coach.spec.ts`:
-  - "Session Cost adds up each reply": mock coach replies with `cost: 0.12` and `0.05`, then confirm; the header shows `₹0.17 this session`.
-  - "Session Cost ignores replies without a cost": one reply has no `cost`; the header shows `₹0.12`, never `NaN`.
-  - "Start over resets the Session Cost to ₹0.00".
-- [ ] **Step 3: Run them.** `npm test -- -g "cost|Session Cost"`. Expect FAIL.
-- [ ] **Step 4: Implement.**
-  - The session adds `Number(data?.cost) || 0`.
-  - `fetchApi.speak` reads `Number(r.headers.get("X-Cost-INR")) || 0`.
-  - The session measures `seconds` as the time from the recorder opening to stopping and sends it with the clip.
-  - The server clamps `seconds` to between 0 and 30.
-- [ ] **Step 5: Run the whole suite.** `npm run typecheck && npm run lint && npm run build:extension && npm test`. Expect PASS.
-- [ ] **Step 6: Update the docs.** In ARCHITECTURE.md, the Server contract gets the `cost` field, the `seconds` form field and the `X-Cost-INR` header; mark ADR 0013 as landed in the note.
-- [ ] **Step 7: Commit and open a PR.** Message: `"Each reply carries its cost; panel shows the Session Cost (ADR 0013)"`.
+  - no usage = ₹0: `geminiInr(undefined) === 0`.
+- [ ] **Step 2: Run them.** `npm test -- -g "cost"`. Expect FAIL.
+- [ ] **Step 3: Implement.** Missing counts count as 0. `logCost` never throws, so a cost line can't break a reply.
+- [ ] **Step 4: Run the whole suite.** `npm run typecheck && npm run lint && npm run build:extension && npm test`. Expect PASS.
+- [ ] **Step 5: Update the docs.** In ARCHITECTURE.md, the Server contract gets the `seconds` form field and the cost log line; mark ADR 0013 as landed in the note. DEVELOPMENT.md's Deploy section: how to read the cost from the Vercel logs.
+- [ ] **Step 6: Commit and open a PR.** Message: `"Server prices and logs every call (ADR 0013)"`.
 
 ---
 
@@ -244,7 +230,6 @@ A one-off measurement script, run by hand with real keys. It ships no product co
   - existing tests switch Hands-free off in `beforeEach` (`localStorage.setItem("nischay.handsFree","false")`), so the hold-to-talk tests stay as they are.
 
 **Interfaces:**
-- Consumes: Task 3's `Api.speak` → `{ blob, cost } | null`, and `State.cost`.
 - Produces:
   - `Card.english?: boolean`, set on the Model Explanation card and the score card;
   - `session.setHandsFree(on: boolean): void`;
@@ -291,11 +276,11 @@ No new code unless this run finds bugs. Each bug gets a test and a fix in a smal
 
 - [ ] **Step 1: Load the freshly built extension** in a clean Chrome profile. Expect: no options page opens on install, and the panel appears on `https://leetcode.com/problems/two-sum/`.
 - [ ] **Step 2: Run 3 problems end to end in Hands-free mode**: Two Sum, Valid Parentheses, Best Time to Buy and Sell Stock. Use one Hinglish run, one Tamil + English and one English. For each, write down:
-  - the Session Cost when the Code stage is reached;
+  - the Session Cost when the Code stage is reached, from the Vercel logs (Step 3);
   - the number of turns;
   - the slowest reply, timed by hand;
   - any bug.
-- [ ] **Step 3: Cross-check the cost** in the Vercel logs: filter `"cost"` and add up `inr` for the run's install ID. Expect it to match the panel total within rounding.
+- [ ] **Step 3: Read the cost** in the Vercel logs right after each run, before they expire: filter `"cost"` and add up `inr` for the run's install ID within the run's time window (the ID covers every session on that install). Check the total against the AI Studio and Sarvam dashboards.
 - [ ] **Step 4: Record the results.**
   - COSTS.md **Measured**: the average per problem, ×10 for the "10 problems" pitch line.
   - VOICE_TEST.md: the table from Step 2.
@@ -345,3 +330,7 @@ Live Sarvam captions, and Sarvam decides when the turn ends. Hands-free from Tas
 | Dec 10–11 | Task 6 or Task 7, only if Task 5 passed and time remains |
 | Dec 11 | Feature freeze. Pitch slides use the measured cost from COSTS.md. |
 | Dec 12 | Mock presentation: Hands-free on real LeetCode, with the web demo at the same domain as the backup |
+
+## After the final
+
+- **A lasting cost history across Students.** Vercel keeps runtime logs only briefly. If we want history, add Upstash Redis through the Vercel Marketplace (free tier): `logCost` adds each call's cost to a total per day and per install, read in Upstash's console. This reverses "never add a database", so it needs a new ADR first.

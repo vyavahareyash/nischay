@@ -69,7 +69,7 @@ type Reply = { ok: boolean; status: number; data: any };
 
 export type Api = {
   coach(body: object): Promise<Reply>;
-  transcribe(audio: Blob, language: Language): Promise<Reply>;
+  transcribe(audio: Blob, language: Language, seconds: number): Promise<Reply>;
   speak(text: string): Promise<Blob | null>;
 };
 
@@ -115,10 +115,11 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
-  async transcribe(audio, language) {
+  async transcribe(audio, language, seconds) {
     const body = new FormData();
     body.append("audio", audio);
     body.append("language", language);
+    body.append("seconds", String(seconds)); // the server prices speech-to-text by it (ADR 0013)
     const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
@@ -340,10 +341,10 @@ export function createSession(host: Host) {
 
   // Sarvam transcript, or null to fall back to the browser's (no key, or Sarvam failed).
   let warnedFallback = false;
-  async function transcribe(blob: Blob): Promise<string | null> {
+  async function transcribe(blob: Blob, seconds: number): Promise<string | null> {
     set({ busy: true });
     try {
-      const r = await host.api.transcribe(blob, state.language);
+      const r = await host.api.transcribe(blob, state.language, seconds);
       if (r.status === 502) {
         console.warn("Transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
@@ -390,20 +391,22 @@ export function createSession(host: Host) {
       speech.start();
     });
 
-    const audio: Promise<{ blob: Blob; peak: number } | null> = canRecord
+    const audio: Promise<{ blob: Blob; peak: number; seconds: number } | null> = canRecord
       ? navigator.mediaDevices
           .getUserMedia({ audio: true })
           .then(
             (stream) =>
-              new Promise<{ blob: Blob; peak: number }>((resolve) => {
+              new Promise<{ blob: Blob; peak: number; seconds: number }>((resolve) => {
                 const chunks: Blob[] = [];
+                const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
                 const loudness = meter(stream);
                 recorder = new MediaRecorder(stream);
                 recorder.ondataavailable = (e) => chunks.push(e.data);
                 recorder.onstop = () => {
                   const peak = loudness();
                   stream.getTracks().forEach((t) => t.stop());
-                  resolve({ blob: new Blob(chunks, { type: recorder!.mimeType }), peak });
+                  const seconds = (Date.now() - startedAt) / 1000;
+                  resolve({ blob: new Blob(chunks, { type: recorder!.mimeType }), peak, seconds });
                 };
                 recorder.start();
                 if (stopped) recorder.stop(); // released before the mic opened
@@ -437,7 +440,7 @@ export function createSession(host: Host) {
       const tap = Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied);
       // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
       const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-      const text = (worthSending ? await transcribe(rec!.blob) : null) ?? heard.trim();
+      const text = (worthSending ? await transcribe(rec!.blob, rec!.seconds) : null) ?? heard.trim();
       mic = null;
       if (text) hear(text);
       else if (denied) add({ who: "error", text: state.ui.micDenied });

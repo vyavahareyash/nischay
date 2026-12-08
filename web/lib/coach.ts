@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { geminiCost, type Cost } from "./cost";
 import { DSA_TERMS, SHARE_PROBLEM } from "./problem";
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, type Language } from "./languages";
 import { MAX_GAP_QUESTIONS } from "./session";
@@ -113,8 +114,8 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
   return words.length >= 2;
 }
 
-// Returns the HTTP status and JSON body /api/coach sends.
-export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any }> {
+// Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
+export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any; cost?: Cost }> {
   const step: string = body?.step;
   const transcript = typeof body?.transcript === "string" ? body.transcript.slice(0, 8000).trim() : "";
   const asked = Math.min(Math.max(Number.parseInt(body?.questions_asked, 10) || 0, 0), MAX_GAP_QUESTIONS);
@@ -139,6 +140,7 @@ export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): P
     };
   }
 
+  let cost: Cost | undefined; // kept when the reply fails to parse: the call was still billed
   try {
     const res = await new GoogleGenAI({ apiKey }).models.generateContent({
       model,
@@ -149,9 +151,10 @@ export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): P
         responseJsonSchema: SCHEMAS[step],
       },
     });
+    cost = geminiCost(res.usageMetadata);
     const parsed = JSON.parse(res.text ?? "");
-    return { status: 200, data: parsed };
+    return { status: 200, data: parsed, cost };
   } catch (e) {
-    return { status: 502, data: { error: e instanceof Error ? e.message : String(e) } };
+    return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };
   }
 }

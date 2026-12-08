@@ -40,7 +40,7 @@ chrome.runtime.onMessage.addListener((msg: any, _sender: unknown, reply: (r: obj
 async function handle(msg: any) {
   const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId() });
   if (msg.type === "coach") return api.coach(msg.body);
-  if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language);
+  if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
   if (msg.type === "speak") {
     const blob = await api.speak(msg.text);
     return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };

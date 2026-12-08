@@ -18,8 +18,8 @@ const toDataUrl = (blob: Blob) =>
 
 const api: Api = {
   coach: (body) => send({ type: "coach", body }) as Promise<Required<Reply>>,
-  transcribe: async (audio, language) =>
-    send({ type: "transcribe", audio: await toDataUrl(audio), language }) as Promise<Required<Reply>>,
+  transcribe: async (audio, language, seconds) =>
+    send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }) as Promise<Required<Reply>>,
   speak: async (text) => {
     const r = await send({ type: "speak", text });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;

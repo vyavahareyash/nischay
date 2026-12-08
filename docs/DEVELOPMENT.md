@@ -43,6 +43,8 @@ The extension calls the web app's API routes on Vercel. Someone with access to t
 4. Set spending limits in Google AI Studio and in the Sarvam dashboard.
 5. Check that `curl https://nischay.vercel.app/api/coach` returns `{"keySet":true}`.
 
+**Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Vercel project's runtime logs, filter `"cost"`, then the install ID **and** the time window of the measured run (the extension's ID covers every session on that install; the web demo's is per page load), and add up `inr`. Vercel keeps runtime logs only briefly, so read them right after a measured run. Total spend is in the AI Studio and Sarvam dashboards.
+
 If Vercel assigns a different domain, change it in the three places listed under [Extension](#extension), run `npm run build:extension` and commit.
 
 ## Brand assets
@@ -62,7 +64,7 @@ cd web && npx playwright install chromium   # once
 npm test
 ```
 
-End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
+End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
 
 Static checks, which CI also runs:
 
