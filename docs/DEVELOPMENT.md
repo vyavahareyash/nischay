@@ -48,6 +48,15 @@ npm test
 
 End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
 
+```bash
+npm run typecheck   # web app, shared code and extension sources
+npm run lint        # ESLint, Next.js recommended config
+```
+
+## CI
+
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on every pull request and every push to `main`: typecheck, lint, a check that the committed extension bundle matches a fresh `npm run build:extension`, and `npm test` (no API keys). Any red step blocks the merge. When tests fail, the Playwright report is uploaded as the `playwright-report` artifact. If the bundle check fails, run `cd web && npm run build:extension` and commit the result.
+
 ## Docs
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit, session flow, API contract
