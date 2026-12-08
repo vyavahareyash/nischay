@@ -570,6 +570,16 @@ test("Hands-free: a click-length noise is not a turn", async ({ page }) => {
   await expect(page.locator(".mic.on")).toBeVisible();
 });
 
+test("Hands-free: clicks spread over a few seconds don't add up to a turn", async ({ page }) => {
+  await fakeMic(page, [100, 800, 100, 800, 100, 800, 100]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.waitForTimeout(5000);
+  expect(clips).toHaveLength(0);
+});
+
 test("Hands-free: a transcript that arrives after Start over is dropped", async ({ page }) => {
   await fakeMic(page, "burst");
   const sent = await mockCoach(page, []);

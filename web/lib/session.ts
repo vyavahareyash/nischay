@@ -101,7 +101,8 @@ const LANGUAGE_KEY = "nischay.language";
 const HANDS_FREE_KEY = "nischay.handsFree";
 
 export const SILENCE_MS = 1200; // Hands-free: this much quiet after speech ends the turn (shorter pauses don't)
-const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech
+const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech…
+const GAP_MS = 300; // …if no quiet stretch this long breaks it up
 
 const MAX_UTTERANCE_MS = 28_000; // Sarvam's sync API takes ≤ 30 s
 const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~300 ms)
@@ -451,6 +452,8 @@ export function createSession(host: Host) {
         loudMs += 50;
         if (loudMs >= SPEECH_MS) heardSpeech = true; // a keystroke or a cough isn't a turn
         quietSince = now;
+      } else if (!heardSpeech && now - quietSince >= GAP_MS) {
+        loudMs = 0; // separate clicks don't add up to speech; gaps between words are shorter than this
       } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
         chime();
         mic?.stop();
@@ -557,7 +560,8 @@ export function createSession(host: Host) {
   function askHint() {
     if (state.phase !== "gap" || state.busy) return;
     dropClip();
-    hear(state.ui.askHint).then(resume);
+    const e = epoch;
+    hear(state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
   }
 
   return {

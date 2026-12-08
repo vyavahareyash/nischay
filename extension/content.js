@@ -303,6 +303,7 @@ ${ui.greeting}`;
   var HANDS_FREE_KEY = "nischay.handsFree";
   var SILENCE_MS = 1200;
   var SPEECH_MS = 250;
+  var GAP_MS = 300;
   var MAX_UTTERANCE_MS = 28e3;
   var MIN_HOLD_MS = 300;
   var SPEECH_LEVEL = 0.015;
@@ -579,6 +580,8 @@ Improve: ${s.improve}` });
           loudMs += 50;
           if (loudMs >= SPEECH_MS) heardSpeech = true;
           quietSince = now;
+        } else if (!heardSpeech && now - quietSince >= GAP_MS) {
+          loudMs = 0;
         } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
           chime();
           mic2?.stop();
@@ -666,7 +669,8 @@ Improve: ${s.improve}` });
     function askHint() {
       if (state.phase !== "gap" || state.busy) return;
       dropClip();
-      hear(state.ui.askHint).then(resume);
+      const e = epoch;
+      hear(state.ui.askHint).then(() => e === epoch && resume());
     }
     return {
       get state() {
