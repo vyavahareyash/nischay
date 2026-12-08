@@ -84,6 +84,10 @@ export default function Home() {
               </option>
             ))}
           </select>
+          <label className="chip">
+            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />{" "}
+            {s.ui.handsFree}
+          </label>
           <button className="link" onClick={restart}>
             {s.ui.startOver}
           </button>
@@ -144,8 +148,8 @@ export default function Home() {
           onPointerCancel={stop}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {s.listening ? s.ui.listening : s.busy ? "…" : s.ui.hold}
-          <small>{s.ui.holdSpace}</small>
+          {s.listening ? s.ui.listening : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold}
+          <small>{s.handsFree ? s.ui.tapSpace : s.ui.holdSpace}</small>
         </button>
       </section>
     </main>

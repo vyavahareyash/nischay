@@ -36,6 +36,9 @@
     askHint: "Give me a hint",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "Listening\u2026",
     thinking: "Thinking\u2026",
     listen: "\u{1F50A} Listen",
@@ -63,6 +66,9 @@
     askHint: "Hint do",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "Sun raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
     listen: "\u{1F50A} Suno",
@@ -90,6 +96,9 @@
     askHint: "Hint \u0926\u094D\u092F\u093E",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
     listen: "\u{1F50A} \u0910\u0915\u093E",
@@ -117,6 +126,9 @@
     askHint: "Hint \u0B95\u0BCA\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     listen: "\u{1F50A} \u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
@@ -144,6 +156,9 @@
     askHint: "Hint \u0C07\u0C35\u0C4D\u0C35\u0C02\u0C21\u0C3F",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     listen: "\u{1F50A} \u0C35\u0C3F\u0C28\u0C02\u0C21\u0C3F",
@@ -171,6 +186,9 @@
     askHint: "Hint \u0C95\u0CCA\u0CA1\u0CBF",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     listen: "\u{1F50A} \u0C95\u0CC7\u0CB3\u0CBF",
@@ -198,6 +216,9 @@
     askHint: "Hint \u09A6\u09BE\u0993",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
     listen: "\u{1F50A} \u09B6\u09CB\u09A8\u09CB",
@@ -266,7 +287,7 @@ ${ui.greeting}`;
       text
     };
   }
-  var freshState = (language, problem) => ({
+  var freshState = (language, problem, handsFree2 = true) => ({
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
     live: "",
@@ -274,18 +295,25 @@ ${ui.greeting}`;
     busy: false,
     voiceLoading: null,
     language,
-    ui: uiFor(language)
+    ui: uiFor(language),
+    handsFree: handsFree2
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var LANGUAGE_KEY = "nischay.language";
+  var HANDS_FREE_KEY = "nischay.handsFree";
+  var SILENCE_MS = 1200;
+  var SPEECH_MS = 250;
+  var GAP_MS = 300;
   var MAX_UTTERANCE_MS = 28e3;
   var MIN_HOLD_MS = 300;
   var SPEECH_LEVEL = 0.015;
   var MAX_GAP_QUESTIONS = 2;
   var PASS_SCORE = 4;
   var MAX_ATTEMPTS = 3;
-  function meter(stream) {
+  function meter(stream, onLevel) {
     const ctx = new AudioContext();
+    ctx.resume().catch(() => {
+    });
     const analyser = ctx.createAnalyser();
     ctx.createMediaStreamSource(stream).connect(analyser);
     const buf = new Float32Array(analyser.fftSize);
@@ -294,7 +322,9 @@ ${ui.greeting}`;
       analyser.getFloatTimeDomainData(buf);
       let sum = 0;
       for (const v of buf) sum += v * v;
-      peak = Math.max(peak, Math.sqrt(sum / buf.length));
+      const level = Math.sqrt(sum / buf.length);
+      peak = Math.max(peak, level);
+      onLevel?.(level);
     }, 50);
     return () => {
       clearInterval(timer);
@@ -303,26 +333,43 @@ ${ui.greeting}`;
       return running ? peak : Infinity;
     };
   }
-  function browserSay(text) {
+  function chime() {
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      osc.frequency.value = 660;
+      osc.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.08);
+      setTimeout(() => ctx.close(), 200);
+    } catch {
+    }
+  }
+  function browserSay(text, onEnd) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-IN";
     const v = speechSynthesis.getVoices().find((v2) => v2.lang.replace("_", "-") === "en-IN");
     if (v) u.voice = v;
+    u.onend = onEnd;
     speechSynthesis.speak(u);
   }
   function createSession(host2) {
     let saved = null;
+    let savedHandsFree = null;
     try {
       saved = localStorage.getItem(LANGUAGE_KEY);
+      savedHandsFree = localStorage.getItem(HANDS_FREE_KEY);
     } catch {
     }
     let problem = host2.problem?.();
-    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem);
+    let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false");
     let turns = [];
     let questionsAsked = 0;
     let attempts = 0;
     let understood = null;
     let mic2 = null;
+    let epoch = 0;
+    let disposed = false;
     const set = (patch) => {
       state = { ...state, ...patch };
       host2.onChange(state);
@@ -340,21 +387,51 @@ ${ui.greeting}`;
       if (!p) return;
       const same = problem?.title === p.title && problem?.statement === p.statement;
       problem = p;
-      if (!same && turns.length === 0 && state.phase === "explain") {
-        set({ cards: [greetingCard(state.ui, problem)] });
+      if (same) return;
+      if (turns.length === 0 && state.phase === "explain") set({ cards: [greetingCard(state.ui, problem)] });
+      else reset(state.language);
+    }
+    function setHandsFree(on) {
+      try {
+        localStorage.setItem(HANDS_FREE_KEY, String(on));
+      } catch {
       }
+      set({ handsFree: on });
+      if (on) resume();
+      else stopLoop();
+    }
+    function dropClip() {
+      epoch++;
+      mic2?.stop();
+    }
+    function stopLoop() {
+      hush();
+      dropClip();
+    }
+    function resume() {
+      if (!disposed && state.handsFree && !state.busy && !voiceOn && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+        record(true);
     }
     const voices = /* @__PURE__ */ new Map();
     let playing = null;
     let sayId = 0;
+    let voiceOn = false;
     function hush() {
       sayId++;
+      voiceOn = false;
       speechSynthesis.cancel();
       playing?.pause();
     }
     async function say(text) {
       hush();
+      dropClip();
+      voiceOn = true;
       const id = sayId;
+      const done = () => {
+        if (id !== sayId) return;
+        voiceOn = false;
+        resume();
+      };
       if (!voices.has(text))
         voices.set(
           text,
@@ -367,9 +444,10 @@ ${ui.greeting}`;
       const url = await voices.get(text);
       if (state.voiceLoading === text) set({ voiceLoading: null });
       if (id !== sayId) return;
-      if (!url) return browserSay(text);
+      if (!url) return browserSay(text, done);
       playing = new Audio(url);
-      playing.play().catch(() => browserSay(text));
+      playing.onended = done;
+      playing.play().catch(() => browserSay(text, done));
     }
     async function coach(body) {
       set({ busy: true });
@@ -479,19 +557,36 @@ Improve: ${s.improve}` });
         set({ busy: false });
       }
     }
-    function micDown() {
+    function record(auto) {
       if (mic2 || state.busy) return;
+      const myEpoch = epoch;
       const w = window;
       const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
       const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
       if (!SR && !canRecord) return add({ who: "error", text: "Voice input needs Chrome or Edge." });
-      hush();
       let heard = "";
       let stopped = false;
       let denied = false;
       let recorder;
       const pressedAt = Date.now();
       let opened = false;
+      let heardSpeech = false;
+      let loudMs = 0;
+      let quietSince = 0;
+      let timedOut = false;
+      const onLevel = (level) => {
+        const now = Date.now();
+        if (level >= SPEECH_LEVEL) {
+          loudMs += 50;
+          if (loudMs >= SPEECH_MS) heardSpeech = true;
+          quietSince = now;
+        } else if (!heardSpeech && now - quietSince >= GAP_MS) {
+          loudMs = 0;
+        } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
+          chime();
+          mic2?.stop();
+        }
+      };
       const speech = SR ? new SR() : null;
       const speechDone = new Promise((resolve) => {
         if (!speech) return resolve();
@@ -512,7 +607,7 @@ Improve: ${s.improve}` });
         (stream) => new Promise((resolve) => {
           const chunks = [];
           const startedAt = Date.now();
-          const loudness = meter(stream);
+          const loudness = meter(stream, auto ? onLevel : void 0);
           recorder = new MediaRecorder(stream);
           recorder.ondataavailable = (e) => chunks.push(e.data);
           recorder.onstop = () => {
@@ -532,7 +627,10 @@ Improve: ${s.improve}` });
         denied = true;
         return null;
       }) : Promise.resolve(null);
-      const limit = setTimeout(() => mic2?.stop(), MAX_UTTERANCE_MS);
+      const limit = setTimeout(() => {
+        timedOut = true;
+        mic2?.stop();
+      }, MAX_UTTERANCE_MS);
       mic2 = {
         stop() {
           if (stopped) return;
@@ -544,45 +642,65 @@ Improve: ${s.improve}` });
       };
       if (!canRecord) set({ listening: true });
       Promise.all([speechDone, audio]).then(async ([, rec]) => {
+        mic2 = null;
         set({ listening: false, live: "" });
-        const tap = Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied;
+        if (myEpoch !== epoch) return;
+        if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
+        const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
         const text = (worthSending ? await transcribe(rec.blob, rec.seconds) : null) ?? heard.trim();
-        mic2 = null;
-        if (text) hear(text);
-        else if (denied) add({ who: "error", text: state.ui.micDenied });
-        else if (tap) add({ who: "nischay", text: state.ui.holdLonger });
+        if (myEpoch !== epoch) return;
+        if (text) await hear(text);
+        else if (denied) return add({ who: "error", text: state.ui.micDenied });
+        else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
         else add({ who: "nischay", text: state.ui.notHeard });
+        if (myEpoch === epoch) resume();
       });
     }
     function reset(language) {
-      hush();
-      mic2?.stop();
+      stopLoop();
       turns = [];
       questionsAsked = 0;
       attempts = 0;
       understood = null;
       problem = host2.problem?.();
-      set(freshState(language, problem));
+      set(freshState(language, problem, state.handsFree));
     }
-    const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
+    function askHint() {
+      if (state.phase !== "gap" || state.busy) return;
+      dropClip();
+      const e = epoch;
+      hear(state.ui.askHint).then(() => e === epoch && resume());
+    }
     return {
       get state() {
         return state;
       },
-      micDown,
-      micUp: () => mic2?.stop(),
+      // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
+      // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
+      micDown: () => {
+        if (state.handsFree && mic2) return mic2.stop();
+        if (mic2 || state.busy) return;
+        hush();
+        record(state.handsFree);
+      },
+      pause: stopLoop,
+      // the panel was minimised: Hands-free waits for the next press
+      micUp: () => {
+        if (!state.handsFree) mic2?.stop();
+      },
       accept,
       reject,
       say,
       askHint,
       setLanguage,
+      setHandsFree,
       updateProblem,
       restart: () => reset(state.language),
       note: add,
       dispose: () => {
-        hush();
-        mic2?.stop();
+        disposed = true;
+        stopLoop();
       }
     };
   }
@@ -654,6 +772,7 @@ Improve: ${s.improve}` });
   header strong { color: #d9480f; }
   header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
   header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
+  header label { font: 12px system-ui, sans-serif; color: #6b6a65; display: flex; align-items: center; gap: 3px; }
   select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
   .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
   .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
@@ -698,6 +817,7 @@ Improve: ${s.improve}` });
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+    <label><input type="checkbox" id="hands-free"><span></span></label>
     <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
@@ -714,6 +834,8 @@ Improve: ${s.improve}` });
     ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label }))
   );
   languageSelect.onchange = () => session.setLanguage(languageSelect.value);
+  var handsFree = $("#hands-free");
+  handsFree.onchange = () => session.setHandsFree(handsFree.checked);
   function cardEl(c, s, extra = "") {
     const el = document.createElement("div");
     el.className = `card ${c.who} ${extra}`;
@@ -754,13 +876,15 @@ Improve: ${s.improve}` });
       ...s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []
     );
     languageSelect.value = s.language;
+    handsFree.checked = s.handsFree;
+    $("#hands-free + span").textContent = s.ui.handsFree;
     $("#restart").textContent = s.ui.startOver;
     mic.classList.toggle("on", s.listening);
     mic.setAttribute("aria-pressed", String(s.listening));
     mic.disabled = s.busy;
     mic.replaceChildren(
-      s.listening ? s.ui.listening : s.busy ? "\u2026" : s.ui.hold,
-      Object.assign(document.createElement("small"), { textContent: s.ui.holdSpace })
+      s.listening ? s.ui.listening : s.busy ? "\u2026" : s.handsFree ? s.ui.tap : s.ui.hold,
+      Object.assign(document.createElement("small"), { textContent: s.handsFree ? s.ui.tapSpace : s.ui.holdSpace })
     );
   }
   var session = createSession({
@@ -791,7 +915,9 @@ Improve: ${s.improve}` });
   mic.addEventListener("pointercancel", stop);
   mic.addEventListener("contextmenu", (e) => e.preventDefault());
   $("#restart").onclick = session.restart;
-  $("#min").onclick = () => panel.classList.toggle("min");
+  $("#min").onclick = () => {
+    if (panel.classList.toggle("min")) session.pause();
+  };
   bindSpaceKey(session);
   render(session.state);
 })();

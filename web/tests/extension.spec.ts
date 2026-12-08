@@ -56,7 +56,11 @@ const launch = async () => {
     ],
   });
   // Choose the Language Mix explicitly (the panel reads it from the page's localStorage), never the default.
-  await ctx.addInitScript(() => localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish"));
+  // Hold-to-talk: these tests hold Space (Hands-free is covered in coach.spec.ts).
+  await ctx.addInitScript(() => {
+    localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
+    localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
+  });
   return ctx;
 };
 

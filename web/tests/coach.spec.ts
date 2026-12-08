@@ -1,31 +1,47 @@
 import { persona } from "../lib/coach";
-import { uiFor } from "../lib/languages";
+import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
 import { MAX_GAP_QUESTIONS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 
 // Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
+// Hold-to-talk too, unless a test turns Hands-free on (openHandsFree).
 test.beforeEach(({ page }) =>
-  page.addInitScript(() => localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish")),
+  page.addInitScript(() => {
+    localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
+    localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
+  }),
 );
 
 // Replaces browser speech recognition: each Space hold "hears" the next queued utterance.
 // Audio recording is off unless `record` is set, so most tests exercise the browser-transcript fallback.
 // "tone" is a loud stream (counts as speech), "silence" a silent one; both feed the real MediaRecorder.
-async function fakeMic(page: Page, record: false | "tone" | "silence" = false) {
+// "burst" (600 ms tone) or a list of ms (tone, silence, tone, …, then silence) plays on the first mic open
+// only, so Hands-free listening again afterwards hears silence.
+async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" | number[] = false) {
   await page.addInitScript((record) => {
-    const w = window as unknown as Record<string, unknown> & { __said: string[] };
+    const w = window as unknown as Record<string, unknown> & { __said: string[]; __played?: boolean };
     w.__said = [];
+    const pattern = record === "burst" ? [600] : Array.isArray(record) ? record : null;
     navigator.mediaDevices.getUserMedia = record
       ? async () => {
           const ctx = new AudioContext();
           await ctx.resume();
           const dest = ctx.createMediaStreamDestination();
-          if (record === "tone") {
-            const osc = ctx.createOscillator();
-            osc.connect(dest);
-            osc.start();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.connect(gain).connect(dest);
+          gain.gain.value = record === "tone" ? 1 : 0;
+          if (pattern && !w.__played) {
+            w.__played = true;
+            let t = ctx.currentTime;
+            pattern.forEach((ms, i) => {
+              gain.gain.setValueAtTime(i % 2 ? 0 : 1, t);
+              t += ms / 1000;
+            });
+            gain.gain.setValueAtTime(0, t);
           }
+          osc.start();
           return dest.stream;
         }
       : () => Promise.reject(new DOMException("denied", "NotAllowedError"));
@@ -430,4 +446,161 @@ test("rate limited: one friendly card, no crash", async ({ page }) => {
 
 test("busy line in English (the Ui type makes every language set carry one)", () => {
   expect(uiFor("english").busy).toBe("Lots of students practising right now. Try again in a minute.");
+});
+
+// ---- Hands-free (#24): silence ends the turn
+
+// Loads with Hands-free on, then taps the mic once: the loop never opens the mic on page load.
+async function openHandsFree(page: Page) {
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
+  await page.reload();
+  await page.locator(".mic").click();
+}
+
+// Mocks Sarvam and records each clip's `seconds` form field.
+async function recordTranscribes(page: Page, transcript = "main ek hash map banaunga") {
+  const seconds: number[] = [];
+  await page.route("**/api/transcribe", (route) => {
+    seconds.push(Number(/name="seconds"\r\n\r\n([\d.]+)/.exec(route.request().postDataBuffer()?.toString("latin1") ?? "")?.[1]));
+    return route.fulfill({ json: { transcript } });
+  });
+  return seconds;
+}
+
+test("Hands-free: speech then silence sends one clip with no key press", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const sent = await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 5000 });
+  expect(clips).toHaveLength(1);
+  expect(sent[0].transcript).toBe("Student: main ek hash map banaunga");
+  await expect(page.locator(".mic.on")).toBeVisible(); // listening again after the reply
+});
+
+test("Hands-free: a short pause does not end the turn", async ({ page }) => {
+  await fakeMic(page, [400, 700, 400]);
+  await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 6000 });
+  await page.waitForTimeout(1500);
+  expect(clips).toHaveLength(1);
+  expect(clips[0]).toBeGreaterThanOrEqual(1.4);
+});
+
+test("Hands-free: Start over stops listening and voice", async ({ page }) => {
+  await fakeMic(page, [3000]);
+  await mockCoach(page, []);
+  const clips = await recordTranscribes(page);
+  const spoken: string[] = [];
+  await page.route("**/api/speak", (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    return route.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
+  });
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await page.waitForTimeout(3500); // past the end of the tone plus SILENCE_MS
+  expect(clips).toHaveLength(0);
+  expect(spoken).toHaveLength(0);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+});
+
+test("Hands-free stops after a coach error", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await recordTranscribes(page);
+  await page.route("**/api/coach", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { keySet: true } })
+      : route.fulfill({ status: 502, json: { error: "boom" } }),
+  );
+  await openHandsFree(page);
+
+  await expect(page.locator(".card.error")).toHaveCount(1, { timeout: 5000 });
+  await page.waitForTimeout(2000);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.locator(".card.error")).toHaveCount(1);
+});
+
+test("Hands-free toggle off returns to hold-to-talk and is remembered across reload", async ({ page }) => {
+  await fakeMic(page, "silence");
+  const sent = await mockCoach(page, [QUESTION]);
+  await openHandsFree(page);
+  const toggle = page.getByRole("checkbox", { name: "Hands-free" });
+
+  await expect(toggle).toBeChecked();
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await toggle.uncheck();
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Hold to speak/ })).toBeVisible();
+
+  await page.reload();
+  await expect(toggle).not.toBeChecked();
+  await page.waitForTimeout(500);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await speak(page, "hash map banaunga"); // hold-to-talk still works (a tap on a silent mic: browser transcript)
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+  expect(sent[0].transcript).toBe("Student: hash map banaunga");
+});
+
+test("Hands-free: the mic waits for a tap, not the page load", async ({ page }) => {
+  await fakeMic(page, "tone");
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Tap to talk/ })).toBeVisible();
+});
+
+test("Hands-free: a click-length noise is not a turn", async ({ page }) => {
+  await fakeMic(page, [100]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.waitForTimeout(2500);
+  expect(clips).toHaveLength(0);
+  await expect(page.locator(".mic.on")).toBeVisible();
+});
+
+test("Hands-free: clicks spread over a few seconds don't add up to a turn", async ({ page }) => {
+  await fakeMic(page, [100, 800, 100, 800, 100, 800, 100]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.waitForTimeout(5000);
+  expect(clips).toHaveLength(0);
+});
+
+test("Hands-free: a transcript that arrives after Start over is dropped", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const sent = await mockCoach(page, []);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let arrived = false;
+  await page.route("**/api/transcribe", async (route) => {
+    arrived = true;
+    await held;
+    await route.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+  });
+  await openHandsFree(page);
+
+  await expect.poll(() => arrived, { timeout: 5000 }).toBe(true);
+  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  release();
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".card.you")).toHaveCount(0);
+  expect(sent).toHaveLength(0);
+});
+
+test("Hands-free label in every UI language set", () => {
+  for (const l of Object.keys(LANGUAGES) as Language[]) expect(uiFor(l).handsFree).toBeTruthy();
 });

@@ -64,7 +64,7 @@ cd web && npx playwright install chromium   # once
 npm test
 ```
 
-End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
+End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching, Hands-free listening) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
 
 Static checks, which CI also runs:
 

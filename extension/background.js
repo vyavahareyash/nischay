@@ -14,6 +14,9 @@
     askHint: "Give me a hint",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "Listening\u2026",
     thinking: "Thinking\u2026",
     listen: "\u{1F50A} Listen",
@@ -41,6 +44,9 @@
     askHint: "Hint do",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "Sun raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
     listen: "\u{1F50A} Suno",
@@ -68,6 +74,9 @@
     askHint: "Hint \u0926\u094D\u092F\u093E",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
     listen: "\u{1F50A} \u0910\u0915\u093E",
@@ -95,6 +104,9 @@
     askHint: "Hint \u0B95\u0BCA\u0B9F\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     listen: "\u{1F50A} \u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
@@ -122,6 +134,9 @@
     askHint: "Hint \u0C07\u0C35\u0C4D\u0C35\u0C02\u0C21\u0C3F",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     listen: "\u{1F50A} \u0C35\u0C3F\u0C28\u0C02\u0C21\u0C3F",
@@ -149,6 +164,9 @@
     askHint: "Hint \u0C95\u0CCA\u0CA1\u0CBF",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     listen: "\u{1F50A} \u0C95\u0CC7\u0CB3\u0CBF",
@@ -176,6 +194,9 @@
     askHint: "Hint \u09A6\u09BE\u0993",
     hold: "Hold to speak",
     holdSpace: "or hold Space",
+    handsFree: "Hands-free",
+    tap: "Tap to talk",
+    tapSpace: "or press Space",
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
     listen: "\u{1F50A} \u09B6\u09CB\u09A8\u09CB",
@@ -240,7 +261,7 @@ ${ui.greeting}`;
       text
     };
   }
-  var freshState = (language, problem) => ({
+  var freshState = (language, problem, handsFree = true) => ({
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
     live: "",
@@ -248,7 +269,8 @@ ${ui.greeting}`;
     busy: false,
     voiceLoading: null,
     language,
-    ui: uiFor(language)
+    ui: uiFor(language),
+    handsFree
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var fetchApi = (base = "", headers = {}) => ({
