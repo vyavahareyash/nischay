@@ -175,6 +175,25 @@ test(`extension, ${c.name}: Gemini transcribes and speaks`, async () => {
   }
 });
 
+test("extension shows the panel only on CodeChef Problem pages", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://www.codechef.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>CodeChef</title><h1>Page</h1>" }));
+    const page = await ctx.newPage();
+    for (const url of ["https://www.codechef.com/problems/TWOSUM", "https://www.codechef.com/START100/problems/TWOSUM"]) {
+      await page.goto(url);
+      await expect(page.locator("#nischay-root")).toHaveCount(1);
+    }
+    for (const url of ["https://www.codechef.com/", "https://www.codechef.com/blogs/arrays", "https://www.codechef.com/users/someone"]) {
+      await page.goto(url);
+      await page.waitForTimeout(500); // content scripts inject at document_idle; give a wrong match time to show
+      await expect(page.locator("#nischay-root")).toHaveCount(0);
+    }
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("options page: keys saved to memory only when not remembered, removable, and the coach asks for a key when none is set", async () => {
   const ctx = await launch();
   try {

@@ -14,7 +14,9 @@
       "matches": [
         "https://leetcode.com/problems/*",
         "https://*.hackerrank.com/challenges/*",
-        "https://*.codechef.com/*"
+        "https://*.hackerrank.com/contests/*/challenges/*",
+        "https://*.codechef.com/problems/*",
+        "https://*.codechef.com/*/problems/*"
       ],
       "js": ["content.js"]
     },
@@ -22,7 +24,9 @@
       "matches": [
         "https://leetcode.com/problems/*",
         "https://*.hackerrank.com/challenges/*",
-        "https://*.codechef.com/*"
+        "https://*.hackerrank.com/contests/*/challenges/*",
+        "https://*.codechef.com/problems/*",
+        "https://*.codechef.com/*/problems/*"
       ],
       "js": ["main-world.js"],
       "world": "MAIN"

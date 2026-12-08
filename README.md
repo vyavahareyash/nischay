@@ -46,7 +46,7 @@ Speech recognition and voice use [Sarvam](https://www.sarvam.ai/), built for Ind
 
 ## Install
 
-Works on LeetCode today. More platforms are coming.
+Works on LeetCode today. CodeChef and HackerRank problem pages load the panel too, but their page readers are not yet checked by hand.
 
 1. Download this repository (**Code › Download ZIP**) and unzip it.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the [extension/](extension/) folder.
