@@ -1,4 +1,4 @@
-import { sttInr, ttsInr, type Cost } from "./cost";
+import { sttCost, ttsCost, type Cost } from "./cost";
 import * as gemini from "./geminiVoice";
 import * as sarvam from "./sarvam";
 
@@ -20,10 +20,10 @@ const keepSarvam = (r: { status: number; data?: any } | null, k: Keys) => {
 
 // Each result carries what the call cost us (ADR 0013): logged by the route, never sent to the client.
 // `seconds` is the clip length the session measured; the server can't cheaply read a webm clip's duration.
-export async function transcribe(audio: unknown, language: unknown, k: Keys, seconds = 0): Promise<{ status: number; data: any; cost?: Cost }> {
+export async function transcribe(audio: unknown, language: unknown, k: Keys, seconds: number): Promise<{ status: number; data: any; cost?: Cost }> {
   if (!(audio instanceof Blob) || audio.size === 0 || audio.size > MAX_BYTES) return BAD_REQUEST;
   const r = k.sarvam ? await sarvam.transcribe(audio, language, k.sarvam) : null;
-  if (keepSarvam(r, k)) return r!.status === 200 ? { ...r!, cost: { provider: "sarvam", units: seconds, inr: sttInr(seconds) } } : r!;
+  if (keepSarvam(r, k)) return r!.status === 200 ? { ...r!, cost: sttCost(seconds) } : r!;
   return k.gemini ? gemini.transcribe(audio, language, k.gemini, k.model) : NO_KEY;
 }
 
@@ -31,6 +31,6 @@ export async function speak(text: unknown, k: Keys): Promise<{ status: number; d
   const t = typeof text === "string" ? text.trim() : "";
   if (!t || t.length > MAX_CHARS) return BAD_REQUEST;
   const r = k.sarvam ? await sarvam.speak(t, k.sarvam) : null;
-  if (keepSarvam(r, k)) return r!.status === 200 ? { ...r!, cost: { provider: "sarvam", units: t.length, inr: ttsInr(t.length) } } : r!;
+  if (keepSarvam(r, k)) return r!.status === 200 ? { ...r!, cost: ttsCost(t.length) } : r!;
   return k.gemini ? gemini.speak(t, k.gemini) : NO_KEY;
 }

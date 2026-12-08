@@ -29,6 +29,8 @@ export const geminiCost = (u: (Usage & { totalTokenCount?: number }) | undefined
   units: u?.totalTokenCount ?? 0,
   inr: geminiInr(u),
 });
+export const sttCost = (seconds: number): Cost => ({ provider: "sarvam", units: seconds, inr: sttInr(seconds) });
+export const ttsCost = (chars: number): Cost => ({ provider: "sarvam", units: chars, inr: ttsInr(chars) });
 
 // One JSON line per call, totalled from the Vercel logs (filter "cost", group by install).
 export function logCost(route: string, req: Request, cost: Cost | undefined) {

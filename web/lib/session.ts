@@ -398,6 +398,7 @@ export function createSession(host: Host) {
             (stream) =>
               new Promise<{ blob: Blob; peak: number; seconds: number }>((resolve) => {
                 const chunks: Blob[] = [];
+                const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
                 const loudness = meter(stream);
                 recorder = new MediaRecorder(stream);
                 recorder.ondataavailable = (e) => chunks.push(e.data);
@@ -408,7 +409,6 @@ export function createSession(host: Host) {
                   resolve({ blob: new Blob(chunks, { type: recorder!.mimeType }), peak, seconds });
                 };
                 recorder.start();
-                const startedAt = Date.now();
                 if (stopped) recorder.stop(); // released before the mic opened
                 else {
                   opened = true;

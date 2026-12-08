@@ -54,6 +54,7 @@ While the mic is held, browser recognition shows a live preview and the audio is
 | [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor, card feed; renders session state |
 | [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: rate limit first, then wrap the shared modules with the server's env keys |
+| [web/lib/cost.ts](../web/lib/cost.ts) | Prices (with the date checked) and `logCost`: each route logs one JSON cost line per provider call; never sent to the client ([ADR 0013](adr/0013-session-cost-tracking.md)) |
 | [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: the Vercel firewall rules `nischay-api` (install ID + IP) and `nischay-api-ip` (IP alone, looser); `429` when over either, lets the request through if the check fails, off outside Vercel |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
 | [extension/main-world.js](../extension/main-world.js) | Runs in LeetCode's JS world; inserts Pseudocode comments above the student's code in the solution editor |

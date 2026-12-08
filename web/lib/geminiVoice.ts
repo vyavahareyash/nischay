@@ -13,6 +13,7 @@ const fail = (e: unknown) => ({ status: 502, data: { error: e instanceof Error ?
 
 export async function transcribe(audio: Blob, language: unknown, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any; cost?: Cost }> {
   const name = isLanguage(language) ? LANGUAGES[language].name : LANGUAGES.hinglish.name;
+  // shortcut: audio input is priced at the text rate, so this undercounts. Fine while this is only the fallback.
   let bin = "";
   for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
 

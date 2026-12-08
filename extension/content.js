@@ -511,6 +511,7 @@ Improve: ${s.improve}` });
       const audio = canRecord ? navigator.mediaDevices.getUserMedia({ audio: true }).then(
         (stream) => new Promise((resolve) => {
           const chunks = [];
+          const startedAt = Date.now();
           const loudness = meter(stream);
           recorder = new MediaRecorder(stream);
           recorder.ondataavailable = (e) => chunks.push(e.data);
@@ -521,7 +522,6 @@ Improve: ${s.improve}` });
             resolve({ blob: new Blob(chunks, { type: recorder.mimeType }), peak, seconds });
           };
           recorder.start();
-          const startedAt = Date.now();
           if (stopped) recorder.stop();
           else {
             opened = true;
