@@ -450,10 +450,12 @@ test("busy line in English (the Ui type makes every language set carry one)", ()
 
 // ---- Hands-free (#24): silence ends the turn
 
+// Loads with Hands-free on, then taps the mic once: the loop never opens the mic on page load.
 async function openHandsFree(page: Page) {
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
   await page.reload();
+  await page.locator(".mic").click();
 }
 
 // Mocks Sarvam and records each clip's `seconds` form field.
@@ -545,6 +547,48 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
   await speak(page, "hash map banaunga"); // hold-to-talk still works (a tap on a silent mic: browser transcript)
   await expect(page.getByText(QUESTION.message)).toBeVisible();
   expect(sent[0].transcript).toBe("Student: hash map banaunga");
+});
+
+test("Hands-free: the mic waits for a tap, not the page load", async ({ page }) => {
+  await fakeMic(page, "tone");
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Tap to talk/ })).toBeVisible();
+});
+
+test("Hands-free: a click-length noise is not a turn", async ({ page }) => {
+  await fakeMic(page, [100]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.waitForTimeout(2500);
+  expect(clips).toHaveLength(0);
+  await expect(page.locator(".mic.on")).toBeVisible();
+});
+
+test("Hands-free: a transcript that arrives after Start over is dropped", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const sent = await mockCoach(page, []);
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let arrived = false;
+  await page.route("**/api/transcribe", async (route) => {
+    arrived = true;
+    await held;
+    await route.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+  });
+  await openHandsFree(page);
+
+  await expect.poll(() => arrived, { timeout: 5000 }).toBe(true);
+  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  release();
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".card.you")).toHaveCount(0);
+  expect(sent).toHaveLength(0);
 });
 
 test("Hands-free label in every UI language set", () => {

@@ -302,6 +302,7 @@ ${ui.greeting}`;
   var LANGUAGE_KEY = "nischay.language";
   var HANDS_FREE_KEY = "nischay.handsFree";
   var SILENCE_MS = 1200;
+  var SPEECH_MS = 250;
   var MAX_UTTERANCE_MS = 28e3;
   var MIN_HOLD_MS = 300;
   var SPEECH_LEVEL = 0.015;
@@ -337,17 +338,18 @@ ${ui.greeting}`;
       const osc = ctx.createOscillator();
       osc.frequency.value = 660;
       osc.connect(ctx.destination);
-      osc.onended = () => ctx.close();
       osc.start();
       osc.stop(ctx.currentTime + 0.08);
+      setTimeout(() => ctx.close(), 200);
     } catch {
     }
   }
-  function browserSay(text) {
+  function browserSay(text, onEnd) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "en-IN";
     const v = speechSynthesis.getVoices().find((v2) => v2.lang.replace("_", "-") === "en-IN");
     if (v) u.voice = v;
+    u.onend = onEnd;
     speechSynthesis.speak(u);
   }
   function createSession(host2) {
@@ -397,26 +399,38 @@ ${ui.greeting}`;
       if (on) resume();
       else stopLoop();
     }
-    function stopLoop() {
+    function dropClip() {
       epoch++;
-      hush();
       mic2?.stop();
     }
+    function stopLoop() {
+      hush();
+      dropClip();
+    }
     function resume() {
-      if (!disposed && state.handsFree && !state.busy && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+      if (!disposed && state.handsFree && !state.busy && !voiceOn && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
         record(true);
     }
     const voices = /* @__PURE__ */ new Map();
     let playing = null;
     let sayId = 0;
+    let voiceOn = false;
     function hush() {
       sayId++;
+      voiceOn = false;
       speechSynthesis.cancel();
       playing?.pause();
     }
     async function say(text) {
       hush();
+      dropClip();
+      voiceOn = true;
       const id = sayId;
+      const done = () => {
+        if (id !== sayId) return;
+        voiceOn = false;
+        resume();
+      };
       if (!voices.has(text))
         voices.set(
           text,
@@ -429,9 +443,10 @@ ${ui.greeting}`;
       const url = await voices.get(text);
       if (state.voiceLoading === text) set({ voiceLoading: null });
       if (id !== sayId) return;
-      if (!url) return browserSay(text);
+      if (!url) return browserSay(text, done);
       playing = new Audio(url);
-      playing.play().catch(() => browserSay(text));
+      playing.onended = done;
+      playing.play().catch(() => browserSay(text, done));
     }
     async function coach(body) {
       set({ busy: true });
@@ -548,7 +563,6 @@ Improve: ${s.improve}` });
       const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
       const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
       if (!SR && !canRecord) return add({ who: "error", text: "Voice input needs Chrome or Edge." });
-      hush();
       let heard = "";
       let stopped = false;
       let denied = false;
@@ -556,12 +570,14 @@ Improve: ${s.improve}` });
       const pressedAt = Date.now();
       let opened = false;
       let heardSpeech = false;
+      let loudMs = 0;
       let quietSince = 0;
       let timedOut = false;
       const onLevel = (level) => {
         const now = Date.now();
         if (level >= SPEECH_LEVEL) {
-          heardSpeech = true;
+          loudMs += 50;
+          if (loudMs >= SPEECH_MS) heardSpeech = true;
           quietSince = now;
         } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
           chime();
@@ -626,10 +642,11 @@ Improve: ${s.improve}` });
         mic2 = null;
         set({ listening: false, live: "" });
         if (myEpoch !== epoch) return;
-        if (auto && !heardSpeech && !denied && !heard.trim()) return timedOut ? resume() : void 0;
+        if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
         const text = (worthSending ? await transcribe(rec.blob, rec.seconds) : null) ?? heard.trim();
+        if (myEpoch !== epoch) return;
         if (text) await hear(text);
         else if (denied) return add({ who: "error", text: state.ui.micDenied });
         else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
@@ -646,14 +663,25 @@ Improve: ${s.improve}` });
       problem = host2.problem?.();
       set(freshState(language, problem, state.handsFree));
     }
-    setTimeout(resume, 0);
-    const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
+    function askHint() {
+      if (state.phase !== "gap" || state.busy) return;
+      dropClip();
+      hear(state.ui.askHint).then(resume);
+    }
     return {
       get state() {
         return state;
       },
-      // Hold-to-talk: press and release. Hands-free: a press starts listening, or ends the turn now.
-      micDown: () => state.handsFree ? mic2 ? mic2.stop() : record(true) : record(false),
+      // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
+      // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
+      micDown: () => {
+        if (state.handsFree && mic2) return mic2.stop();
+        if (mic2 || state.busy) return;
+        hush();
+        record(state.handsFree);
+      },
+      pause: stopLoop,
+      // the panel was minimised: Hands-free waits for the next press
       micUp: () => {
         if (!state.handsFree) mic2?.stop();
       },
@@ -883,7 +911,9 @@ Improve: ${s.improve}` });
   mic.addEventListener("pointercancel", stop);
   mic.addEventListener("contextmenu", (e) => e.preventDefault());
   $("#restart").onclick = session.restart;
-  $("#min").onclick = () => panel.classList.toggle("min");
+  $("#min").onclick = () => {
+    if (panel.classList.toggle("min")) session.pause();
+  };
   bindSpaceKey(session);
   render(session.state);
 })();

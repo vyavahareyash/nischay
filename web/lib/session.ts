@@ -101,6 +101,7 @@ const LANGUAGE_KEY = "nischay.language";
 const HANDS_FREE_KEY = "nischay.handsFree";
 
 export const SILENCE_MS = 1200; // Hands-free: this much quiet after speech ends the turn (shorter pauses don't)
+const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech
 
 const MAX_UTTERANCE_MS = 28_000; // Sarvam's sync API takes ≤ 30 s
 const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~300 ms)
@@ -171,17 +172,18 @@ function chime() {
     const osc = ctx.createOscillator();
     osc.frequency.value = 660;
     osc.connect(ctx.destination);
-    osc.onended = () => ctx.close();
     osc.start();
     osc.stop(ctx.currentTime + 0.08);
+    setTimeout(() => ctx.close(), 200); // not onended: a suspended context never ends the tone
   } catch {} // no audio output: the mic button turning off is the cue
 }
 
-function browserSay(text: string) {
+function browserSay(text: string, onEnd: () => void) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = "en-IN";
   const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === "en-IN");
   if (v) u.voice = v;
+  u.onend = onEnd;
   speechSynthesis.speak(u);
 }
 
@@ -238,15 +240,20 @@ export function createSession(host: Host) {
     else stopLoop();
   }
 
-  function stopLoop() {
+  // Close the mic and throw away what it recorded.
+  function dropClip() {
     epoch++;
-    hush();
     mic?.stop();
   }
 
-  // Hands-free: listen again, unless the session is over, busy, or just failed (no tight retry loop).
+  function stopLoop() {
+    hush();
+    dropClip();
+  }
+
+  // Hands-free: listen again, unless the session is over, busy, speaking, or just failed (no tight retry loop).
   function resume() {
-    if (!disposed && state.handsFree && !state.busy && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+    if (!disposed && state.handsFree && !state.busy && !voiceOn && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
       record(true);
   }
 
@@ -256,15 +263,25 @@ export function createSession(host: Host) {
   let playing: HTMLAudioElement | null = null;
   let sayId = 0;
 
+  let voiceOn = false; // Nischay is speaking: Hands-free waits, so the mic never records its voice
+
   function hush() {
     sayId++;
+    voiceOn = false;
     speechSynthesis.cancel();
     playing?.pause();
   }
 
   async function say(text: string) {
     hush();
+    dropClip(); // the open Hands-free mic would hear the voice; listening resumes when it ends
+    voiceOn = true;
     const id = sayId;
+    const done = () => {
+      if (id !== sayId) return; // stopped by a press, a reset or another voice
+      voiceOn = false;
+      resume();
+    };
     if (!voices.has(text))
       voices.set(
         text,
@@ -281,9 +298,10 @@ export function createSession(host: Host) {
     const url = await voices.get(text);
     if (state.voiceLoading === text) set({ voiceLoading: null });
     if (id !== sayId) return; // mic pressed or restarted while fetching
-    if (!url) return browserSay(text);
+    if (!url) return browserSay(text, done);
     playing = new Audio(url);
-    playing.play().catch(() => browserSay(text));
+    playing.onended = done;
+    playing.play().catch(() => browserSay(text, done));
   }
 
   // ---- coaching
@@ -417,7 +435,6 @@ export function createSession(host: Host) {
     const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
     const canRecord = typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
     if (!SR && !canRecord) return add({ who: "error", text: "Voice input needs Chrome or Edge." });
-    hush();
     let heard = "";
     let stopped = false;
     let denied = false;
@@ -425,12 +442,14 @@ export function createSession(host: Host) {
     const pressedAt = Date.now();
     let opened = false;
     let heardSpeech = false;
+    let loudMs = 0;
     let quietSince = 0;
     let timedOut = false;
     const onLevel = (level: number) => {
       const now = Date.now();
       if (level >= SPEECH_LEVEL) {
-        heardSpeech = true;
+        loudMs += 50;
+        if (loudMs >= SPEECH_MS) heardSpeech = true; // a keystroke or a cough isn't a turn
         quietSince = now;
       } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
         chime();
@@ -505,13 +524,15 @@ export function createSession(host: Host) {
       mic = null;
       set({ listening: false, live: "" });
       if (myEpoch !== epoch) return; // Start over, a new language or Problem, or Hands-free off: drop the clip
-      // Hands-free heard nothing: listen again after the time limit; a tap to stop just stops
-      if (auto && !heardSpeech && !denied && !heard.trim()) return timedOut ? resume() : undefined;
+      // Hands-free heard nothing: listen again after the time limit; a tap to stop just stops.
+      // A meter that never ran (peak Infinity) can't tell, so that clip goes on as a hold would.
+      if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : undefined;
       // a tap, or released before the mic opened: either way nothing usable was recorded
       const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied));
       // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
       const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
       const text = (worthSending ? await transcribe(rec!.blob, rec!.seconds) : null) ?? heard.trim();
+      if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
       if (text) await hear(text);
       else if (denied) return add({ who: "error", text: state.ui.micDenied });
       else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
@@ -531,18 +552,27 @@ export function createSession(host: Host) {
     set(freshState(language, problem, state.handsFree));
   }
 
-  // Hands-free starts listening on its own once the host has wired up (hosts render on the first change).
-  setTimeout(resume, 0);
-
   // Hint button: same as saying its label; only meaningful while a Gap Question is open.
-  const askHint = () => state.phase === "gap" && !state.busy && hear(state.ui.askHint);
+  // An open Hands-free mic is dropped first, so its clip can't become a second coach call.
+  function askHint() {
+    if (state.phase !== "gap" || state.busy) return;
+    dropClip();
+    hear(state.ui.askHint).then(resume);
+  }
 
   return {
     get state() {
       return state;
     },
-    // Hold-to-talk: press and release. Hands-free: a press starts listening, or ends the turn now.
-    micDown: () => (state.handsFree ? (mic ? mic.stop() : record(true)) : record(false)),
+    // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
+    // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
+    micDown: () => {
+      if (state.handsFree && mic) return mic.stop();
+      if (mic || state.busy) return;
+      hush();
+      record(state.handsFree);
+    },
+    pause: stopLoop, // the panel was minimised: Hands-free waits for the next press
     micUp: () => {
       if (!state.handsFree) mic?.stop();
     },

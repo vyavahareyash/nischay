@@ -229,6 +229,8 @@ mic.addEventListener("pointerleave", stop);
 mic.addEventListener("pointercancel", stop);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
 $<HTMLButtonElement>("#restart").onclick = session.restart;
-$<HTMLButtonElement>("#min").onclick = () => panel.classList.toggle("min");
+$<HTMLButtonElement>("#min").onclick = () => {
+  if (panel.classList.toggle("min")) session.pause(); // minimised: no Hands-free mic in the background
+};
 bindSpaceKey(session);
 render(session.state);
