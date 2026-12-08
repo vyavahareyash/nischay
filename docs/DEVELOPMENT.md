@@ -27,7 +27,19 @@ npm run dev            # reads the repo-root .env
 
 ## Extension
 
-The extension needs no server: it calls Gemini and Sarvam directly with the user's own keys ([ADR 0008](adr/0008-extension-uses-the-users-own-keys.md)). After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
+The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay.vercel.app`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in two places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json) and `host_permissions` in [extension/manifest.json](../extension/manifest.json). The extension tests mock that domain, so they need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
+
+## Deploy
+
+The extension calls the web app's API routes on Vercel. Someone with access to the Vercel account sets it up once:
+
+1. Create the Vercel project with root directory `web`.
+2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
+3. Add the firewall rule `nischay-api`: rate limit, 30 requests per 60 s per key, action deny. Every route checks it with the key `<install ID>:<IP>` ([web/lib/rateLimit.ts](../web/lib/rateLimit.ts)); over the limit it answers `429`. If the check times out, the request goes through. Outside Vercel the check is skipped.
+4. Set spending limits in Google AI Studio and in the Sarvam dashboard.
+5. Check that `curl https://nischay.vercel.app/api/coach` returns `{"keySet":true}`.
+
+If Vercel assigns a different domain, change it in the two places listed under [Extension](#extension), run `npm run build:extension` and commit.
 
 ## Brand assets
 

@@ -1,8 +1,11 @@
 import { speak } from "@/lib/voice";
+import { limited } from "@/lib/rateLimit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const blocked = await limited(req);
+  if (blocked) return blocked;
   const keys = { sarvam: process.env.SARVAM_API_KEY, gemini: process.env.GEMINI_API_KEY };
   const r = await speak((await req.json().catch(() => null))?.text, keys);
   if (!r.audio) return Response.json(r.data, { status: r.status });

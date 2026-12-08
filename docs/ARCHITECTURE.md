@@ -2,14 +2,14 @@
 
 Nischay has two front ends over one coaching session:
 
-- **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker calls Gemini and Sarvam directly with the user's own keys; no Nischay server ([ADR 0008](adr/0008-extension-uses-the-users-own-keys.md)).
-- **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum, through three stateless Next.js routes that hold the server's keys.
+- **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker relays the panel's calls to the web app's routes hosted on Vercel, which hold our keys; students bring none ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)).
+- **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum, through the same three stateless Next.js routes.
 
 Both call the same shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
 > **Final round: changes in progress.** The decisions below are made but not built yet. Until they land, this document describes the code as it is. When each task of the [implementation plan](superpowers/plans/2026-12-08-final-round.md) lands, it updates the sections it changes. Research: [final-round-architecture.md](research/final-round-architecture.md).
 >
-> - The extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
+> - **Landed:** the extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
 > - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md))
 > - Every reply reports its cost; the panel shows the session total. ([ADR 0013](adr/0013-session-cost-tracking.md))
 > - The final targets LeetCode only.
@@ -21,11 +21,11 @@ flowchart LR
   subgraph LC["leetcode.com tab"]
     Panel["content.js\npanel + session.ts"] -- "postMessage" --> MW["main-world.js\nwindow.monaco"]
   end
-  Panel -- "chrome.runtime message" --> BG["background.js\nuser's own keys"]
-  subgraph Web["localhost:3000 (web app)"]
-    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nserver's keys"]
+  Panel -- "chrome.runtime message" --> BG["background.js\nrelay + install ID"]
+  subgraph Web["nischay.vercel.app (or localhost:3000)"]
+    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nour keys · rate limit"]
   end
-  BG --> Lib
+  BG -- "X-Nischay-Install" --> API
   API --> Lib
   subgraph Lib["web/lib (shared)"]
     Coach["coach.ts"]
@@ -53,11 +53,11 @@ While the mic is held, browser recognition shows a live preview and the audio is
 | [web/lib/voice.ts](../web/lib/voice.ts) | Picks the provider: Sarvam, then Gemini when there's no Sarvam key or Sarvam fails |
 | [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor, card feed; renders session state |
-| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: wrap the shared modules with the server's env keys |
+| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: rate limit first, then wrap the shared modules with the server's env keys |
+| [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: the Vercel firewall rule `nischay-api`, keyed on install ID + IP; `429` when over, lets the request through if the check fails, off outside Vercel |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
 | [extension/main-world.js](../extension/main-world.js) | Runs in LeetCode's JS world; inserts Pseudocode comments above the student's code in the solution editor |
-| [extension/src/background.ts](../extension/src/background.ts) → `background.js` | Wraps the shared modules with the user's keys from `chrome.storage`; audio passed as data URLs |
-| [extension/options.html](../extension/options.html) | Where the user enters their keys (opened on install and from the toolbar icon) |
+| [extension/src/background.ts](../extension/src/background.ts) → `background.js` | Relays panel messages to our API (`API_BASE`, set at build) through `fetchApi`, with the install ID from `chrome.storage.local` as `X-Nischay-Install`; audio passed as data URLs |
 | [web/scripts/compare-stt.mts](../web/scripts/compare-stt.mts) | `npm run compare:stt`: Sarvam vs Gemini transcripts on the same clips ([STT_COMPARISON.md](testing/STT_COMPARISON.md)) |
 | [web/lib/problem.ts](../web/lib/problem.ts) | The web demo's **Problem** (Two Sum) and the DSA terms used as speech hints |
 | [docker-compose.yml](../docker-compose.yml), [web/Dockerfile](../web/Dockerfile) | One-command start; `.env` is optional |
@@ -87,6 +87,8 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 - **Hard cap:** the session allows at most `MAX_GAP_QUESTIONS` (2) Gap Questions per Approach. A third question from the model is shown and then the Restatement follows, so the loop can't continue whatever the model returns.
 
 ## Server contract
+
+Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web app sends none). On Vercel, each route first checks the firewall rule `nischay-api`, keyed on that ID (or `web`) plus the client IP, and answers `429 { error: "rate limited" }` when over the limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 

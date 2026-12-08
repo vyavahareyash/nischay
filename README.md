@@ -7,7 +7,7 @@
   <a href="#web-demo-and-development"><img src=".github/button-demo.svg" height="44" alt="Try the web demo"></a>
 </p>
 
-Free and open source · Chrome or Edge · bring your own Gemini key (the free tier works)
+Free and open source · Chrome or Edge · no API keys needed
 
 **Nischay** is a voice coach for coding interviews, built for students who think in their own language. Open a problem, hold the mic and explain your approach the way you'd explain it to a friend, in Hinglish, Tanglish or any mix. Nischay restates what it heard, writes your logic as pseudocode in the editor, shows you how to say it in interview English, then scores you when you say it back.
 
@@ -40,7 +40,7 @@ Talk the way you think. Mix English in wherever it comes naturally; nobody expla
 | Bengali + English | *"Prothome ekta hashmap banabo…"* |
 | English | *"First, I'll create a hashmap…"* |
 
-Speech recognition and voice use [Sarvam](https://www.sarvam.ai/), built for Indian languages, when you add a Sarvam key. With only a Gemini key, Gemini does both.
+Speech recognition and voice use [Sarvam](https://www.sarvam.ai/), built for Indian languages. If Sarvam is unavailable, Gemini does both.
 
 <img src=".github/divider-te.svg" width="100%" alt="">
 
@@ -50,18 +50,17 @@ Works on LeetCode today. CodeChef and HackerRank problem pages load the panel to
 
 1. Download this repository (**Code › Download ZIP**) and unzip it.
 2. Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and pick the [extension/](extension/) folder.
-3. Paste a [Gemini API key](https://aistudio.google.com/apikey). A Sarvam key is optional and improves Indian-language speech.
-4. Open any problem on [LeetCode](https://leetcode.com/problems/two-sum/). The Nischay panel appears bottom-right.
+3. Open any problem on [LeetCode](https://leetcode.com/problems/two-sum/). The Nischay panel appears bottom-right.
 
 > **⚠️ Using an ad blocker or privacy extension?**
-> Extensions like uBlock Origin, AdGuard, or Brave Shields can block the API calls Nischay makes to Google and Sarvam, causing coaching to silently fail.
-> If Nischay stops responding, disable your ad blocker on the LeetCode tab (or allowlist `generativelanguage.googleapis.com` and `api.sarvam.ai`) and reload the page.
+> Extensions like uBlock Origin, AdGuard, or Brave Shields can block the calls Nischay makes to its server, causing coaching to silently fail.
+> If Nischay stops responding, disable your ad blocker on the LeetCode tab (or allowlist `nischay.vercel.app`) and reload the page.
 
 <img src=".github/divider-kn.svg" width="100%" alt="">
 
 ## Privacy
 
-There's no Nischay server. The extension calls Google and Sarvam directly with your own keys. Keys live in Chrome's extension storage, out of the page's reach. Tick **Remember on this computer** to keep them; otherwise they're forgotten when Chrome closes.
+You don't need an account or any API keys. The extension sends your recorded speech, the problem title and statement, and your coaching conversation to the Nischay server (`nischay.vercel.app`), which passes them to Google Gemini and Sarvam with our keys. The server does not save your speech or conversation. To share the rate limit fairly, the extension sends a random install ID it creates once; it is not linked to you.
 
 <img src=".github/divider-bn.svg" width="100%" alt="">
 

@@ -411,3 +411,23 @@ test("the coach persona carries the Language Mix's name and tone rules", () => {
   expect(persona(p, "tamil")).not.toContain("aahe");
   expect(persona(p, "hinglish")).toContain('Address the student as "tum"');
 });
+
+test("rate limited: one friendly card, no crash", async ({ page }) => {
+  await fakeMic(page);
+  await page.route("**/api/coach", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { keySet: true } })
+      : route.fulfill({ status: 429, json: { error: "rate limited" } }),
+  );
+  await page.goto("/");
+
+  await speak(page, "hash map");
+
+  const busy = uiFor("hinglish").busy;
+  await expect(page.locator(".card", { hasText: busy })).toHaveCount(1);
+  await expect(page.locator(".card.error")).toHaveCount(0);
+});
+
+test("busy line in English (the Ui type makes every language set carry one)", () => {
+  expect(uiFor("english").busy).toBe("Lots of students practising right now. Try again in a minute.");
+});

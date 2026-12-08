@@ -105,11 +105,12 @@ export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never 
 const PASS_SCORE = 4;
 const MAX_ATTEMPTS = 3; // then on to Code anyway, so the Student is never scored in a loop
 
-export const fetchApi = (base = ""): Api => ({
+// headers: sent with every request (the extension adds its install ID, ADR 0011)
+export const fetchApi = (base = "", headers: Record<string, string> = {}): Api => ({
   async coach(body) {
     const r = await fetch(`${base}/api/coach`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
@@ -118,13 +119,13 @@ export const fetchApi = (base = ""): Api => ({
     const body = new FormData();
     body.append("audio", audio);
     body.append("language", language);
-    const r = await fetch(`${base}/api/transcribe`, { method: "POST", body });
+    const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
   async speak(text) {
     const r = await fetch(`${base}/api/speak`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
     });
     return r.ok ? r.blob() : null;
@@ -240,6 +241,10 @@ export function createSession(host: Host) {
     set({ busy: true });
     try {
       const r = await host.api.coach({ ...body, problem, language: state.language });
+      if (r.status === 429) {
+        add({ who: "nischay", text: state.ui.busy }); // our API is rate limited: a friendly line, not an error
+        return null;
+      }
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
       return r.data;
     } catch (e) {
