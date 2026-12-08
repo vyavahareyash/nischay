@@ -99,6 +99,8 @@ A one-off measurement script, run by hand with real keys. It ships no product co
 
 ### Task 2: Hosted backend with our keys; the extension stops taking keys
 
+> **Status:** code landed in #29 (issue #21). Step 6, the deploy, is open as #22. The review added a second rule, `nischay-api-ip`, keyed on IP alone, and the extension now clears the keys stored by older versions on update.
+
 **Files:**
 - Create: `web/lib/rateLimit.ts`
 - Modify: `web/app/api/coach/route.ts`, `web/app/api/transcribe/route.ts`, `web/app/api/speak/route.ts` (call the limiter first)
@@ -125,7 +127,7 @@ A one-off measurement script, run by hand with real keys. It ships no product co
   - `fetchApi(base = "", headers: Record<string, string> = {}): Api`. Every request carries `headers`.
   - The background worker answers `{type:"coach"|"transcribe"|"speak"}` messages exactly as today (same reply shapes), but through `fetchApi(API_BASE, { "X-Nischay-Install": id })`.
 
-- [ ] **Step 1: Write the failing extension test** "extension on a LeetCode page: relays to our API with the install header, no keys". This rewrites the first test in `extension.spec.ts`.
+- [x] **Step 1: Write the failing extension test** "extension on a LeetCode page: relays to our API with the install header, no keys". This rewrites the first test in `extension.spec.ts`.
   - Route `https://nischay.vercel.app/api/transcribe` to reply `{ transcript: "main ek hash map banaunga" }`.
   - Route `/api/coach` to reply with the `restate` JSON used today.
   - Route `/api/speak` to reply `body: "fake mp3"`, `contentType: "audio/mpeg"`.
@@ -134,9 +136,9 @@ A one-off measurement script, run by hand with real keys. It ships no product co
     - the coach request's `postDataJSON().problem.title` is `"1. Two Sum"`;
     - every request has a non-empty `x-nischay-install` header, and it is the same on all of them;
     - nothing is requested from `generativelanguage.googleapis.com` or `api.sarvam.ai`.
-- [ ] **Step 2: Write the failing test** "rate limited: one friendly card, no crash" in `coach.spec.ts`. Mock `/api/coach` to return `429`. After `speak(page, "hash map")`, exactly one card with `ui.busy` text is visible and no `.card.error` is shown.
-- [ ] **Step 3: Run both.** `cd web && npm test -- -g "install header|rate limited"`. Expect FAIL.
-- [ ] **Step 4: Implement.**
+- [x] **Step 2: Write the failing test** "rate limited: one friendly card, no crash" in `coach.spec.ts`. Mock `/api/coach` to return `429`. After `speak(page, "hash map")`, exactly one card with `ui.busy` text is visible and no `.card.error` is shown.
+- [x] **Step 3: Run both.** `cd web && npm test -- -g "install header|rate limited"`. Expect FAIL.
+- [x] **Step 4: Implement.**
   - `rateLimit.ts`: `checkRateLimit("nischay-api", { request: req, rateLimitKey: \`${req.headers.get("x-nischay-install") ?? "web"}:${ip}\` })`.
     - Also check `nischay-api-ip` keyed on the IP alone, so a new install ID per call can't dodge the limit. Over either rule → `429`. Warn in the log when a rule returns `error: "not-found"`.
     - Read `ip` from `x-forwarded-for`.
@@ -149,7 +151,7 @@ A one-off measurement script, run by hand with real keys. It ships no product co
     - decode `msg.audio` (a data URL) to a Blob as today, call `api.transcribe(blob, msg.language)`;
     - for `speak`, turn the Blob into a data URL for the reply;
     - `declare const API_BASE: string;`.
-- [ ] **Step 5: Run the whole suite.** `npm run typecheck && npm run lint && npm run build:extension && npm test`. Expect PASS. Delete any test that only covered user keys; the Gemini fallback is still covered by the web tests.
+- [x] **Step 5: Run the whole suite.** `npm run typecheck && npm run lint && npm run build:extension && npm test`. Expect PASS. Delete any test that only covered user keys; the Gemini fallback is still covered by the web tests.
 - [ ] **Step 6: Deploy (a person with the Vercel account does this).**
   1. Create the Vercel project with root directory `web`.
   2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
@@ -158,10 +160,10 @@ A one-off measurement script, run by hand with real keys. It ships no product co
   5. Check `curl https://nischay.vercel.app/api/coach` returns `{"keySet":true}`.
 
   If the domain differs, change the `--define`, `host_permissions` and `API` in `web/tests/extension.spec.ts`, rebuild, and commit.
-- [ ] **Step 7: Update the docs in the same PR.**
+- [x] **Step 7: Update the docs in the same PR.**
   - Mark this change as landed in the ARCHITECTURE.md note.
   - DEVELOPMENT.md gets the Deploy steps from Step 6.
-- [ ] **Step 8: Commit and open a PR.**
+- [x] **Step 8: Commit and open a PR.**
   ```bash
   git commit -am "Extension calls our hosted API; no user keys; rate limit per install (ADR 0011)"
   ```
