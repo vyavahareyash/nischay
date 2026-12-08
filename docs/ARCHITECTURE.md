@@ -5,9 +5,9 @@ Nischay has two front ends over one coaching session:
 - **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker relays the panel's calls to the web app's routes hosted on Vercel, which hold our keys; students bring none ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)).
 - **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum, through the same three stateless Next.js routes.
 
-Both call the same shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
+Both go through the same routes, which call the shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
-> **Final round: changes in progress.** The decisions below are made but not built yet. Until they land, this document describes the code as it is. When each task of the [implementation plan](superpowers/plans/2026-12-08-final-round.md) lands, it updates the sections it changes. Research: [final-round-architecture.md](research/final-round-architecture.md).
+> **Final round: changes in progress.** The decisions below are made; those not marked **Landed** are not built yet, and until they land this document describes the code as it is. When each task of the [implementation plan](superpowers/plans/2026-12-08-final-round.md) lands, it updates the sections it changes. Research: [final-round-architecture.md](research/final-round-architecture.md).
 >
 > - **Landed:** the extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
 > - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md))

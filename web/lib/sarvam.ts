@@ -1,7 +1,7 @@
 import { LANGUAGES, isLanguage } from "./languages";
 import { DSA_TERMS } from "./problem";
 
-// Shared by the web app's API routes (server key) and the extension's background worker (the user's own key).
+// Called by the web app's API routes with the server's key; the extension reaches it through those routes (ADR 0011).
 // Each returns the HTTP status and body the matching /api route sends.
 
 const fail = (e: unknown) => ({ status: 502, data: { error: e instanceof Error ? e.message : String(e) } });
