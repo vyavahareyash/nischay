@@ -43,8 +43,8 @@ const FAKE_LEETCODE = `<!doctype html><title>1. Two Sum - LeetCode</title>
   };
 </script>`;
 
-const launch = () =>
-  chromium.launchPersistentContext("", {
+const launch = async () => {
+  const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
     headless: true,
     args: [
@@ -55,6 +55,10 @@ const launch = () =>
       `--use-file-for-fake-audio-capture=${toneWav(path.join(tmpdir(), "nischay-tone.wav"))}`,
     ],
   });
+  // Choose the Language Mix explicitly (the panel reads it from the page's localStorage), never the default.
+  await ctx.addInitScript(() => localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish"));
+  return ctx;
+};
 
 const worker = async (ctx: BrowserContext) => ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
 
@@ -104,14 +108,14 @@ test("extension on a LeetCode page: voice → Sarvam with the user's key → Gem
     await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
     expect(geminiCalls[0].key).toBe("user-gemini");
     expect(geminiCalls[0].body).toContain("Student: main ek hash map banaunga");
-    expect(geminiCalls[0].body).toContain("Problem: 1. Two Sum");
+    expect(geminiCalls[0].body).toContain("Title: 1. Two Sum");
     expect(geminiCalls[0].body).toContain("Given an array");
 
     await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
     await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
     await expect
       .poll(() => page.evaluate(() => (window as unknown as { __edits: string[] }).__edits))
-      .toEqual(["// 1. Create an empty hash map\n// 2. Loop through nums\n\n"]);
+      .toEqual(["// Problem: 1. Two Sum\n// 1. Create an empty hash map\n// 2. Loop through nums\n\n"]);
     expect(spoken).toEqual([]); // voice only on request
     await panel.getByRole("button", { name: /Suno/ }).click();
     await expect.poll(() => spoken).toEqual(["I use a hash map, which is O(n) time."]);

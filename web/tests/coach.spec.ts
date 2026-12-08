@@ -1,5 +1,11 @@
+import { uiFor } from "../lib/languages";
 import { MAX_GAP_QUESTIONS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
+
+// Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish")),
+);
 
 // Replaces browser speech recognition: each Space hold "hears" the next queued utterance.
 // Audio recording is off unless `record` is set, so most tests exercise the browser-transcript fallback.
@@ -70,7 +76,7 @@ async function mockCoach(page: Page, understandReplies: object[]) {
 
 test("main screen works without an API key", async ({ page, request }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Two Sum" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Two Sum", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Hold to speak/ })).toBeVisible();
   await expect(page.getByText("GEMINI_API_KEY not set")).toBeVisible();
 
@@ -285,7 +291,8 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
 });
 
-test("Language: picking Tamil coaches and transcribes in it with an English UI, and is remembered", async ({ page }) => {
+test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", async ({ page }) => {
+  const tamilUi = uiFor("tamil");
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, [UNDERSTOOD, REJECTED]);
   const transcribeLanguages: string[] = [];
@@ -297,23 +304,23 @@ test("Language: picking Tamil coaches and transcribes in it with an English UI, 
   await page.goto("/");
 
   await page.getByRole("combobox", { name: "Language" }).selectOption("tamil");
-  await expect(page.getByText("Understood the problem?")).toBeVisible();
+  await expect(page.getByText(tamilUi.greeting)).toBeVisible();
 
   await page.keyboard.down("Space");
   await page.waitForTimeout(500);
   await page.keyboard.up("Space");
-  await expect(page.getByRole("button", { name: "Yes, that's right" })).toBeVisible();
+  await expect(page.getByRole("button", { name: tamilUi.confirmYes })).toBeVisible();
 
   // a spoken "no" in Tamil: the coach recognises it, the session asks which part
   await page.keyboard.down("Space");
   await page.waitForTimeout(500);
   await page.keyboard.up("Space");
-  await expect(page.getByText("Which part is wrong?")).toBeVisible();
+  await expect(page.getByText(tamilUi.whichPart)).toBeVisible();
 
   expect(transcribeLanguages).toEqual(["tamil", "tamil"]);
   expect(sent.map((b) => (b as { language?: string }).language)).toEqual(["tamil", "tamil"]);
 
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Language" })).toHaveValue("tamil");
-  await expect(page.getByText("Understood the problem?")).toBeVisible();
+  await expect(page.getByText(tamilUi.greeting)).toBeVisible();
 });
