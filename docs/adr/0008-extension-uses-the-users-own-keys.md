@@ -1,5 +1,7 @@
 # The extension calls Gemini and Sarvam directly with the user's own keys
 
+> Superseded by [0011](0011-hosted-backend-with-our-keys.md): for the final round the extension calls our hosted backend, which holds our keys.
+
 Supersedes the key decision in [0006](0006-extension-shares-session.md). Relaying every call to a server at `localhost:3000` meant a published extension only worked if the user also ran the Nischay server. Hosting that server with our keys would make us pay for everyone's usage and add abuse protection we don't want to build. So the extension brings its own keys, and there is no Nischay server in the path.
 
 - **Prompts and API calls live in shared modules**, [web/lib/coach.ts](../../web/lib/coach.ts) and [web/lib/sarvam.ts](../../web/lib/sarvam.ts). The web app's API routes wrap them with the server's env keys; the extension's background worker ([extension/src/background.ts](../../extension/src/background.ts)) wraps them with the user's keys. There is one copy of the prompts.
