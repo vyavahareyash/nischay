@@ -278,13 +278,20 @@ ${ui.greeting}`;
   });
 
   // ../extension/src/background.ts
-  async function installId() {
+  var idPromise;
+  var installId = () => idPromise ??= (async () => {
     const { installId: installId2 } = await chrome.storage.local.get("installId");
     if (installId2) return installId2;
     const id = crypto.randomUUID();
     await chrome.storage.local.set({ installId: id });
     return id;
-  }
+  })();
+  chrome.runtime.onInstalled.addListener((d) => {
+    if (d.reason === "update") {
+      chrome.storage.local.remove(["gemini", "sarvam"]);
+      chrome.storage.session.clear();
+    }
+  });
   var toDataUrl = async (blob) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let s = "";

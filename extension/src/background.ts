@@ -6,13 +6,24 @@ import { fetchApi } from "../../web/lib/session";
 declare const chrome: any;
 declare const API_BASE: string; // set at build time (build:extension --define)
 
-async function installId(): Promise<string> {
-  const { installId } = await chrome.storage.local.get("installId");
-  if (installId) return installId;
-  const id = crypto.randomUUID();
-  await chrome.storage.local.set({ installId: id });
-  return id;
-}
+// Memoized, so messages arriving together on a fresh install share one ID
+let idPromise: Promise<string> | undefined;
+const installId = () =>
+  (idPromise ??= (async () => {
+    const { installId } = await chrome.storage.local.get("installId");
+    if (installId) return installId as string;
+    const id = crypto.randomUUID();
+    await chrome.storage.local.set({ installId: id });
+    return id;
+  })());
+
+// Versions before ADR 0011 stored the Student's own Gemini and Sarvam keys; the UI to remove them is gone.
+chrome.runtime.onInstalled.addListener((d: { reason: string }) => {
+  if (d.reason === "update") {
+    chrome.storage.local.remove(["gemini", "sarvam"]);
+    chrome.storage.session.clear();
+  }
+});
 
 const toDataUrl = async (blob: Blob) => {
   const bytes = new Uint8Array(await blob.arrayBuffer());
