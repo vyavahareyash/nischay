@@ -7,6 +7,13 @@ Nischay has two front ends over one coaching session:
 
 Both call the same shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
+> **Final round: changes in progress.** The decisions below are made but not built yet. Until they land, this document describes the code as it is. When each task of the [implementation plan](superpowers/plans/2026-12-08-final-round.md) lands, it updates the sections it changes. Research: [final-round-architecture.md](research/final-round-architecture.md).
+>
+> - The extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
+> - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md))
+> - Every reply reports its cost; the panel shows the session total. ([ADR 0013](adr/0013-session-cost-tracking.md))
+> - The final targets LeetCode only.
+
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
 
 ```mermaid

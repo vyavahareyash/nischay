@@ -64,3 +64,27 @@ If credit runs low before judging, switch TTS off first: accurate STT matters mo
 For production (the deck's cost story): at list price a session costs ~₹1.35, so 1,000 students × 20 sessions a month ≈ ₹27,000/month (₹13,000 STT + ₹14,000 TTS), before GST and before Pro/Growth plan discounts.
 
 Sources: [Sarvam pricing](https://docs.sarvam.ai/api/pricing.md), [Bulbul model docs](https://docs.sarvam.ai/api/getting-started/models/bulbul.md).
+
+## Final round: our keys, every reply spoken (8 Dec 2026)
+
+Since [ADR 0011](adr/0011-hosted-backend-with-our-keys.md) we pay for every call, and since [ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md) hands-free mode speaks every Nischay reply, not just the Model Explanation. Gemini is no longer free: `gemini-3.5-flash-lite` is about $0.30 per million input tokens and $2.50 per million output tokens (aggregators; check [the official page](https://ai.google.dev/gemini-api/docs/pricing)).
+
+**Estimate per Problem**, assuming about 2 minutes of student speech, about 1,500 spoken characters and about 10 Gemini calls:
+
+| Item | Basis | Cost |
+|---|---|---|
+| STT | 2 min × ₹0.49 | ₹1.00 |
+| TTS, Bulbul v4 Flash | 1,500 chars × ₹2/1,000 | ₹3.00 |
+| Gemini | ~10 calls × ~3k tokens in, ~300 out | ₹0.10–0.20 |
+| **One Problem** | | **≈ ₹4–4.5** |
+| **10 Problems** | | **≈ ₹40–45 (≈ $0.50)** |
+
+Voice is about two-thirds of the cost. Ways to cut it, for the pitch:
+- speak only the key lines;
+- serve fixed lines as static audio;
+- use Sarvam's Business plan (₹1.60 per 1,000 characters, ₹0.38/min);
+- later, our own voice model.
+
+For comparison, Gemini Live costs about the same per minute, but it is harder to predict ([research](research/final-round-architecture.md)).
+
+**Measured:** _to be filled in by plan Task 5 from the panel's session total over real LeetCode problems._

@@ -67,6 +67,14 @@ _Avoid_: Score, grade, rating
 **Stage**:
 One of the three steps shown at the top: Approach (explain, Gap Questions, Restatement), Interview English (Attempts), Code (the Student writes code from the Pseudocode).
 
+**Hands-free**:
+The voice mode where the Student just talks: Nischay notices when they stop, replies aloud, then listens again. The alternative is hold-to-talk.
+_Avoid_: Live mode, conversation mode
+
+**Session Cost**:
+What one practice session has cost us in rupees so far (speech-to-text, voice and coaching calls), shown in the panel.
+_Avoid_: Bill, usage, spend
+
 ## Relationships
 
 - A **Problem** has one **Approach** per session; **Follow-ups** and **Corrections** extend it.
