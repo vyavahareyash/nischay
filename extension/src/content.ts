@@ -50,17 +50,12 @@ function readProblem(): Problem {
     return { title, statement };
   }
 
-  // CodeChef
-  if (window.location.hostname.includes("codechef.com")) {
-    const title =
-      document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
-      document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
-    const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
-    return { title, statement };
-  }
-
-  const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-  return { title, statement: "" };
+  // CodeChef: the only other site in the manifest's matches
+  const title =
+    document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
+    document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
+  const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
+  return { title, statement };
 }
 
 // ---- panel (shadow DOM so LeetCode's CSS can't reach it)

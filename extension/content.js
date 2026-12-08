@@ -608,21 +608,17 @@ Improve: ${s.improve}` });
     if (window.location.hostname.includes("leetcode.com")) {
       const title2 = document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
       const rawStatement = document.querySelector('[data-track-load="description_content"]')?.textContent || document.querySelector("[data-qd-rendered-description]")?.textContent || "";
-      const statement = rawStatement.trim();
-      return { title: title2, statement };
+      const statement2 = rawStatement.trim();
+      return { title: title2, statement: statement2 };
     }
     if (window.location.hostname.includes("hackerrank.com")) {
       const title2 = document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() || document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim();
-      const statement = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
-      return { title: title2, statement };
+      const statement2 = document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "";
+      return { title: title2, statement: statement2 };
     }
-    if (window.location.hostname.includes("codechef.com")) {
-      const title2 = document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
-      const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
-      return { title: title2, statement };
-    }
-    const title = document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim();
-    return { title, statement: "" };
+    const title = document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim();
+    const statement = document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "";
+    return { title, statement };
   }
   var host = document.createElement("div");
   host.id = "nischay-root";
