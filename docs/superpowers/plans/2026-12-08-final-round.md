@@ -171,6 +171,8 @@ A one-off measurement script, run by hand with real keys. It ships no product co
 
 ### Task 3: The server prices and logs every call
 
+> **Status:** landed in #31 (issue #23). `cost.ts` also exports `sttCost` and `ttsCost`, which wrap `sttInr` and `ttsInr` in a `Cost`.
+
 The cost is never sent to the panel or shown to the Student ([ADR 0013](../../adr/0013-session-cost-tracking.md)). It is read from the Vercel logs (one session) and the AI Studio and Sarvam dashboards (total spend).
 
 **Files:**
@@ -194,21 +196,26 @@ The cost is never sent to the panel or shown to the Student ([ADR 0013](../../ad
   - `logCost(route: string, req: Request, cost: Cost | undefined): void`, which writes one `console.log(JSON.stringify({ cost: { route, ...cost, install } }))`, with `install` taken from the `x-nischay-install` header.
 - Reply shapes don't change, so Task 4 doesn't depend on this task.
 
-- [ ] **Step 1: Write the failing unit tests** in `cost.spec.ts` (pure, no page, like the persona test):
+- [x] **Step 1: Write the failing unit tests** in `cost.spec.ts` (pure, no page, like the persona test):
   - `geminiInr({ promptTokenCount: 1_000_000, candidatesTokenCount: 0 })` is about `0.30 * 85` (`toBeCloseTo(25.5)`);
   - thinking tokens are billed as output: `geminiInr({ thoughtsTokenCount: 1_000_000 })` is close to `212.5`;
   - `sttInr(60)` is close to `0.49`;
   - `ttsInr(1000)` is close to `2`;
   - no usage = ₹0: `geminiInr(undefined) === 0`.
-- [ ] **Step 2: Run them.** `npm test -- -g "cost"`. Expect FAIL.
-- [ ] **Step 3: Implement.** Missing counts count as 0. `logCost` never throws, so a cost line can't break a reply.
-- [ ] **Step 4: Run the whole suite.** `npm run typecheck && npm run lint && npm run build:extension && npm test`. Expect PASS.
-- [ ] **Step 5: Update the docs.** In ARCHITECTURE.md, the Server contract gets the `seconds` form field and the cost log line; mark ADR 0013 as landed in the note. DEVELOPMENT.md's Deploy section: how to read the cost from the Vercel logs.
-- [ ] **Step 6: Commit and open a PR.** Message: `"Server prices and logs every call (ADR 0013)"`.
+- [x] **Step 2: Run them.** `npm test -- -g "cost"`. Expect FAIL.
+- [x] **Step 3: Implement.** Missing counts count as 0. `logCost` never throws, so a cost line can't break a reply.
+- [x] **Step 4: Run the whole suite.** `npm run typecheck && npm run lint && npm run build:extension && npm test`. Expect PASS.
+- [x] **Step 5: Update the docs.** In ARCHITECTURE.md, the Server contract gets the `seconds` form field and the cost log line; mark ADR 0013 as landed in the note. DEVELOPMENT.md's Deploy section: how to read the cost from the Vercel logs.
+- [x] **Step 6: Commit and open a PR.** Message: `"Server prices and logs every call (ADR 0013)"`.
 
 ---
 
 ### Task 4: Hands-free mode
+
+> **Status:** split into two issues. **Listening** landed in #32 (issue #24). **Speaking** is open as #25 and waits on Task 1 (#20) for `SPEAK_ALL` and the speaker. The #32 review changed three things from the steps below:
+> - The loop starts on the first tap or Space, never on page load, and minimising the panel stops it. So the extension asks for the mic only after a tap.
+> - `say()` already closes the mic and drops its clip, and listening resumes when the voice ends. #25 still has to queue replies so they are spoken without a tap.
+> - Speech counts only after 250 ms of loud audio, so a click is not a turn.
 
 **Files:**
 - Modify `web/lib/session.ts`:
