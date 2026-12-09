@@ -709,25 +709,35 @@ test("Hands-free: the same text in Hinglish and English is fetched once per lang
   await expect.poll(() => spoken.filter((s) => s.text === same).map((s) => s.language)).toEqual(["hinglish", "english"]);
 });
 
-// /api/coach streams newline-delimited JSON (#28). route.fulfill can't hold part of a body, so fetch is replaced in the page.
+// /api/coach streams newline-delimited JSON (#28). route.fulfill can't hold part of a body, so fetch is replaced in the page:
+// the { speak } line, then `reply` as the second line once the test calls release() (null: the stream ends without it).
+async function streamCoach(page: Page, speak: string, reply: object | null) {
+  await page.addInitScript(
+    ([speak, reply]) => {
+      const real = window.fetch;
+      window.fetch = (input, init) => {
+        if (!String(input).endsWith("/api/coach") || init?.method !== "POST") return real(input, init);
+        const enc = new TextEncoder();
+        const body = new ReadableStream({
+          async start(c) {
+            c.enqueue(enc.encode(JSON.stringify({ speak }) + "\n"));
+            // the rest of the reply is still being generated (a fixed wait flaked on CI)
+            await new Promise((r) => ((window as unknown as { __release: () => void }).__release = () => r(null)));
+            if (reply) c.enqueue(enc.encode(JSON.stringify(reply) + "\n"));
+            c.close();
+          },
+        });
+        return Promise.resolve(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }));
+      };
+    },
+    [speak, reply] as const,
+  );
+  return () => page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+}
+
 test("coach stream: voice request starts before the full reply", async ({ page }) => {
   await fakeMic(page, "burst");
-  await page.addInitScript((reply) => {
-    const real = window.fetch;
-    window.fetch = (input, init) => {
-      if (!String(input).endsWith("/api/coach") || init?.method !== "POST") return real(input, init);
-      const enc = new TextEncoder();
-      const body = new ReadableStream({
-        async start(c) {
-          c.enqueue(enc.encode(JSON.stringify({ speak: reply.restatement }) + "\n"));
-          await new Promise((r) => setTimeout(r, 1000)); // the rest of the reply is still being generated
-          c.enqueue(enc.encode(JSON.stringify(reply) + "\n"));
-          c.close();
-        },
-      });
-      return Promise.resolve(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }));
-    };
-  }, UNDERSTOOD);
+  const release = await streamCoach(page, UNDERSTOOD.restatement, UNDERSTOOD);
   await recordTranscribes(page);
   const spoken = await recordSpeaks(page);
   await openHandsFree(page);
@@ -735,10 +745,24 @@ test("coach stream: voice request starts before the full reply", async ({ page }
   await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
   await expect(page.getByText("Maine yeh samjha")).toHaveCount(0); // the voice started first
   expect(spoken[0]).toEqual({ text: UNDERSTOOD.restatement, language: "hinglish" });
+  await release();
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   // The Restatement isn't spoken twice: only the confirmation question is left to say, then listening resumes
   await expect.poll(() => spoken.map((s) => s.text)).toEqual([UNDERSTOOD.restatement, uiFor("hinglish").confirmAsk]);
   await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
+});
+
+test("coach stream: a reply cut off after the early line stops the voice and shows an error", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const release = await streamCoach(page, QUESTION.message, null);
+  await recordTranscribes(page);
+  await recordSpeaks(page, 3000); // still speaking when the stream ends
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
+  await release();
+  await expect(page.getByText("Coach unavailable: reply cut off")).toBeVisible();
+  await expect(page.locator(".mic.speaking")).toHaveCount(0); // the Student mustn't answer a question the coach never logged
 });
 
 test("coach stream: the spoken text is ready once its JSON string closes", () => {

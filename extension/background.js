@@ -285,7 +285,7 @@ ${ui.greeting}`;
     async coach(body, onSpeak) {
       const r = await fetch(`${base}/api/coach`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json", Accept: "application/x-ndjson" },
         body: JSON.stringify(body)
       });
       let data = {};
@@ -308,6 +308,7 @@ ${ui.greeting}`;
         lines.forEach(take);
       }
       take(buf);
+      if (r.ok && !Object.keys(data).length) data = { error: "reply cut off" };
       return { ok: r.ok && !data?.error, status: r.status, data };
     },
     async transcribe(audio, language, seconds) {

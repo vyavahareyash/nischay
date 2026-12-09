@@ -397,7 +397,7 @@ ${ui.greeting}`;
         early = null;
       }
       if (text) enqueue(text, c.english ? "english" : state.language);
-      else if (!state.speaking) resume();
+      else queueMicrotask(resume);
     };
     function setLanguage(l) {
       if (!isLanguage(l)) return;
@@ -513,6 +513,8 @@ ${ui.greeting}`;
         if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
         return r.data;
       } catch (e) {
+        if (early) hush();
+        early = null;
         add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
         return null;
       } finally {

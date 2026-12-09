@@ -13,9 +13,11 @@ export async function POST(req: Request) {
   if (blocked) return blocked;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "GEMINI_API_KEY not set" }, { status: 503 });
+  // Only clients that ask for the stream get it: extension builds from before #28 read one JSON body
+  const streams = req.headers.get("accept")?.includes("application/x-ndjson");
   let speak = (_: string) => {};
   const early = new Promise<string>((r) => (speak = r));
-  const reply = coach(await req.json().catch(() => null), apiKey, process.env.GEMINI_MODEL || undefined, speak).then((r) => {
+  const reply = coach(await req.json().catch(() => null), apiKey, process.env.GEMINI_MODEL || undefined, streams ? speak : undefined).then((r) => {
     logCost("coach", req, r.cost);
     return r;
   });
@@ -27,7 +29,10 @@ export async function POST(req: Request) {
   const body = new ReadableStream({
     async start(c) {
       c.enqueue(line({ speak: first }));
-      c.enqueue(line((await reply).data)); // a failure from here on is { error } with status 200
+      const r = await reply;
+      // a failure from here on is { error } with status 200, so log it: 5xx counts won't see it
+      if (r.status !== 200) console.error(JSON.stringify({ coachStreamError: r.data?.error }));
+      c.enqueue(line(r.data));
       c.close();
     },
   });

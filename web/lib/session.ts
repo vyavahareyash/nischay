@@ -122,7 +122,7 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
   async coach(body, onSpeak) {
     const r = await fetch(`${base}/api/coach`, {
       method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json", Accept: "application/x-ndjson" },
       body: JSON.stringify(body),
     });
     // Newline-delimited JSON: maybe { speak } while the coach is still writing, then the reply (#28)
@@ -145,6 +145,7 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
       lines.forEach(take);
     }
     take(buf);
+    if (r.ok && !Object.keys(data).length) data = { error: "reply cut off" }; // e.g. a timeout right after { speak }
     // once streaming has begun the status is 200, so a failure arrives as { error }
     return { ok: r.ok && !data?.error, status: r.status, data };
   },
@@ -258,7 +259,8 @@ export function createSession(host: Host) {
       early = null;
     }
     if (text) enqueue(text, c.english ? "english" : state.language);
-    else if (!state.speaking) resume(); // the early voice already ended while the reply arrived
+    // the early voice already ended while the reply arrived; after this run, so a Restatement card added next can speak first
+    else queueMicrotask(resume);
   };
 
   function setLanguage(l: Language) {
@@ -400,6 +402,8 @@ export function createSession(host: Host) {
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
       return r.data;
     } catch (e) {
+      if (early) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
+      early = null;
       add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
       return null;
     } finally {
