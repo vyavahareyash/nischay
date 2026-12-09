@@ -8,10 +8,10 @@ import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Sess
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
-// WhatsApp-style dots: someone is speaking or thinking. The label is what a screen reader hears.
-const Typing = ({ who, label }: { who: "you" | "nischay"; label: string }) => (
-  <div className={`card ${who} typing`} role="status" aria-label={label}>
-    <span className="dots" aria-hidden="true">
+// WhatsApp-style dots: someone is speaking or thinking. Visual only: the status line below the feed announces it.
+const Typing = ({ who }: { who: "you" | "nischay" }) => (
+  <div className={`card ${who} typing`} aria-hidden="true">
+    <span className="dots">
       <i />
       <i />
       <i />
@@ -49,7 +49,7 @@ export default function Home() {
 
   useEffect(() => {
     feed.current?.scrollTo({ top: feed.current.scrollHeight });
-  }, [s.cards, s.listening, s.busy]);
+  }, [s.cards, s.talking, s.busy]);
 
   const restart = () => {
     session.current?.restart();
@@ -127,9 +127,13 @@ export default function Home() {
               )}
             </div>
           ))}
-          {s.listening && <Typing who="you" label={s.ui.listening} />}
-          {s.busy && <Typing who="nischay" label={s.ui.thinking} />}
+          {s.talking && <Typing who="you" />}
+          {s.busy && <Typing who="nischay" />}
         </div>
+        {/* always mounted, so screen readers announce the text changing (a region added already filled often isn't read) */}
+        <p className="sr-only" role="status">
+          {s.listening ? s.ui.listening : s.busy ? s.ui.thinking : ""}
+        </p>
 
         <div className="actions">
           {s.phase === "confirm" && !s.busy && (

@@ -298,6 +298,7 @@ ${ui.greeting}`;
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
     listening: false,
+    talking: false,
     speaking: false,
     busy: false,
     voiceLoading: null,
@@ -617,7 +618,10 @@ Improve: ${s.improve}`, english: true });
         const now = Date.now();
         if (level >= SPEECH_LEVEL) {
           loudMs += 50;
-          if (loudMs >= SPEECH_MS) heardSpeech = true;
+          if (loudMs >= SPEECH_MS && !heardSpeech) {
+            heardSpeech = true;
+            set({ talking: true });
+          }
           quietSince = now;
         } else if (!heardSpeech && now - quietSince >= GAP_MS) {
           loudMs = 0;
@@ -658,7 +662,7 @@ Improve: ${s.improve}`, english: true });
           if (stopped) recorder.stop();
           else {
             opened = true;
-            set({ listening: true });
+            set({ listening: true, talking: !auto });
           }
         })
       ).catch(() => {
@@ -678,10 +682,10 @@ Improve: ${s.improve}`, english: true });
           if (recorder?.state === "recording") recorder.stop();
         }
       };
-      if (!canRecord) set({ listening: true });
+      if (!canRecord) set({ listening: true, talking: !auto });
       Promise.all([speechDone, audio]).then(async ([, rec]) => {
         mic2 = null;
-        set({ listening: false });
+        set({ listening: false, talking: false });
         if (myEpoch !== epoch) return;
         if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
@@ -832,6 +836,7 @@ Improve: ${s.improve}`, english: true });
   .card p { margin: 0; }
   .nischay { background: #f6f5f1; align-self: flex-start; }
   .you { background: #eef4ff; align-self: flex-end; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
   .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .3; animation: dot 1.2s infinite ease-in-out; }
   .dots i:nth-child(2) { animation-delay: .2s; }
@@ -867,12 +872,14 @@ Improve: ${s.improve}`, english: true });
     <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
+  <p class="sr-only" role="status"></p>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
 </section>`;
   var $ = (sel) => root.querySelector(sel);
   var panel = $(".panel");
   var feed = $(".feed");
+  var status = $("[role=status]");
   var actions = $(".actions");
   var mic = $(".mic");
   var languageSelect = $("#language");
@@ -882,9 +889,9 @@ Improve: ${s.improve}`, english: true });
   languageSelect.onchange = () => session.setLanguage(languageSelect.value);
   var handsFree = $("#hands-free");
   handsFree.onchange = () => session.setHandsFree(handsFree.checked);
-  function cardEl(c, s, extra = "") {
+  function cardEl(c, s) {
     const el = document.createElement("div");
-    el.className = `card ${c.who} ${extra}`;
+    el.className = `card ${c.who}`;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
     if (c.speak) {
@@ -896,12 +903,10 @@ Improve: ${s.improve}`, english: true });
     }
     return el;
   }
-  function typingEl(who, label) {
+  function typingEl(who) {
     const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
-    el.setAttribute("role", "status");
-    el.setAttribute("aria-label", label);
+    el.setAttribute("aria-hidden", "true");
     const dots = Object.assign(document.createElement("span"), { className: "dots" });
-    dots.setAttribute("aria-hidden", "true");
     dots.append(...[0, 1, 2].map(() => document.createElement("i")));
     el.append(dots);
     return el;
@@ -923,9 +928,10 @@ Improve: ${s.improve}`, english: true });
     );
     feed.replaceChildren(
       ...s.cards.map((c) => cardEl(c, s)),
-      ...s.listening ? [typingEl("you", s.ui.listening)] : [],
-      ...s.busy ? [typingEl("nischay", s.ui.thinking)] : []
+      ...s.talking ? [typingEl("you")] : [],
+      ...s.busy ? [typingEl("nischay")] : []
     );
+    status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
     feed.scrollTop = feed.scrollHeight;
     actions.replaceChildren(
       ...s.phase === "confirm" && !s.busy ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)] : [],

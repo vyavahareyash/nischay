@@ -93,7 +93,8 @@ async function holdSpace(page: Page) {
   await expect(panel.getByText("Problem samajh aaya?")).toBeVisible();
   await page.keyboard.down("Space");
   await expect(panel.locator(".mic.on")).toBeVisible(); // mic actually recording
-  await expect(panel.getByRole("status", { name: "Sun raha hoon…" })).toBeVisible(); // typing dots, not live text (#40)
+  await expect(panel.locator(".card.you.typing")).toBeVisible(); // typing dots, not live text (#40)
+  await expect(panel.getByRole("status")).toHaveText("Sun raha hoon…"); // what a screen reader hears
   await page.waitForTimeout(800);
   await page.keyboard.up("Space");
 }

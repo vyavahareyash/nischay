@@ -50,7 +50,10 @@ export function greetingCard(ui: Ui, problem?: Problem): Card {
 export type State = {
   cards: Card[];
   phase: Phase;
-  listening: boolean; // shown as a typing bubble, never as live text: interim transcripts rewrite themselves (#40)
+  listening: boolean; // the mic is open
+  // The Student is talking (hold-to-talk: while held; Hands-free: once speech is heard). Shown as typing dots,
+  // never as live text: interim transcripts rewrite themselves (#40).
+  talking: boolean;
   speaking: boolean; // Nischay's voice is playing or being fetched: the mic stays closed
   busy: boolean;
   voiceLoading: string | null;
@@ -88,6 +91,7 @@ const freshState = (language: Language, problem?: Problem, handsFree = true): St
   cards: [greetingCard(uiFor(language), problem)],
   phase: "explain",
   listening: false,
+  talking: false,
   speaking: false,
   busy: false,
   voiceLoading: null,
@@ -495,7 +499,10 @@ export function createSession(host: Host) {
       const now = Date.now();
       if (level >= SPEECH_LEVEL) {
         loudMs += 50;
-        if (loudMs >= SPEECH_MS) heardSpeech = true; // a keystroke or a cough isn't a turn
+        if (loudMs >= SPEECH_MS && !heardSpeech) {
+          heardSpeech = true; // a keystroke or a cough isn't a turn
+          set({ talking: true });
+        }
         quietSince = now;
       } else if (!heardSpeech && now - quietSince >= GAP_MS) {
         loudMs = 0; // separate clicks don't add up to speech; gaps between words are shorter than this
@@ -542,7 +549,7 @@ export function createSession(host: Host) {
                 if (stopped) recorder.stop(); // released before the mic opened
                 else {
                   opened = true;
-                  set({ listening: true }); // only now, so the Student doesn't start talking into a closed mic
+                  set({ listening: true, talking: !auto }); // only now, so the Student doesn't start talking into a closed mic
                 }
               }),
           )
@@ -565,11 +572,11 @@ export function createSession(host: Host) {
         if (recorder?.state === "recording") recorder.stop();
       },
     };
-    if (!canRecord) set({ listening: true });
+    if (!canRecord) set({ listening: true, talking: !auto });
 
     Promise.all([speechDone, audio]).then(async ([, rec]) => {
       mic = null;
-      set({ listening: false });
+      set({ listening: false, talking: false });
       if (myEpoch !== epoch) return; // Start over, a new language or Problem, or Hands-free off: drop the clip
       // Hands-free heard nothing: listen again after the time limit; a tap to stop just stops.
       // A meter that never ran (peak Infinity) can't tell, so that clip goes on as a hold would.

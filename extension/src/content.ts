@@ -95,6 +95,7 @@ root.innerHTML = `
   .card p { margin: 0; }
   .nischay { background: #f6f5f1; align-self: flex-start; }
   .you { background: #eef4ff; align-self: flex-end; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
   .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .3; animation: dot 1.2s infinite ease-in-out; }
   .dots i:nth-child(2) { animation-delay: .2s; }
@@ -130,6 +131,7 @@ root.innerHTML = `
     <button id="restart"></button><button id="min" aria-label="Minimise">–</button></header>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
+  <p class="sr-only" role="status"></p>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
 </section>`;
@@ -137,6 +139,7 @@ root.innerHTML = `
 const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
 const panel = $<HTMLElement>(".panel");
 const feed = $<HTMLElement>(".feed");
+const status = $<HTMLElement>("[role=status]"); // always mounted, so screen readers announce its text changing
 const actions = $<HTMLElement>(".actions");
 const mic = $<HTMLButtonElement>(".mic");
 
@@ -148,9 +151,9 @@ languageSelect.onchange = () => session.setLanguage(languageSelect.value as Lang
 const handsFree = $<HTMLInputElement>("#hands-free");
 handsFree.onchange = () => session.setHandsFree(handsFree.checked);
 
-function cardEl(c: Card, s: State, extra = "") {
+function cardEl(c: Card, s: State) {
   const el = document.createElement("div");
-  el.className = `card ${c.who} ${extra}`;
+  el.className = `card ${c.who}`;
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
   if (c.speak) {
@@ -163,13 +166,11 @@ function cardEl(c: Card, s: State, extra = "") {
   return el;
 }
 
-// WhatsApp-style dots instead of live text, which rewrites itself (#40). The label is what a screen reader hears.
-function typingEl(who: Card["who"], label: string) {
+// WhatsApp-style dots instead of live text, which rewrites itself (#40). Visual only: the status line announces it.
+function typingEl(who: Card["who"]) {
   const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
-  el.setAttribute("role", "status");
-  el.setAttribute("aria-label", label);
+  el.setAttribute("aria-hidden", "true");
   const dots = Object.assign(document.createElement("span"), { className: "dots" });
-  dots.setAttribute("aria-hidden", "true");
   dots.append(...[0, 1, 2].map(() => document.createElement("i")));
   el.append(dots);
   return el;
@@ -193,9 +194,10 @@ function render(s: State) {
   );
   feed.replaceChildren(
     ...s.cards.map((c) => cardEl(c, s)),
-    ...(s.listening ? [typingEl("you", s.ui.listening)] : []),
-    ...(s.busy ? [typingEl("nischay", s.ui.thinking)] : []),
+    ...(s.talking ? [typingEl("you")] : []),
+    ...(s.busy ? [typingEl("nischay")] : []),
   );
+  status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
   feed.scrollTop = feed.scrollHeight;
   actions.replaceChildren(
     ...(s.phase === "confirm" && !s.busy

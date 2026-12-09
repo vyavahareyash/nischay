@@ -485,6 +485,8 @@ test("Hands-free: speech then silence sends one clip with no key press", async (
   expect(clips).toHaveLength(1);
   expect(sent[0].transcript).toBe("Student: main ek hash map banaunga");
   await expect(page.locator(".mic.on")).toBeVisible(); // listening again after the reply
+  await expect(page.locator(".card.you.typing")).toHaveCount(0); // mic open but the Student is silent: no dots
+  await expect(page.getByRole("status")).toHaveText(uiFor("hinglish").listening); // screen readers still hear it
 });
 
 test("Hands-free: a short pause does not end the turn", async ({ page }) => {
@@ -784,7 +786,7 @@ test("Hands-free: a reply that arrives after Start over is not spoken and doesn'
   const spoken = await recordSpeaks(page);
   await openHandsFree(page);
 
-  await expect(page.getByRole("status", { name: uiFor("hinglish").thinking })).toBeVisible({ timeout: 5000 }); // coach call in flight
+  await expect(page.getByRole("status")).toHaveText(uiFor("hinglish").thinking, { timeout: 5000 }); // coach call in flight
   await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
   release();
   await page.waitForTimeout(1500);
@@ -806,17 +808,20 @@ test("typing indicators: dots while the Student speaks and while Nischay replies
 
   await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("mane ek has map"));
   await page.keyboard.down("Space");
-  await expect(page.getByRole("status", { name: ui.listening })).toBeVisible();
+  await expect(page.locator(".card.you.typing")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText(ui.listening);
   await page.waitForTimeout(500); // the browser's interim guess has arrived by now
   await expect(page.getByText(/mane ek has map/)).toHaveCount(0);
   await page.keyboard.up("Space");
 
-  await expect(page.getByRole("status", { name: ui.thinking })).toBeVisible(); // coach call held
-  await expect(page.getByRole("status", { name: ui.listening })).toHaveCount(0);
+  await expect(page.locator(".card.nischay.typing")).toBeVisible(); // coach call held
+  await expect(page.getByRole("status")).toHaveText(ui.thinking);
+  await expect(page.locator(".card.you.typing")).toHaveCount(0);
   await expect(page.locator(".card.you")).toHaveText(["main ek hash map banaunga"]);
   release();
   await expect(page.getByText(QUESTION.message)).toBeVisible();
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.locator(".typing")).toHaveCount(0);
+  await expect(page.getByRole("status")).toHaveText("");
 });
 
 test("typing indicators: the dots hold still for reduced motion", async ({ page }) => {
@@ -824,7 +829,7 @@ test("typing indicators: the dots hold still for reduced motion", async ({ page 
   await fakeMic(page, "tone");
   await page.goto("/");
   await page.keyboard.down("Space");
-  const dot = page.getByRole("status", { name: uiFor("hinglish").listening }).locator("i").first();
+  const dot = page.locator(".card.you.typing i").first();
   expect(await dot.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await page.keyboard.up("Space");
 });

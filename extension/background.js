@@ -272,6 +272,7 @@ ${ui.greeting}`;
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
     listening: false,
+    talking: false,
     speaking: false,
     busy: false,
     voiceLoading: null,

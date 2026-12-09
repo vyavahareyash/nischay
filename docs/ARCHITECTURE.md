@@ -37,7 +37,7 @@ flowchart LR
   Sarvam --> SarvamAPI["Sarvam API"]
 ```
 
-While the mic is held, the audio is recorded and browser recognition runs in the background as a fallback transcript; the mic button turns "on" only once recording has actually started. The feed shows typing dots on the Student's side while listening, and on Nischay's side while the transcript or the coach reply is pending. Interim text is never shown, because it rewrites itself as the Student speaks (#40). On release:
+While the mic is held, the audio is recorded and browser recognition runs in the background as a fallback transcript; the mic button turns "on" only once recording has actually started. The feed shows typing dots on the Student's side while they talk (hold-to-talk: while held; Hands-free: once speech is heard, not while the mic waits in silence), and on Nischay's side while the transcript or the coach reply is pending. Interim text is never shown, because it rewrites itself as the Student speaks (#40). The dots are hidden from screen readers. A hidden status line that is always on the page says "listening" or "thinking" instead. On release:
 
 - **Silence and taps are never sent.** A hold under 300 ms, or a clip whose peak loudness stays under room-noise level, is not sent (Sarvam bills per second). The Student gets one friendly line ("hold the mic while speaking" or "speak a little closer"), not an error.
 - Otherwise the transcript (Sarvam, else Gemini) becomes the Student's words. If there is no key, both fail, or nothing is heard, the browser's transcript is used instead; a failure shows one soft note per session and is logged to the console.
