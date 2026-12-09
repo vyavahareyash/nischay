@@ -32,11 +32,15 @@ export const geminiCost = (u: (Usage & { totalTokenCount?: number }) | undefined
 export const sttCost = (seconds: number): Cost => ({ provider: "sarvam", units: seconds, inr: sttInr(seconds) });
 export const ttsCost = (chars: number): Cost => ({ provider: "sarvam", units: chars, inr: ttsInr(chars) });
 
+// The install ID: a header, or `?install=` on /api/listen (a browser WebSocket can't set headers).
+export const installOf = (req: Request) =>
+  req.headers.get("x-nischay-install") ?? new URL(req.url).searchParams.get("install");
+
 // One JSON line per call, totalled from the Vercel logs (filter "cost", group by install).
 export function logCost(route: string, req: Request, cost: Cost | undefined) {
   if (!cost) return;
   try {
-    console.log(JSON.stringify({ cost: { route, ...cost, install: req.headers.get("x-nischay-install") } }));
+    console.log(JSON.stringify({ cost: { route, ...cost, install: installOf(req) } }));
   } catch {
     // a cost line must never break a reply
   }

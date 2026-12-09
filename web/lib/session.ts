@@ -74,7 +74,11 @@ export type Api = {
   coach(body: object): Promise<Reply>;
   transcribe(audio: Blob, language: Language, seconds: number): Promise<Reply>;
   speak(text: string, language: Language): Promise<Blob | null>;
+  // Real-time speech-to-text (ADR 0012 stage 2): stream 16 kHz PCM, get live captions and Sarvam's end of turn.
+  // error: the socket failed or is switched off; Hands-free goes on over HTTP.
+  listen?(language: Language, on: Listener): { send(pcm: Int16Array): void; close(): void };
 };
+export type Listener = { partial(text: string): void; final(text: string): void; error(): void };
 
 export type Host = {
   api: Api;
@@ -104,6 +108,7 @@ const LANGUAGE_KEY = "nischay.language";
 const HANDS_FREE_KEY = "nischay.handsFree";
 
 export const SILENCE_MS = 1200; // Hands-free: this much quiet after speech ends the turn (shorter pauses don't)
+const REALTIME_GRACE_MS = 1500; // with real-time STT Sarvam ends the turn; the meter waits this much longer as a safety net
 const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech…
 const GAP_MS = 300; // …if no quiet stretch this long breaks it up
 
@@ -141,16 +146,69 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     });
     return r.ok ? r.blob() : null;
   },
+  listen(language, on) {
+    const url = new URL(`${base}/api/listen`, globalThis.location?.href);
+    url.protocol = url.protocol.replace("http", "ws");
+    url.search = new URLSearchParams({ language, install: headers["X-Nischay-Install"] ?? "" }).toString();
+    const ws = new WebSocket(url);
+    const early: Int16Array[] = []; // audio from before the socket opened: the start of the sentence
+    let closed = false;
+    ws.onopen = () => early.splice(0).forEach((pcm) => ws.send(pcm));
+    ws.onmessage = (e) => {
+      try {
+        const m = JSON.parse(e.data);
+        if (m.event === "transcript.partial") on.partial(m.text ?? "");
+        else if (m.event === "transcript.final") on.final(m.text ?? "");
+        else if (m.event === "error" && m.is_fatal) ws.close();
+      } catch {} // not JSON: ignore
+    };
+    ws.onclose = ws.onerror = () => {
+      if (!closed) on.error();
+      closed = true;
+    };
+    return {
+      send(pcm) {
+        if (ws.readyState === WebSocket.OPEN) ws.send(pcm);
+        else if (ws.readyState === WebSocket.CONNECTING) early.push(pcm);
+      },
+      close() {
+        closed = true;
+        ws.close();
+      },
+    };
+  },
 });
 
 // Tracks the loudest moment of a mic stream; call the returned function to stop and read it.
 // onLevel gets the loudness every 50 ms (Hands-free turn detection).
 // If the audio graph can't run (suspended context), returns Infinity so the clip is never wrongly skipped.
-function meter(stream: MediaStream, onLevel?: (level: number) => void): () => number {
+// onPcm gets the mic as 16 kHz 16-bit mono (real-time speech-to-text).
+function meter(stream: MediaStream, onLevel?: (level: number) => void, onPcm?: (pcm: Int16Array) => void): () => number {
   const ctx = new AudioContext();
   ctx.resume().catch(() => {}); // Hands-free opens the mic without a click
   const analyser = ctx.createAnalyser();
-  ctx.createMediaStreamSource(stream).connect(analyser);
+  const source = ctx.createMediaStreamSource(stream);
+  source.connect(analyser);
+  if (onPcm) {
+    // shortcut: ScriptProcessor is deprecated, but an AudioWorklet needs a module URL that LeetCode's page rules may block
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    const ratio = ctx.sampleRate / 16000;
+    proc.onaudioprocess = (e) => {
+      const input = e.inputBuffer.getChannelData(0);
+      const out = new Int16Array(Math.floor(input.length / ratio));
+      for (let i = 0; i < out.length; i++) {
+        // average each window down to one sample, so 48 kHz highs don't fold into the speech band
+        const from = Math.floor(i * ratio);
+        const to = Math.min(Math.floor((i + 1) * ratio), input.length);
+        let sum = 0;
+        for (let j = from; j < to; j++) sum += input[j];
+        out[i] = Math.max(-1, Math.min(1, sum / (to - from || 1))) * 0x7fff;
+      }
+      onPcm(out);
+    };
+    source.connect(proc);
+    proc.connect(ctx.destination); // Chrome runs a ScriptProcessor only while it's connected; its output is silence
+  }
   const buf = new Float32Array(analyser.fftSize);
   let peak = 0;
   const timer = setInterval(() => {
@@ -219,6 +277,8 @@ export function createSession(host: Host) {
   // A reply arriving after it's cleared is shown, but not spoken, and doesn't reopen the mic.
   let looping = false;
   let disposed = false;
+  // shortcut: one socket failure turns real-time STT off for the session (no retry); reload to try again
+  let realtime = true;
 
   const set = (patch: Partial<State>) => {
     state = { ...state, ...patch };
@@ -493,6 +553,30 @@ export function createSession(host: Host) {
     let loudMs = 0;
     let quietSince = 0;
     let timedOut = false;
+    // Hands-free with real-time STT: Sarvam's captions replace the browser's, and its final transcript ends the turn
+    let rtText = "";
+    let rtCaptions = false;
+    const rt =
+      auto && realtime && host.api.listen
+        ? host.api.listen(state.language, {
+            partial(t) {
+              if (!t || stopped) return;
+              rtCaptions = true;
+              set({ live: t });
+            },
+            final(t) {
+              if (!t.trim() || stopped) return; // noise: keep listening
+              rtText = t.trim();
+              chime();
+              mic?.stop();
+            },
+            error() {
+              realtime = false;
+              rtDown = true;
+            },
+          })
+        : null;
+    let rtDown = !rt;
     const onLevel = (level: number) => {
       const now = Date.now();
       if (level >= SPEECH_LEVEL) {
@@ -501,7 +585,7 @@ export function createSession(host: Host) {
         quietSince = now;
       } else if (!heardSpeech && now - quietSince >= GAP_MS) {
         loudMs = 0; // separate clicks don't add up to speech; gaps between words are shorter than this
-      } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
+      } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS + (rtDown ? 0 : REALTIME_GRACE_MS)) {
         chime();
         mic?.stop();
       }
@@ -515,7 +599,7 @@ export function createSession(host: Host) {
       speech.interimResults = true;
       speech.onresult = (e: any) => {
         heard = Array.from(e.results as ArrayLike<{ 0: { transcript: string } }>, (x) => x[0].transcript).join(" ");
-        set({ live: heard });
+        if (!rtCaptions) set({ live: heard });
       };
       speech.onerror = (e: any) => {
         if (e.error === "not-allowed") denied = true;
@@ -532,7 +616,7 @@ export function createSession(host: Host) {
               new Promise<{ blob: Blob; peak: number; seconds: number }>((resolve) => {
                 const chunks: Blob[] = [];
                 const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
-                const loudness = meter(stream, auto ? onLevel : undefined);
+                const loudness = meter(stream, auto ? onLevel : undefined, rt ? (pcm) => rtDown || rt.send(pcm) : undefined);
                 recorder = new MediaRecorder(stream);
                 recorder.ondataavailable = (e) => chunks.push(e.data);
                 recorder.onstop = () => {
@@ -564,6 +648,7 @@ export function createSession(host: Host) {
         if (stopped) return;
         stopped = true;
         clearTimeout(limit);
+        rt?.close();
         speech?.stop();
         if (recorder?.state === "recording") recorder.stop();
       },
@@ -576,12 +661,12 @@ export function createSession(host: Host) {
       if (myEpoch !== epoch) return; // Start over, a new language or Problem, or Hands-free off: drop the clip
       // Hands-free heard nothing: listen again after the time limit; a tap to stop just stops.
       // A meter that never ran (peak Infinity) can't tell, so that clip goes on as a hold would.
-      if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : undefined;
+      if (auto && !rtText && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : undefined;
       // a tap, or released before the mic opened: either way nothing usable was recorded
       const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied));
-      // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
-      const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-      const text = (worthSending ? await transcribe(rec!.blob, rec!.seconds) : null) ?? heard.trim();
+      // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere. A real-time transcript is already paid for.
+      const worthSending = !rtText && !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
+      const text = rtText || ((worthSending ? await transcribe(rec!.blob, rec!.seconds) : null) ?? heard.trim());
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
       if (text) await hear(text);
       else if (denied) return add({ who: "error", text: state.ui.micDenied });

@@ -20,9 +20,11 @@
     "@google/genai": "^3.6.1",
     "@monaco-editor/react": "^4.7.0",
     "@vercel/firewall": "^1.2.6",
+    "@vercel/functions": "^3.12.2",
     "next": "15.5.29",
     "react": "19.1.0",
-    "react-dom": "19.1.0"
+    "react-dom": "19.1.0",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
@@ -30,6 +32,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.29",

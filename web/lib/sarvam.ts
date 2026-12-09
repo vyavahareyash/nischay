@@ -31,6 +31,20 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string)
   }
 }
 
+// Real-time speech-to-text (ADR 0012 stage 2): 16 kHz 16-bit mono PCM in, partial and final transcripts out.
+// Sarvam's voice detection ends the turn after the same quiet as the loudness meter (SILENCE_MS in session.ts).
+export const realtimeUrl = (language: unknown) =>
+  "wss://api.sarvam.ai/speech-to-text-realtime/ws?" +
+  new URLSearchParams({
+    model: "saaras:v4",
+    mode: "translit", // final transcript in Roman script, like the HTTP route
+    language_code: isLanguage(language) ? LANGUAGES[language].stt : "en-IN",
+    encoding: "linear16",
+    sample_rate: "16000",
+    silence_duration_ms: "1200",
+    keyterms: JSON.stringify(DSA_TERMS),
+  });
+
 // On success `audio` is base64 MP3; otherwise `data` holds the error.
 // Voice code: the Language Mix's (hi-IN for Hinglish), en-IN for English cards or an unknown language (LATENCY.md).
 export async function speak(t: string, language: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {

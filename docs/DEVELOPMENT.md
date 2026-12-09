@@ -24,6 +24,7 @@ npm run dev            # reads the repo-root .env
 | `GEMINI_API_KEY` | Gemini API key (free tier works) |
 | `GEMINI_MODEL` | Model name, default `gemini-3.5-flash-lite` |
 | `SARVAM_API_KEY` | Sarvam key: speech-to-text and voice built for Indian languages (optional; without it Gemini does both, [ADR 0009](adr/0009-gemini-voice-without-sarvam.md)) |
+| `NISCHAY_REALTIME` | `1` turns on real-time Sarvam speech-to-text over `/api/listen` (live captions, Sarvam ends the turn). Needs Vercel or `vc dev`; `next dev` falls back to plain Hands-free |
 
 ## Extension
 

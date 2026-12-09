@@ -99,6 +99,8 @@ Each route logs one JSON line per provider call: `{"cost":{"route","provider","u
 
 `POST /api/transcribe`: multipart fields `audio` (≤ 5 MB), optional `language` (a Language Mix key, sent as a hint) and `seconds` (the clip length the session measured, clamped to 0–30; it only prices the call) → `{ transcript, language }` (`language` is `null` from Gemini). `503` no Sarvam or Gemini key, `400` bad input, `502` provider failure. The page treats any non-200 as "use the browser transcript".
 
+`GET /api/listen` (WebSocket, only with `NISCHAY_REALTIME=1` and a Sarvam key, else `404`): query `language`, `install`. Binary frames of 16 kHz 16-bit mono PCM in; Sarvam's real-time events out (`transcript.partial`, `transcript.final`, …). Text frames from the page are ignored, so it can't send Sarvam commands on our key. One socket per Hands-free turn, capped at 30 s of audio; the cost is logged from the bytes relayed. Runs only on Vercel or `vc dev`. In Hands-free the session streams to it when it can: partials become the live caption and a final ends the turn instead of `/api/transcribe`. On any socket failure it falls back to loudness-based Hands-free for the rest of the session ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md) stage 2). In the extension the background worker holds the socket.
+
 `POST /api/speak`: `{ text }` (≤ 800 chars) → `audio/mpeg` (Sarvam) or `audio/wav` (Gemini). Same error codes. Voice plays only when the Student taps the listen button on a card; the page caches audio per text in memory, so replays are free, and uses the browser voice on any failure.
 
 `POST /api/coach`

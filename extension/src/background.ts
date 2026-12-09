@@ -37,6 +37,33 @@ chrome.runtime.onMessage.addListener((msg: any, _sender: unknown, reply: (r: obj
   return true; // reply asynchronously
 });
 
+// Real-time speech-to-text: one port per Hands-free turn; the first message names the language, the rest carry PCM.
+// The socket failing disconnects the port, which the panel treats as "fall back to HTTP".
+chrome.runtime.onConnect.addListener((port: any) => {
+  if (port.name !== "listen") return;
+  let rt: Promise<ReturnType<NonNullable<ReturnType<typeof fetchApi>["listen"]>>> | undefined;
+  let closed = false;
+  const end = () => {
+    if (!closed) port.disconnect();
+    closed = true;
+  };
+  port.onMessage.addListener((m: { language?: any; pcm?: number[] }) => {
+    if (m.language)
+      rt = installId().then((id) =>
+        fetchApi(API_BASE, { "X-Nischay-Install": id }).listen!(m.language, {
+          partial: (t) => !closed && port.postMessage({ partial: t }),
+          final: (t) => !closed && port.postMessage({ final: t }),
+          error: end,
+        }),
+      );
+    else if (m.pcm) rt?.then((s) => s.send(Int16Array.from(m.pcm!)));
+  });
+  port.onDisconnect.addListener(() => {
+    closed = true;
+    rt?.then((s) => s.close());
+  });
+});
+
 async function handle(msg: any) {
   const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId() });
   if (msg.type === "coach") return api.coach(msg.body);

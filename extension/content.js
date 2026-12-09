@@ -310,6 +310,7 @@ ${ui.greeting}`;
   var LANGUAGE_KEY = "nischay.language";
   var HANDS_FREE_KEY = "nischay.handsFree";
   var SILENCE_MS = 1200;
+  var REALTIME_GRACE_MS = 1500;
   var SPEECH_MS = 250;
   var GAP_MS = 300;
   var MAX_UTTERANCE_MS = 28e3;
@@ -318,12 +319,31 @@ ${ui.greeting}`;
   var MAX_GAP_QUESTIONS = 2;
   var PASS_SCORE = 4;
   var MAX_ATTEMPTS = 3;
-  function meter(stream, onLevel) {
+  function meter(stream, onLevel, onPcm) {
     const ctx = new AudioContext();
     ctx.resume().catch(() => {
     });
     const analyser = ctx.createAnalyser();
-    ctx.createMediaStreamSource(stream).connect(analyser);
+    const source = ctx.createMediaStreamSource(stream);
+    source.connect(analyser);
+    if (onPcm) {
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      const ratio = ctx.sampleRate / 16e3;
+      proc.onaudioprocess = (e) => {
+        const input = e.inputBuffer.getChannelData(0);
+        const out = new Int16Array(Math.floor(input.length / ratio));
+        for (let i = 0; i < out.length; i++) {
+          const from = Math.floor(i * ratio);
+          const to = Math.min(Math.floor((i + 1) * ratio), input.length);
+          let sum = 0;
+          for (let j = from; j < to; j++) sum += input[j];
+          out[i] = Math.max(-1, Math.min(1, sum / (to - from || 1))) * 32767;
+        }
+        onPcm(out);
+      };
+      source.connect(proc);
+      proc.connect(ctx.destination);
+    }
     const buf = new Float32Array(analyser.fftSize);
     let peak = 0;
     const timer = setInterval(() => {
@@ -383,6 +403,7 @@ ${ui.greeting}`;
     let epoch = 0;
     let looping = false;
     let disposed = false;
+    let realtime = true;
     const set = (patch) => {
       state = { ...state, ...patch };
       host2.onChange(state);
@@ -614,6 +635,26 @@ Improve: ${s.improve}`, english: true });
       let loudMs = 0;
       let quietSince = 0;
       let timedOut = false;
+      let rtText = "";
+      let rtCaptions = false;
+      const rt = auto && realtime && host2.api.listen ? host2.api.listen(state.language, {
+        partial(t) {
+          if (!t || stopped) return;
+          rtCaptions = true;
+          set({ live: t });
+        },
+        final(t) {
+          if (!t.trim() || stopped) return;
+          rtText = t.trim();
+          chime();
+          mic2?.stop();
+        },
+        error() {
+          realtime = false;
+          rtDown = true;
+        }
+      }) : null;
+      let rtDown = !rt;
       const onLevel = (level) => {
         const now = Date.now();
         if (level >= SPEECH_LEVEL) {
@@ -622,7 +663,7 @@ Improve: ${s.improve}`, english: true });
           quietSince = now;
         } else if (!heardSpeech && now - quietSince >= GAP_MS) {
           loudMs = 0;
-        } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
+        } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS + (rtDown ? 0 : REALTIME_GRACE_MS)) {
           chime();
           mic2?.stop();
         }
@@ -635,7 +676,7 @@ Improve: ${s.improve}`, english: true });
         speech.interimResults = true;
         speech.onresult = (e) => {
           heard = Array.from(e.results, (x) => x[0].transcript).join(" ");
-          set({ live: heard });
+          if (!rtCaptions) set({ live: heard });
         };
         speech.onerror = (e) => {
           if (e.error === "not-allowed") denied = true;
@@ -647,7 +688,7 @@ Improve: ${s.improve}`, english: true });
         (stream) => new Promise((resolve) => {
           const chunks = [];
           const startedAt = Date.now();
-          const loudness = meter(stream, auto ? onLevel : void 0);
+          const loudness = meter(stream, auto ? onLevel : void 0, rt ? (pcm) => rtDown || rt.send(pcm) : void 0);
           recorder = new MediaRecorder(stream);
           recorder.ondataavailable = (e) => chunks.push(e.data);
           recorder.onstop = () => {
@@ -676,6 +717,7 @@ Improve: ${s.improve}`, english: true });
           if (stopped) return;
           stopped = true;
           clearTimeout(limit);
+          rt?.close();
           speech?.stop();
           if (recorder?.state === "recording") recorder.stop();
         }
@@ -685,10 +727,10 @@ Improve: ${s.improve}`, english: true });
         mic2 = null;
         set({ listening: false, live: "" });
         if (myEpoch !== epoch) return;
-        if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
+        if (auto && !rtText && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
-        const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-        const text = (worthSending ? await transcribe(rec.blob, rec.seconds) : null) ?? heard.trim();
+        const worthSending = !rtText && !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
+        const text = rtText || ((worthSending ? await transcribe(rec.blob, rec.seconds) : null) ?? heard.trim());
         if (myEpoch !== epoch) return;
         if (text) await hear(text);
         else if (denied) return add({ who: "error", text: state.ui.micDenied });
@@ -780,6 +822,26 @@ Improve: ${s.improve}`, english: true });
     speak: async (text, language) => {
       const r = await send({ type: "speak", text, language });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
+    },
+    // The background worker holds the socket: LeetCode's page rules may block it here. PCM crosses the port as numbers.
+    listen: (language, on) => {
+      const port = chrome.runtime.connect({ name: "listen" });
+      let closed = false;
+      port.onMessage.addListener(
+        (m) => m.final !== void 0 ? on.final(m.final) : on.partial(m.partial ?? "")
+      );
+      port.onDisconnect.addListener(() => {
+        if (!closed) on.error();
+        closed = true;
+      });
+      port.postMessage({ language });
+      return {
+        send: (pcm) => closed || port.postMessage({ pcm: Array.from(pcm) }),
+        close: () => {
+          closed = true;
+          port.disconnect();
+        }
+      };
     }
   };
   var site = (() => {

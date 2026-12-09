@@ -305,6 +305,38 @@ ${ui.greeting}`;
         body: JSON.stringify({ text, language })
       });
       return r.ok ? r.blob() : null;
+    },
+    listen(language, on) {
+      const url = new URL(`${base}/api/listen`, globalThis.location?.href);
+      url.protocol = url.protocol.replace("http", "ws");
+      url.search = new URLSearchParams({ language, install: headers["X-Nischay-Install"] ?? "" }).toString();
+      const ws = new WebSocket(url);
+      const early = [];
+      let closed = false;
+      ws.onopen = () => early.splice(0).forEach((pcm) => ws.send(pcm));
+      ws.onmessage = (e) => {
+        try {
+          const m = JSON.parse(e.data);
+          if (m.event === "transcript.partial") on.partial(m.text ?? "");
+          else if (m.event === "transcript.final") on.final(m.text ?? "");
+          else if (m.event === "error" && m.is_fatal) ws.close();
+        } catch {
+        }
+      };
+      ws.onclose = ws.onerror = () => {
+        if (!closed) on.error();
+        closed = true;
+      };
+      return {
+        send(pcm) {
+          if (ws.readyState === WebSocket.OPEN) ws.send(pcm);
+          else if (ws.readyState === WebSocket.CONNECTING) early.push(pcm);
+        },
+        close() {
+          closed = true;
+          ws.close();
+        }
+      };
     }
   });
 
@@ -332,6 +364,30 @@ ${ui.greeting}`;
   chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
     handle(msg).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
     return true;
+  });
+  chrome.runtime.onConnect.addListener((port) => {
+    if (port.name !== "listen") return;
+    let rt;
+    let closed = false;
+    const end = () => {
+      if (!closed) port.disconnect();
+      closed = true;
+    };
+    port.onMessage.addListener((m) => {
+      if (m.language)
+        rt = installId().then(
+          (id) => fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": id }).listen(m.language, {
+            partial: (t) => !closed && port.postMessage({ partial: t }),
+            final: (t) => !closed && port.postMessage({ final: t }),
+            error: end
+          })
+        );
+      else if (m.pcm) rt?.then((s) => s.send(Int16Array.from(m.pcm)));
+    });
+    port.onDisconnect.addListener(() => {
+      closed = true;
+      rt?.then((s) => s.close());
+    });
   });
   async function handle(msg) {
     const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId() });

@@ -784,3 +784,55 @@ test("Hands-free: a reply that arrives after Start over is not spoken and doesn'
   expect(spoken).toEqual([]);
   await expect(page.locator(".mic.on")).toHaveCount(0);
 });
+
+// Stands in for the browser WebSocket to /api/listen (Sarvam real-time STT behind our relay): sends a partial
+// once audio frames arrive, and the final transcript only when the test calls window.__finish().
+async function fakeRealtime(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__sockets = [];
+    const Real = WebSocket;
+    const Fake = class {
+      onopen?: () => void;
+      onmessage?: (e: { data: string }) => void;
+      onclose?: () => void;
+      onerror?: () => void;
+      readyState = 0;
+      frames = 0;
+      constructor(public url: string) {
+        (w.__sockets as string[]).push(url);
+        setTimeout(() => {
+          this.readyState = 1;
+          this.onopen?.();
+        }, 0);
+        w.__finish = () => this.onmessage?.({ data: JSON.stringify({ event: "transcript.final", text: "main ek hash map banaunga" }) });
+      }
+      send(pcm: unknown) {
+        if (!(pcm instanceof Int16Array)) throw new Error("audio must be 16-bit PCM");
+        if (++this.frames === 2) this.onmessage?.({ data: JSON.stringify({ event: "transcript.partial", text: "main ek hash" }) });
+      }
+      close() {
+        this.readyState = 3;
+      }
+    };
+    // Only the listen socket: Next's dev server keeps its own reload socket
+    w.WebSocket = new Proxy(Real, {
+      construct: (R, [url, protocols]) => (String(url).includes("/api/listen") ? new Fake(String(url)) : new R(url, protocols)),
+    });
+  });
+}
+
+test("Hands-free with real-time STT: live captions then one coach call", async ({ page }) => {
+  await fakeMic(page, "tone"); // never quiet: only Sarvam's end of turn can end it
+  await fakeRealtime(page);
+  const sent = await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".card.live")).toHaveText("main ek hash", { timeout: 5000 });
+  await page.evaluate(() => (window as unknown as { __finish(): void }).__finish());
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+  expect(sent.map((s) => s.transcript)).toEqual(["Student: main ek hash map banaunga"]);
+  expect(clips).toEqual([]); // the clip is not transcribed again over HTTP
+  expect(await page.evaluate(() => (window as unknown as { __sockets: string[] }).__sockets[0])).toMatch(/\/api\/listen\?.*language=hinglish/);
+});

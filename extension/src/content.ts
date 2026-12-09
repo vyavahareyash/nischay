@@ -24,6 +24,26 @@ const api: Api = {
     const r = await send({ type: "speak", text, language });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
   },
+  // The background worker holds the socket: LeetCode's page rules may block it here. PCM crosses the port as numbers.
+  listen: (language, on) => {
+    const port = chrome.runtime.connect({ name: "listen" });
+    let closed = false;
+    port.onMessage.addListener((m: { partial?: string; final?: string }) =>
+      m.final !== undefined ? on.final(m.final) : on.partial(m.partial ?? ""),
+    );
+    port.onDisconnect.addListener(() => {
+      if (!closed) on.error();
+      closed = true;
+    });
+    port.postMessage({ language });
+    return {
+      send: (pcm) => closed || port.postMessage({ pcm: Array.from(pcm) }),
+      close: () => {
+        closed = true;
+        port.disconnect();
+      },
+    };
+  },
 };
 
 // Per site: the title is cheap and read on every page change; the statement is read only when needed.
