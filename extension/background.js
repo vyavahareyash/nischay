@@ -282,13 +282,34 @@ ${ui.greeting}`;
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var fetchApi = (base = "", headers = {}) => ({
-    async coach(body) {
+    async coach(body, onSpeak) {
       const r = await fetch(`${base}/api/coach`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json", Accept: "application/x-ndjson" },
         body: JSON.stringify(body)
       });
-      return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+      let data = {};
+      const take = (line) => {
+        try {
+          const o = JSON.parse(line);
+          if (typeof o?.speak === "string" && Object.keys(o).length === 1) onSpeak?.(o.speak);
+          else data = o;
+        } catch {
+        }
+      };
+      const reader = r.body?.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      for (let done = !reader; !done; ) {
+        const chunk = await reader.read();
+        done = chunk.done;
+        const lines = (buf += dec.decode(chunk.value, { stream: !done })).split("\n");
+        buf = lines.pop();
+        lines.forEach(take);
+      }
+      take(buf);
+      if (r.ok && !Object.keys(data).length) data = { error: "reply cut off" };
+      return { ok: r.ok && !data?.error, status: r.status, data };
     },
     async transcribe(audio, language, seconds) {
       const body = new FormData();
@@ -329,13 +350,15 @@ ${ui.greeting}`;
     for (const b of bytes) s += String.fromCharCode(b);
     return `data:${blob.type || "audio/mpeg"};base64,${btoa(s)}`;
   };
-  chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
-    handle(msg).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
+  chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    handle(msg, sender.tab?.id).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
     return true;
   });
-  async function handle(msg) {
+  async function handle(msg, tab) {
     const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId() });
-    if (msg.type === "coach") return api.coach(msg.body);
+    if (msg.type === "coach")
+      return api.coach(msg.body, (text) => tab !== void 0 && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {
+      }));
     if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
     if (msg.type === "speak") {
       const blob = await api.speak(msg.text, msg.language);

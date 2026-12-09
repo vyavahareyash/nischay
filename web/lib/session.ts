@@ -73,7 +73,7 @@ type Understanding = {
 type Reply = { ok: boolean; status: number; data: any };
 
 export type Api = {
-  coach(body: object): Promise<Reply>;
+  coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: the reply's first spoken text, early (#28)
   transcribe(audio: Blob, language: Language, seconds: number): Promise<Reply>;
   speak(text: string, language: Language): Promise<Blob | null>;
 };
@@ -119,13 +119,35 @@ const MAX_ATTEMPTS = 3; // then on to Code anyway, so the Student is never score
 
 // headers: sent with every request (the extension adds its install ID, ADR 0011)
 export const fetchApi = (base = "", headers: Record<string, string> = {}): Api => ({
-  async coach(body) {
+  async coach(body, onSpeak) {
     const r = await fetch(`${base}/api/coach`, {
       method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
+      headers: { ...headers, "Content-Type": "application/json", Accept: "application/x-ndjson" },
       body: JSON.stringify(body),
     });
-    return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
+    // Newline-delimited JSON: maybe { speak } while the coach is still writing, then the reply (#28)
+    let data: any = {};
+    const take = (line: string) => {
+      try {
+        const o = JSON.parse(line);
+        if (typeof o?.speak === "string" && Object.keys(o).length === 1) onSpeak?.(o.speak);
+        else data = o;
+      } catch {} // a blank line, or a body that isn't JSON: data stays {}
+    };
+    const reader = r.body?.getReader();
+    const dec = new TextDecoder();
+    let buf = "";
+    for (let done = !reader; !done; ) {
+      const chunk = await reader!.read();
+      done = chunk.done;
+      const lines = (buf += dec.decode(chunk.value, { stream: !done })).split("\n");
+      buf = lines.pop()!;
+      lines.forEach(take);
+    }
+    take(buf);
+    if (r.ok && !Object.keys(data).length) data = { error: "reply cut off" }; // e.g. a timeout right after { speak }
+    // once streaming has begun the status is 200, so a failure arrives as { error }
+    return { ok: r.ok && !data?.error, status: r.status, data };
   },
   async transcribe(audio, language, seconds) {
     const body = new FormData();
@@ -226,10 +248,19 @@ export function createSession(host: Host) {
     state = { ...state, ...patch };
     host.onChange(state);
   };
+  let early: string | null = null; // already queued while the reply was still arriving (#28)
   const add = (c: Card) => {
     set({ cards: [...state.cards, c] });
     // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
-    if (state.handsFree && looping && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
+    if (!(state.handsFree && looping && c.who === "nischay")) return;
+    let text = c.text;
+    if (early && text.startsWith(early)) {
+      text = text.slice(early.length).trim(); // a Restatement card adds the confirmation question
+      early = null;
+    }
+    if (text) enqueue(text, c.english ? "english" : state.language);
+    // the early voice already ended while the reply arrived; after this run, so a Restatement card added next can speak first
+    else queueMicrotask(resume);
   };
 
   function setLanguage(l: Language) {
@@ -357,8 +388,13 @@ export function createSession(host: Host) {
   // ---- coaching
   async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
     set({ busy: true });
+    early = null;
     try {
-      const r = await host.api.coach({ ...body, problem, language: state.language });
+      const r = await host.api.coach({ ...body, problem, language: state.language }, (text) => {
+        if (!text || !(state.handsFree && looping)) return;
+        early = text;
+        enqueue(text, state.language);
+      });
       if (r.status === 429) {
         add({ who: "nischay", text: state.ui.busy }); // our API is rate limited: a friendly line, not an error
         return null;
@@ -366,6 +402,8 @@ export function createSession(host: Host) {
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
       return r.data;
     } catch (e) {
+      if (early) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
+      early = null;
       add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
       return null;
     } finally {

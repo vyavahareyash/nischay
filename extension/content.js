@@ -387,9 +387,17 @@ ${ui.greeting}`;
       state = { ...state, ...patch };
       host2.onChange(state);
     };
+    let early = null;
     const add = (c) => {
       set({ cards: [...state.cards, c] });
-      if (state.handsFree && looping && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
+      if (!(state.handsFree && looping && c.who === "nischay")) return;
+      let text = c.text;
+      if (early && text.startsWith(early)) {
+        text = text.slice(early.length).trim();
+        early = null;
+      }
+      if (text) enqueue(text, c.english ? "english" : state.language);
+      else queueMicrotask(resume);
     };
     function setLanguage(l) {
       if (!isLanguage(l)) return;
@@ -491,8 +499,13 @@ ${ui.greeting}`;
     }
     async function coach(body) {
       set({ busy: true });
+      early = null;
       try {
-        const r = await host2.api.coach({ ...body, problem, language: state.language });
+        const r = await host2.api.coach({ ...body, problem, language: state.language }, (text) => {
+          if (!text || !(state.handsFree && looping)) return;
+          early = text;
+          enqueue(text, state.language);
+        });
         if (r.status === 429) {
           add({ who: "nischay", text: state.ui.busy });
           return null;
@@ -500,6 +513,8 @@ ${ui.greeting}`;
         if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
         return r.data;
       } catch (e) {
+        if (early) hush();
+        early = null;
         add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
         return null;
       } finally {
@@ -777,7 +792,12 @@ Improve: ${s.improve}`, english: true });
     r.readAsDataURL(blob);
   });
   var api = {
-    coach: (body) => send({ type: "coach", body }),
+    // The worker forwards the reply's early spoken text as its own message while the call is in flight (#28)
+    coach: (body, onSpeak) => {
+      const early = (m) => m?.type === "coachSpeak" && onSpeak?.(m.text);
+      chrome.runtime.onMessage.addListener(early);
+      return send({ type: "coach", body }).finally(() => chrome.runtime.onMessage.removeListener(early));
+    },
     transcribe: async (audio, language, seconds) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }),
     speak: async (text, language) => {
       const r = await send({ type: "speak", text, language });
