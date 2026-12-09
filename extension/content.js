@@ -297,8 +297,8 @@ ${ui.greeting}`;
   var freshState = (language, problem, handsFree2 = true) => ({
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
-    live: "",
     listening: false,
+    talking: false,
     speaking: false,
     busy: false,
     voiceLoading: null,
@@ -618,7 +618,10 @@ Improve: ${s.improve}`, english: true });
         const now = Date.now();
         if (level >= SPEECH_LEVEL) {
           loudMs += 50;
-          if (loudMs >= SPEECH_MS) heardSpeech = true;
+          if (loudMs >= SPEECH_MS && !heardSpeech) {
+            heardSpeech = true;
+            set({ talking: true });
+          }
           quietSince = now;
         } else if (!heardSpeech && now - quietSince >= GAP_MS) {
           loudMs = 0;
@@ -635,7 +638,6 @@ Improve: ${s.improve}`, english: true });
         speech.interimResults = true;
         speech.onresult = (e) => {
           heard = Array.from(e.results, (x) => x[0].transcript).join(" ");
-          set({ live: heard });
         };
         speech.onerror = (e) => {
           if (e.error === "not-allowed") denied = true;
@@ -660,7 +662,7 @@ Improve: ${s.improve}`, english: true });
           if (stopped) recorder.stop();
           else {
             opened = true;
-            set({ listening: true });
+            set({ listening: true, talking: !auto });
           }
         })
       ).catch(() => {
@@ -680,10 +682,10 @@ Improve: ${s.improve}`, english: true });
           if (recorder?.state === "recording") recorder.stop();
         }
       };
-      if (!canRecord) set({ listening: true });
+      if (!canRecord) set({ listening: true, talking: !auto });
       Promise.all([speechDone, audio]).then(async ([, rec]) => {
         mic2 = null;
-        set({ listening: false, live: "" });
+        set({ listening: false, talking: false });
         if (myEpoch !== epoch) return;
         if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
@@ -834,7 +836,13 @@ Improve: ${s.improve}`, english: true });
   .card p { margin: 0; }
   .nischay { background: #f6f5f1; align-self: flex-start; }
   .you { background: #eef4ff; align-self: flex-end; }
-  .live { opacity: .7; font-style: italic; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .3; animation: dot 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 30% { opacity: .9; transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .6; } }
   .error { background: #fdecea; align-self: stretch; max-width: 100%; }
   .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .speak:disabled { opacity: .6; cursor: wait; }
@@ -864,12 +872,14 @@ Improve: ${s.improve}`, english: true });
     <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
+  <p class="sr-only" role="status"></p>
   <div class="actions"></div>
   <button class="mic" aria-pressed="false"></button>
 </section>`;
   var $ = (sel) => root.querySelector(sel);
   var panel = $(".panel");
   var feed = $(".feed");
+  var status = $("[role=status]");
   var actions = $(".actions");
   var mic = $(".mic");
   var languageSelect = $("#language");
@@ -879,9 +889,9 @@ Improve: ${s.improve}`, english: true });
   languageSelect.onchange = () => session.setLanguage(languageSelect.value);
   var handsFree = $("#hands-free");
   handsFree.onchange = () => session.setHandsFree(handsFree.checked);
-  function cardEl(c, s, extra = "") {
+  function cardEl(c, s) {
     const el = document.createElement("div");
-    el.className = `card ${c.who} ${extra}`;
+    el.className = `card ${c.who}`;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
     if (c.speak) {
@@ -891,6 +901,14 @@ Improve: ${s.improve}`, english: true });
       b.disabled = loading;
       el.append(b);
     }
+    return el;
+  }
+  function typingEl(who) {
+    const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
+    el.setAttribute("aria-hidden", "true");
+    const dots = Object.assign(document.createElement("span"), { className: "dots" });
+    dots.append(...[0, 1, 2].map(() => document.createElement("i")));
+    el.append(dots);
     return el;
   }
   function button(label, onClick) {
@@ -910,9 +928,10 @@ Improve: ${s.improve}`, english: true });
     );
     feed.replaceChildren(
       ...s.cards.map((c) => cardEl(c, s)),
-      ...s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : [],
-      ...s.busy ? [cardEl({ who: "nischay", text: s.ui.thinking }, s)] : []
+      ...s.talking ? [typingEl("you")] : [],
+      ...s.busy ? [typingEl("nischay")] : []
     );
+    status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
     feed.scrollTop = feed.scrollHeight;
     actions.replaceChildren(
       ...s.phase === "confirm" && !s.busy ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)] : [],
