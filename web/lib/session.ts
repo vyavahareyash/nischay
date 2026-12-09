@@ -270,8 +270,16 @@ export function createSession(host: Host) {
   // language in memory for the tab's lifetime so replaying any card isn't billed twice; browser voice as fallback
   const voices = new Map<string, Promise<string | null>>();
   const queue: { text: string; language: Language }[] = [];
-  let playing: HTMLAudioElement | null = null;
   let sayId = 0;
+  // One element for every reply, started inside the Student's tap (unlock): browsers let audio start only within
+  // ~5 s of a tap, and later Hands-free turns have no tap at all, but an element once started by a tap stays allowed.
+  const player = new Audio();
+  let unlocked = false;
+  function unlock() {
+    if (unlocked) return;
+    unlocked = true;
+    player.play().catch(() => {}); // no source yet: rejects, but the tap has unlocked the element
+  }
 
   // Stops the voice and empties the queue.
   function hush() {
@@ -279,7 +287,7 @@ export function createSession(host: Host) {
     queue.length = 0;
     if (state.speaking) set({ speaking: false });
     speechSynthesis.cancel();
-    playing?.pause();
+    player.pause();
   }
 
   // Listen button: replaces whatever is playing.
@@ -326,9 +334,9 @@ export function createSession(host: Host) {
     if (state.voiceLoading === v.text) set({ voiceLoading: null });
     if (id !== sayId) return; // mic pressed or restarted while fetching
     if (!url) return browserSay(v.text, v.language, done);
-    playing = new Audio(url);
-    playing.onended = done;
-    playing.play().catch(() => browserSay(v.text, v.language, done));
+    player.src = url;
+    player.onended = done;
+    player.play().catch(() => browserSay(v.text, v.language, done));
   }
 
   // ---- coaching
@@ -597,6 +605,7 @@ export function createSession(host: Host) {
     // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
     // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
     micDown: () => {
+      unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
       if (state.handsFree && mic) return mic.stop();
       if (mic || state.busy) return;
       hush();

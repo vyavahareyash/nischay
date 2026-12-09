@@ -426,14 +426,21 @@ ${ui.greeting}`;
     }
     const voices = /* @__PURE__ */ new Map();
     const queue = [];
-    let playing = null;
     let sayId = 0;
+    const player = new Audio();
+    let unlocked = false;
+    function unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      player.play().catch(() => {
+      });
+    }
     function hush() {
       sayId++;
       queue.length = 0;
       if (state.speaking) set({ speaking: false });
       speechSynthesis.cancel();
-      playing?.pause();
+      player.pause();
     }
     function say(text, english = false) {
       hush();
@@ -469,9 +476,9 @@ ${ui.greeting}`;
       if (state.voiceLoading === v.text) set({ voiceLoading: null });
       if (id !== sayId) return;
       if (!url) return browserSay(v.text, v.language, done);
-      playing = new Audio(url);
-      playing.onended = done;
-      playing.play().catch(() => browserSay(v.text, v.language, done));
+      player.src = url;
+      player.onended = done;
+      player.play().catch(() => browserSay(v.text, v.language, done));
     }
     async function coach(body) {
       set({ busy: true });
@@ -703,6 +710,7 @@ Improve: ${s.improve}`, english: true });
       // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
       // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
       micDown: () => {
+        unlock();
         if (state.handsFree && mic2) return mic2.stop();
         if (mic2 || state.busy) return;
         hush();

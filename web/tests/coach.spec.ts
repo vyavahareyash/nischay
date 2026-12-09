@@ -607,9 +607,11 @@ test("Hands-free label in every UI language set", () => {
 
 // ---- Hands-free (#25): every reply spoken, no listening while Nischay speaks
 
-// 0.2 s of silence as a WAV, so the browser really plays the reply and its end resumes listening.
-const QUIET_WAV = (() => {
+// A 0.2 s soft tone as a WAV, so the browser really plays the reply and its end resumes listening.
+// Not silence: Chrome lets silent media autoplay, which would hide the autoplay limit.
+const VOICE_WAV = (() => {
   const pcm = Buffer.alloc(3200 * 2);
+  for (let i = 0; i < 3200; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 16000) * 3000), i * 2);
   const h = Buffer.alloc(44);
   h.write("RIFF", 0);
   h.writeUInt32LE(36 + pcm.length, 4);
@@ -632,7 +634,7 @@ async function recordSpeaks(page: Page, holdMs = 0) {
   await page.route("**/api/speak", async (route) => {
     spoken.push(route.request().postDataJSON());
     if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
-    await route.fulfill({ body: QUIET_WAV, contentType: "audio/wav" });
+    await route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" });
   });
   return spoken;
 }
@@ -695,4 +697,36 @@ test("Hands-free: the same text in Hinglish and English is fetched once per lang
   await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
   await page.getByRole("button", { name: "Haan, sahi hai" }).click();
   await expect.poll(() => spoken.filter((s) => s.text === same).map((s) => s.language)).toEqual(["hinglish", "english"]);
+});
+
+// Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later
+// Hands-free turns have no tap at all. Waits on the Node side only: page assertions count as taps and would hide it.
+test("Hands-free: with the browser's autoplay limit, a reply long after the tap is still heard", async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({
+    ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"],
+    args: ["--autoplay-policy=user-gesture-required"],
+  });
+  try {
+    const page = await browser.newPage({ baseURL });
+    const plays: string[] = [];
+    page.on("console", (m) => m.text().startsWith("play:") && plays.push(m.text()));
+    await page.addInitScript(() => localStorage.setItem("nischay.language", "hinglish"));
+    await fakeMic(page, "burst");
+    await mockCoach(page, [QUESTION]);
+    await recordTranscribes(page);
+    await recordSpeaks(page, 6000); // a slow coach + voice reply
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        const p = play.call(this);
+        if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`));
+        return p;
+      };
+    });
+    await openHandsFree(page);
+
+    await expect.poll(() => plays, { timeout: 15_000 }).toEqual(["play:ok"]);
+  } finally {
+    await browser.close();
+  }
 });
