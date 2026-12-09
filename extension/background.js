@@ -271,7 +271,6 @@ ${ui.greeting}`;
   var freshState = (language, problem, handsFree = true) => ({
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
-    live: "",
     listening: false,
     speaking: false,
     busy: false,

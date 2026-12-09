@@ -8,6 +8,17 @@ import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Sess
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
+// WhatsApp-style dots: someone is speaking or thinking. The label is what a screen reader hears.
+const Typing = ({ who, label }: { who: "you" | "nischay"; label: string }) => (
+  <div className={`card ${who} typing`} role="status" aria-label={label}>
+    <span className="dots" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+    </span>
+  </div>
+);
+
 export default function Home() {
   const [s, setS] = useState(initialState);
   const [keySet, setKeySet] = useState(true);
@@ -38,7 +49,7 @@ export default function Home() {
 
   useEffect(() => {
     feed.current?.scrollTo({ top: feed.current.scrollHeight });
-  }, [s.cards, s.live, s.busy]);
+  }, [s.cards, s.listening, s.busy]);
 
   const restart = () => {
     session.current?.restart();
@@ -116,16 +127,8 @@ export default function Home() {
               )}
             </div>
           ))}
-          {s.live && (
-            <div className="card you live">
-              <p>{s.live}</p>
-            </div>
-          )}
-          {s.busy && (
-            <div className="card nischay">
-              <p>{s.ui.thinking}</p>
-            </div>
-          )}
+          {s.listening && <Typing who="you" label={s.ui.listening} />}
+          {s.busy && <Typing who="nischay" label={s.ui.thinking} />}
         </div>
 
         <div className="actions">

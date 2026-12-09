@@ -50,8 +50,7 @@ export function greetingCard(ui: Ui, problem?: Problem): Card {
 export type State = {
   cards: Card[];
   phase: Phase;
-  live: string;
-  listening: boolean;
+  listening: boolean; // shown as a typing bubble, never as live text: interim transcripts rewrite themselves (#40)
   speaking: boolean; // Nischay's voice is playing or being fetched: the mic stays closed
   busy: boolean;
   voiceLoading: string | null;
@@ -88,7 +87,6 @@ export type Session = ReturnType<typeof createSession>;
 const freshState = (language: Language, problem?: Problem, handsFree = true): State => ({
   cards: [greetingCard(uiFor(language), problem)],
   phase: "explain",
-  live: "",
   listening: false,
   speaking: false,
   busy: false,
@@ -474,7 +472,7 @@ export function createSession(host: Host) {
     }
   }
 
-  // ---- mic: browser recognition for the live preview + fallback, recorded audio for Sarvam.
+  // ---- mic: browser recognition as the fallback transcript, recorded audio for Sarvam.
   // auto (Hands-free): SILENCE_MS of quiet after speech stops the mic instead of a key release.
   function record(auto: boolean) {
     if (mic || state.busy) return;
@@ -515,7 +513,6 @@ export function createSession(host: Host) {
       speech.interimResults = true;
       speech.onresult = (e: any) => {
         heard = Array.from(e.results as ArrayLike<{ 0: { transcript: string } }>, (x) => x[0].transcript).join(" ");
-        set({ live: heard });
       };
       speech.onerror = (e: any) => {
         if (e.error === "not-allowed") denied = true;
@@ -572,7 +569,7 @@ export function createSession(host: Host) {
 
     Promise.all([speechDone, audio]).then(async ([, rec]) => {
       mic = null;
-      set({ listening: false, live: "" });
+      set({ listening: false });
       if (myEpoch !== epoch) return; // Start over, a new language or Problem, or Hands-free off: drop the clip
       // Hands-free heard nothing: listen again after the time limit; a tap to stop just stops.
       // A meter that never ran (peak Infinity) can't tell, so that clip goes on as a hold would.

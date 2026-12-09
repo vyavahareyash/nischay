@@ -37,10 +37,10 @@ flowchart LR
   Sarvam --> SarvamAPI["Sarvam API"]
 ```
 
-While the mic is held, browser recognition shows a live preview and the audio is recorded; the mic button turns "on" only once recording has actually started. On release:
+While the mic is held, the audio is recorded and browser recognition runs in the background as a fallback transcript; the mic button turns "on" only once recording has actually started. The feed shows typing dots on the Student's side while listening, and on Nischay's side while the transcript or the coach reply is pending. Interim text is never shown, because it rewrites itself as the Student speaks (#40). On release:
 
 - **Silence and taps are never sent.** A hold under 300 ms, or a clip whose peak loudness stays under room-noise level, is not sent (Sarvam bills per second). The Student gets one friendly line ("hold the mic while speaking" or "speak a little closer"), not an error.
-- Otherwise the transcript (Sarvam, else Gemini) becomes the Student's words. If there is no key, both fail, or nothing is heard, the preview text is used instead; a failure shows one soft note per session and is logged to the console.
+- Otherwise the transcript (Sarvam, else Gemini) becomes the Student's words. If there is no key, both fail, or nothing is heard, the browser's transcript is used instead; a failure shows one soft note per session and is logged to the console.
 
 ## Pieces
 
@@ -124,6 +124,6 @@ Env is read per request (`dynamic = "force-dynamic"`), so the same image works w
 
 - One utterance is at most 28 s (Sarvam's sync limit is 30 s). See [ADR 0005](adr/0005-sarvam-speech-to-text.md).
 - Hands-free turn detection is by loudness only: a noisy room can keep a turn open until the 28 s limit, and a thinking pause over 1.2 s ends the turn early. Without earphones, the mic can pick up other voices.
-- The live preview and no-key fallback use browser recognition, which works only in Chromium browsers and is poor at Hinglish.
+- The fallback transcript (no key, or Sarvam and Gemini both failed) uses browser recognition, which works only in Chromium browsers and is poor at Hinglish.
 - No persistence: a session lives in the page. See [ADR 0003](adr/0003-no-persistence.md).
 - Gemini free-tier rate limits cap concurrent demo users. See [ADR 0002](adr/0002-gemini-one-call-per-step.md). Without a Sarvam key every utterance is a Gemini call too, and Gemini voice allows only 10 requests a day per project ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)).

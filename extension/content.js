@@ -297,7 +297,6 @@ ${ui.greeting}`;
   var freshState = (language, problem, handsFree2 = true) => ({
     cards: [greetingCard(uiFor(language), problem)],
     phase: "explain",
-    live: "",
     listening: false,
     speaking: false,
     busy: false,
@@ -635,7 +634,6 @@ Improve: ${s.improve}`, english: true });
         speech.interimResults = true;
         speech.onresult = (e) => {
           heard = Array.from(e.results, (x) => x[0].transcript).join(" ");
-          set({ live: heard });
         };
         speech.onerror = (e) => {
           if (e.error === "not-allowed") denied = true;
@@ -683,7 +681,7 @@ Improve: ${s.improve}`, english: true });
       if (!canRecord) set({ listening: true });
       Promise.all([speechDone, audio]).then(async ([, rec]) => {
         mic2 = null;
-        set({ listening: false, live: "" });
+        set({ listening: false });
         if (myEpoch !== epoch) return;
         if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
@@ -834,7 +832,12 @@ Improve: ${s.improve}`, english: true });
   .card p { margin: 0; }
   .nischay { background: #f6f5f1; align-self: flex-start; }
   .you { background: #eef4ff; align-self: flex-end; }
-  .live { opacity: .7; font-style: italic; }
+  .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
+  .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .3; animation: dot 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .2s; }
+  .dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes dot { 30% { opacity: .9; transform: translateY(-3px); } }
+  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .6; } }
   .error { background: #fdecea; align-self: stretch; max-width: 100%; }
   .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .speak:disabled { opacity: .6; cursor: wait; }
@@ -893,6 +896,16 @@ Improve: ${s.improve}`, english: true });
     }
     return el;
   }
+  function typingEl(who, label) {
+    const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-label", label);
+    const dots = Object.assign(document.createElement("span"), { className: "dots" });
+    dots.setAttribute("aria-hidden", "true");
+    dots.append(...[0, 1, 2].map(() => document.createElement("i")));
+    el.append(dots);
+    return el;
+  }
   function button(label, onClick) {
     return Object.assign(document.createElement("button"), { textContent: label, onclick: onClick });
   }
@@ -910,8 +923,8 @@ Improve: ${s.improve}`, english: true });
     );
     feed.replaceChildren(
       ...s.cards.map((c) => cardEl(c, s)),
-      ...s.live ? [cardEl({ who: "you", text: s.live }, s, "live")] : [],
-      ...s.busy ? [cardEl({ who: "nischay", text: s.ui.thinking }, s)] : []
+      ...s.listening ? [typingEl("you", s.ui.listening)] : [],
+      ...s.busy ? [typingEl("nischay", s.ui.thinking)] : []
     );
     feed.scrollTop = feed.scrollHeight;
     actions.replaceChildren(
