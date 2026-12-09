@@ -190,7 +190,8 @@ function meter(stream: MediaStream, onLevel?: (level: number) => void, onPcm?: (
   const source = ctx.createMediaStreamSource(stream);
   source.connect(analyser);
   if (onPcm) {
-    // shortcut: ScriptProcessor is deprecated, but an AudioWorklet needs a module URL that LeetCode's page rules may block
+    // shortcut: ScriptProcessor is deprecated (an AudioWorklet needs a module URL LeetCode's page rules may block);
+    // switch to a worklet if Chrome drops it or once the extension's own worklet URL is checked on LeetCode
     const proc = ctx.createScriptProcessor(4096, 1, 1);
     const ratio = ctx.sampleRate / 16000;
     proc.onaudioprocess = (e) => {
@@ -277,7 +278,8 @@ export function createSession(host: Host) {
   // A reply arriving after it's cleared is shown, but not spoken, and doesn't reopen the mic.
   let looping = false;
   let disposed = false;
-  // shortcut: one socket failure turns real-time STT off for the session (no retry); reload to try again
+  // shortcut: one socket failure turns real-time STT off for the session (no retry); retry per turn with a
+  // backoff once the Vercel logs show failures are passing blips rather than the flag being off
   let realtime = true;
 
   const set = (patch: Partial<State>) => {
@@ -573,6 +575,7 @@ export function createSession(host: Host) {
             error() {
               realtime = false;
               rtDown = true;
+              rtCaptions = false; // the browser's captions take over for the rest of the turn
             },
           })
         : null;

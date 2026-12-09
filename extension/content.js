@@ -652,6 +652,7 @@ Improve: ${s.improve}`, english: true });
         error() {
           realtime = false;
           rtDown = true;
+          rtCaptions = false;
         }
       }) : null;
       let rtDown = !rt;

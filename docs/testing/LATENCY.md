@@ -24,6 +24,9 @@ All voices: `bulbul:v4-flash`, speaker `simran_en_customer`.
 - **Speaker and language code.** Keep `simran_en_customer` for every card. `target_language_code` is `en-IN` for cards marked English (Model Explanation, score card) and `LANGUAGES[language].stt` otherwise (`hi-IN` for Hinglish).
 - **Sarvam-30B: drop for the final.** It is deprecated. Trying `sarvam-105b` as the coach (an all-Indian stack) is a follow-up after Dec 13.
 - **Task 6 (real-time STT, #27): no-go for the final.** End to end is over 2.5 s, but STT is only ~0.7 s of it, so streaming it saves little. **If time remains after Task 5, do Task 7 (#28)**, which goes after the 2.1 s coach turn.
+  - **Update, 9 Dec 2026:** #27 was built anyway, for the live captions and Sarvam's end of turn rather than for speed. It is off unless `NISCHAY_REALTIME=1`, so the no-go still holds for the demo until the relay check below passes.
+  - **Relay check on Vercel: not done yet.** Needed: partial transcripts arrive while speaking Hinglish, and the turn ends about 1 s after silence. Record the result here; if it fails, leave the flag off and write down why.
+  - **Known costs of the fallback:** when the loudness safety net ends a turn, or the socket fails mid-turn, the same audio is billed twice (streamed, then sent to `/api/transcribe`). The logged cost is worked out from the audio bytes relayed, not from Sarvam's `audio_duration_s`.
 - **Worth knowing for later:** the streamed voice starts in ~0.2 s against 0.7–1.5 s for the full reply. Playing streamed audio is web-demo only until LeetCode's page rules are checked ([research](../research/final-round-architecture.md)).
 
 ## Re-running
