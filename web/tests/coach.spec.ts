@@ -743,7 +743,7 @@ test("coach stream: voice request starts before the full reply", async ({ page }
 
 test("coach stream: the spoken text is ready once its JSON string closes", () => {
   expect(spokenPart('{"move":"hint","message":"Pehle comp')).toBeUndefined(); // still being written
-  expect(spokenPart('{"move":"hint","message":"Say \\"haan\\"\\n","restat')).toBe('Say "haan"');
+  expect(spokenPart('{"move":"hint","message":"Say \\"haan\\"\\n","restat')).toBe('Say "haan"\n'); // as the card will show it
   expect(spokenPart('{"move":"restate","message":"","restatement":"Hash map')).toBeUndefined();
   expect(spokenPart('{"move":"restate","message":"","restatement":"Hash map.","pse')).toBe("Hash map.");
   expect(spokenPart('{"move":"confirmed","message":"","restatement":"Hash map.","pse')).toBe(""); // nothing new to say

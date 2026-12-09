@@ -20,7 +20,7 @@ export async function POST(req: Request) {
     return r;
   });
   const first = await Promise.race([reply, early]);
-  // Nothing to say early (an error, a Score, a yes/no): one JSON body with its real status, as before
+  // Nothing to say early (an error, an Explanation Score, a yes/no): one JSON body with its real status, as before
   if (typeof first !== "string") return Response.json(first.data, { status: first.status });
   // Newline-delimited JSON (#28): the Session starts speaking on the first line while Gemini finishes the reply
   const line = (o: object) => new TextEncoder().encode(JSON.stringify(o) + "\n");

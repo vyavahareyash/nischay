@@ -124,7 +124,7 @@ export function spokenPart(json: string): string | undefined {
   const move = field("move");
   if (move === undefined) return undefined;
   const key = move === "question" || move === "hint" ? "message" : move === "restate" ? "restatement" : null;
-  return key ? field(key)?.trim() : "";
+  return key ? field(key) : ""; // untrimmed: the Session matches it against the card text it shows
 }
 
 // Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
@@ -179,7 +179,7 @@ export async function coach(
       const s = spokenPart(text);
       if (s === undefined) continue;
       spoke = true;
-      if (s) onSpeak!(s);
+      if (s.trim()) onSpeak!(s);
     }
     const parsed = JSON.parse(text);
     return { status: 200, data: parsed, cost };

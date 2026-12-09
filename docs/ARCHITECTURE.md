@@ -108,7 +108,9 @@ Each route logs one JSON line per provider call: `{"cost":{"route","provider","u
 | `understand` | `{ transcript, questions_asked, problem?, language? }` (the conversation about the Approach; `problem` = `{ title, statement }` from LeetCode, else the demo) | `{ move: question\|hint\|restate\|confirmed\|rejected, message, restatement, pseudocode[], interview }` |
 | `score` | `{ transcript, reference }` (Attempt, Model Explanation) | `{ attempt, score 0–5, strength, improve }` (`attempt` false for "okay", "what next?": not scored) |
 
-Errors: `503` key not set, `400` bad input, `502` Gemini failure (message passed through and shown as an error card). Inputs are length-capped (8000 / 2000 chars). The client's Problem is capped (200 / 6000 chars) and only used inside the prompt.
+Errors: `503` key not set, `400` bad input, `502` Gemini failure (message passed through and shown as an error card).
+
+Streaming (#28): the coach streams from Gemini. Once the text Nischay will say first is complete (the `message` of a question or hint, the `restatement` of a restate), the route answers `200 application/x-ndjson`: a `{ speak }` line, then the full reply as a second line. In Hands-free the session starts speaking on the first line and doesn't repeat it when the card appears. A Gemini failure after the first line comes as `{ error }` on the second line, with status 200. When nothing is said early (Explanation Score, yes/no, errors) the response is one JSON body with its real status, as above. Inputs are length-capped (8000 / 2000 chars). The client's Problem is capped (200 / 6000 chars) and only used inside the prompt.
 
 ## Configuration
 

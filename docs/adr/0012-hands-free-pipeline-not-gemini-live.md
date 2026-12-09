@@ -17,7 +17,7 @@ We also ruled out **Sarvam Voice Agents**, Sarvam's hosted live product. It is t
 
 1. **Listening.** In hands-free mode the mic stays open. The existing loudness meter detects speech starting, and treats 1.2 s of quiet as the end of the turn. Students pause mid-thought, so the window is deliberately long.
 2. **Acknowledgement.** When the turn ends, a short tone confirms the student was heard. The clip goes to `/api/transcribe` as today; silence is never sent.
-3. **Reply.** The coach's reply goes on a card and is spoken automatically in the student's Language Mix. Each text is fetched once and cached for the session.
+3. **Reply.** The coach's reply goes on a card and is spoken automatically in the student's Language Mix. Each text is fetched once and cached for the session. Since #28 the first spoken text streams ahead of the rest of the reply, so the voice starts before the card appears. It is still one Gemini call per step (ADR 0002).
 4. **Next turn.** When the voice finishes, listening resumes.
 
 Hold-to-talk (Space or the mic button) stays as the alternative mode.
