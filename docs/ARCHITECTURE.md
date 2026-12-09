@@ -55,7 +55,7 @@ While the mic is held, browser recognition shows a live preview and the audio is
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor, card feed; renders session state |
 | [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: rate limit first, then wrap the shared modules with the server's env keys |
 | [web/lib/cost.ts](../web/lib/cost.ts) | Prices (with the date checked) and `logCost`: each route logs one JSON cost line per provider call; never sent to the client ([ADR 0013](adr/0013-session-cost-tracking.md)) |
-| [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: the Vercel firewall rules `nischay-api` (install ID + IP) and `nischay-api-ip` (IP alone, looser); `429` when over either, lets the request through if the check fails, off outside Vercel |
+| [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: the Vercel firewall rule `nischay-api` (install ID + IP; Hobby allows one rule); `429` when over it, lets the request through if the check fails, off outside Vercel |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
 | [extension/main-world.js](../extension/main-world.js) | Runs in LeetCode's JS world; inserts Pseudocode comments above the student's code in the solution editor |
 | [extension/src/background.ts](../extension/src/background.ts) → `background.js` | Relays panel messages to our API (`API_BASE`, set at build) through `fetchApi`, with the install ID from `chrome.storage.local` as `X-Nischay-Install`; audio passed as data URLs |
@@ -91,7 +91,7 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 ## Server contract
 
-Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, and a reload resets only `nischay-api`, not `nischay-api-ip`). On Vercel, each route first checks the firewall rules `nischay-api`, keyed on that ID (or `web`) plus the client IP, and `nischay-api-ip`, keyed on the IP alone, and answers `429 { error: "rate limited" }` when over either limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
+Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, so a reload also resets its rate limit). On Vercel, each route first checks the firewall rule `nischay-api`, keyed on that ID (or `web`) plus the client IP, and answers `429 { error: "rate limited" }` when over the limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 

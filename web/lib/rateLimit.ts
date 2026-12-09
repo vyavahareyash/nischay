@@ -1,22 +1,19 @@
-// Rate limits on every API route (ADR 0011), defined in the Vercel firewall. `nischay-api` is per install
-// and IP; `nischay-api-ip` is per IP alone, looser (a classroom shares one IP) but it stops a script from
-// dodging the first rule by sending a new install ID each time. Outside Vercel (local runs, tests) there
-// is no firewall, so nothing is limited.
+// Rate limit on every API route (ADR 0011), defined in the Vercel firewall as `nischay-api`, keyed on install
+// ID + IP. Outside Vercel (local runs, tests) there is no firewall, so nothing is limited.
+// shortcut: Hobby allows one rate-limit rule, so a script minting new install IDs isn't stopped here; the AI Studio
+// and Sarvam spending caps bound it. On Pro, add a looser IP-only rule (e.g. 300 / 60 s) as a second check.
 import { checkRateLimit } from "@vercel/firewall";
 
-async function over(rule: string, req: Request, key: string): Promise<boolean> {
-  const { rateLimited, error } = await checkRateLimit(rule, { request: req, rateLimitKey: key, timeout: 1000 });
-  if (error === "not-found") console.warn(`Firewall rule ${rule} is missing: requests are not rate limited`);
-  return rateLimited;
-}
+const RULE = "nischay-api";
 
 export async function limited(req: Request): Promise<Response | null> {
   if (!process.env.VERCEL) return null;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
   const install = req.headers.get("x-nischay-install") ?? "web";
   try {
-    const hits = await Promise.all([over("nischay-api", req, `${install}:${ip}`), over("nischay-api-ip", req, ip)]);
-    return hits.some(Boolean) ? Response.json({ error: "rate limited" }, { status: 429 }) : null;
+    const { rateLimited, error } = await checkRateLimit(RULE, { request: req, rateLimitKey: `${install}:${ip}`, timeout: 1000 });
+    if (error === "not-found") console.warn(`Firewall rule ${RULE} is missing: requests are not rate limited`);
+    return rateLimited ? Response.json({ error: "rate limited" }, { status: 429 }) : null;
   } catch (e) {
     console.warn("Rate limit check failed, letting the request through:", e); // a firewall hiccup must not take the demo down
     return null;

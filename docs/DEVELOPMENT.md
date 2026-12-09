@@ -35,11 +35,9 @@ The extension calls the web app's API routes on Vercel. Someone with access to t
 
 1. Create the Vercel project with root directory `web`.
 2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
-3. Add two firewall rules, both rate limit with action deny (see [web/lib/rateLimit.ts](../web/lib/rateLimit.ts)):
-   - `nischay-api`: 30 requests per 60 s per key. Every route checks it with the key `<install ID>:<IP>`.
-   - `nischay-api-ip`: 300 requests per 60 s per key, keyed on the IP alone. It stops a script from dodging the first rule with a new install ID each time, while a classroom behind one IP still fits.
+3. Add one firewall rule (see [web/lib/rateLimit.ts](../web/lib/rateLimit.ts)): **@vercel/firewall** rate limit ID equals `nischay-api`, then rate limit, fixed window, 30 requests per 60 s. Every route checks it with the key `<install ID>:<IP>`.
 
-   Over either limit, the route answers `429`. If a rule is missing, the logs warn "Firewall rule … is missing". If the check fails, the request goes through. Outside Vercel the check is skipped.
+   Over the limit, the route answers `429`. If the rule is missing, the logs warn "Firewall rule … is missing". If the check fails, the request goes through. Outside Vercel the check is skipped. The Hobby plan allows only one rate-limit rule, so a script that sends a new install ID each time isn't stopped; the spending limits in step 4 bound it. On Pro, add a looser IP-only rule as a second check.
 4. Set spending limits in Google AI Studio and in the Sarvam dashboard.
 5. Check that `curl https://nischay-sage.vercel.app/api/coach` returns `{"keySet":true}`.
 
