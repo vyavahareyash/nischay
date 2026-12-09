@@ -206,6 +206,7 @@ test("Sarvam transcript replaces the browser's rough preview", async ({ page }) 
 
 // Holds Space for `ms` with nothing queued for the browser recognizer, i.e. the Student says nothing.
 async function holdSilently(page: Page, ms: number) {
+  await expect(page.locator(".mic")).toBeEnabled(); // a press while the coach is still thinking is ignored
   await page.keyboard.down("Space");
   if (ms > 0) {
     await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
