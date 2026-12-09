@@ -730,3 +730,56 @@ test("Hands-free: with the browser's autoplay limit, a reply long after the tap 
     await browser.close();
   }
 });
+
+test("Hands-free: started from the toggle, with the browser's autoplay limit, a late reply is still heard", async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({
+    ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"],
+    args: ["--autoplay-policy=user-gesture-required"],
+  });
+  try {
+    const page = await browser.newPage({ baseURL });
+    const plays: string[] = [];
+    page.on("console", (m) => m.text().startsWith("play:") && plays.push(m.text()));
+    await page.addInitScript(() => {
+      localStorage.setItem("nischay.language", "hinglish");
+      localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        const p = play.call(this);
+        if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`));
+        return p;
+      };
+    });
+    await fakeMic(page, "burst");
+    await mockCoach(page, [QUESTION]);
+    await recordTranscribes(page);
+    await recordSpeaks(page, 6000);
+    await page.goto("/");
+    await page.getByRole("checkbox", { name: "Hands-free" }).check(); // the only tap
+
+    await expect.poll(() => plays, { timeout: 15_000 }).toEqual(["play:ok"]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Hands-free: a reply that arrives after Start over is not spoken and doesn't reopen the mic", async ({ page }) => {
+  await fakeMic(page, "burst");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    await held;
+    await route.fulfill({ json: QUESTION });
+  });
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText(uiFor("hinglish").thinking)).toBeVisible({ timeout: 5000 }); // coach call in flight
+  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  release();
+  await page.waitForTimeout(1500);
+  expect(spoken).toEqual([]);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+});

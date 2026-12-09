@@ -358,8 +358,11 @@ ${ui.greeting}`;
     u.lang = LANGUAGES[language].browser;
     const v = speechSynthesis.getVoices().find((v2) => v2.lang.replace("_", "-") === u.lang);
     if (v) u.voice = v;
-    u.onend = onEnd;
-    u.onerror = onEnd;
+    let ended = false;
+    u.onend = u.onerror = () => {
+      if (!ended) onEnd();
+      ended = true;
+    };
     speechSynthesis.speak(u);
   }
   function createSession(host2) {
@@ -378,6 +381,7 @@ ${ui.greeting}`;
     let understood = null;
     let mic2 = null;
     let epoch = 0;
+    let looping = false;
     let disposed = false;
     const set = (patch) => {
       state = { ...state, ...patch };
@@ -385,7 +389,7 @@ ${ui.greeting}`;
     };
     const add = (c) => {
       set({ cards: [...state.cards, c] });
-      if (state.handsFree && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
+      if (state.handsFree && looping && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
     };
     function setLanguage(l) {
       if (!isLanguage(l)) return;
@@ -409,19 +413,23 @@ ${ui.greeting}`;
       } catch {
       }
       set({ handsFree: on });
-      if (on) resume();
-      else stopLoop();
+      if (on) {
+        unlock();
+        looping = true;
+        resume();
+      } else stopLoop();
     }
     function dropClip() {
       epoch++;
       mic2?.stop();
     }
     function stopLoop() {
+      looping = false;
       hush();
       dropClip();
     }
     function resume() {
-      if (!disposed && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+      if (!disposed && looping && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
         record(true);
     }
     const voices = /* @__PURE__ */ new Map();
@@ -430,7 +438,7 @@ ${ui.greeting}`;
     const player = new Audio();
     let unlocked = false;
     function unlock() {
-      if (unlocked) return;
+      if (unlocked || player.src) return;
       unlocked = true;
       player.play().catch(() => {
       });
@@ -443,6 +451,7 @@ ${ui.greeting}`;
       player.pause();
     }
     function say(text, english = false) {
+      unlock();
       hush();
       enqueue(text, english ? "english" : state.language);
     }
@@ -478,7 +487,7 @@ ${ui.greeting}`;
       if (!url) return browserSay(v.text, v.language, done);
       player.src = url;
       player.onended = done;
-      player.play().catch(() => browserSay(v.text, v.language, done));
+      player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
     }
     async function coach(body) {
       set({ busy: true });
@@ -714,6 +723,7 @@ Improve: ${s.improve}`, english: true });
         if (state.handsFree && mic2) return mic2.stop();
         if (mic2 || state.busy) return;
         hush();
+        looping = state.handsFree;
         record(state.handsFree);
       },
       pause: stopLoop,

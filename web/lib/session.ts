@@ -187,8 +187,12 @@ function browserSay(text: string, language: Language, onEnd: () => void) {
   u.lang = LANGUAGES[language].browser;
   const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === u.lang);
   if (v) u.voice = v;
-  u.onend = onEnd;
-  u.onerror = onEnd; // no browser voice: Hands-free must not wait forever
+  let ended = false;
+  // error too (no browser voice: Hands-free must not wait forever), but once: a browser may fire both
+  u.onend = u.onerror = () => {
+    if (!ended) onEnd();
+    ended = true;
+  };
   speechSynthesis.speak(u);
 }
 
@@ -211,6 +215,9 @@ export function createSession(host: Host) {
   // Bumped by Start over, a language change, a new Problem and Hands-free off: a clip recorded before is
   // dropped and the listening loop doesn't resume, so there's no ghost mic.
   let epoch = 0;
+  // Hands-free is running: set by a mic press or the toggle, cleared by Start over, minimise and toggle-off.
+  // A reply arriving after it's cleared is shown, but not spoken, and doesn't reopen the mic.
+  let looping = false;
   let disposed = false;
 
   const set = (patch: Partial<State>) => {
@@ -220,7 +227,7 @@ export function createSession(host: Host) {
   const add = (c: Card) => {
     set({ cards: [...state.cards, c] });
     // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
-    if (state.handsFree && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
+    if (state.handsFree && looping && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
   };
 
   function setLanguage(l: Language) {
@@ -245,8 +252,11 @@ export function createSession(host: Host) {
       localStorage.setItem(HANDS_FREE_KEY, String(on));
     } catch {}
     set({ handsFree: on });
-    if (on) resume();
-    else stopLoop();
+    if (on) {
+      unlock(); // the toggle is a tap: later replies can play
+      looping = true;
+      resume();
+    } else stopLoop();
   }
 
   // Close the mic and throw away what it recorded.
@@ -256,13 +266,14 @@ export function createSession(host: Host) {
   }
 
   function stopLoop() {
+    looping = false;
     hush();
     dropClip();
   }
 
   // Hands-free: listen again, unless the session is over, busy, speaking, or just failed (no tight retry loop).
   function resume() {
-    if (!disposed && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+    if (!disposed && looping && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
       record(true);
   }
 
@@ -276,7 +287,7 @@ export function createSession(host: Host) {
   const player = new Audio();
   let unlocked = false;
   function unlock() {
-    if (unlocked) return;
+    if (unlocked || player.src) return; // with a source, play() would replay the last reply
     unlocked = true;
     player.play().catch(() => {}); // no source yet: rejects, but the tap has unlocked the element
   }
@@ -292,6 +303,7 @@ export function createSession(host: Host) {
 
   // Listen button: replaces whatever is playing.
   function say(text: string, english = false) {
+    unlock();
     hush();
     enqueue(text, english ? "english" : state.language);
   }
@@ -336,7 +348,8 @@ export function createSession(host: Host) {
     if (!url) return browserSay(v.text, v.language, done);
     player.src = url;
     player.onended = done;
-    player.play().catch(() => browserSay(v.text, v.language, done));
+    // Not after a press or a reset: pausing makes play() reject, and the old text must not be spoken then
+    player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
   }
 
   // ---- coaching
@@ -609,6 +622,7 @@ export function createSession(host: Host) {
       if (state.handsFree && mic) return mic.stop();
       if (mic || state.busy) return;
       hush();
+      looping = state.handsFree;
       record(state.handsFree);
     },
     pause: stopLoop, // the panel was minimised: Hands-free waits for the next press
