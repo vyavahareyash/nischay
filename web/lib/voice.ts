@@ -27,10 +27,10 @@ export async function transcribe(audio: unknown, language: unknown, k: Keys, sec
   return k.gemini ? gemini.transcribe(audio, language, k.gemini, k.model) : NO_KEY;
 }
 
-export async function speak(text: unknown, k: Keys): Promise<{ status: number; data?: any; audio?: string; type?: string; cost?: Cost }> {
+export async function speak(text: unknown, language: unknown, k: Keys): Promise<{ status: number; data?: any; audio?: string; type?: string; cost?: Cost }> {
   const t = typeof text === "string" ? text.trim() : "";
   if (!t || t.length > MAX_CHARS) return BAD_REQUEST;
-  const r = k.sarvam ? await sarvam.speak(t, k.sarvam) : null;
+  const r = k.sarvam ? await sarvam.speak(t, language, k.sarvam) : null;
   if (keepSarvam(r, k)) return r!.status === 200 ? { ...r!, cost: ttsCost(t.length) } : r!;
   return k.gemini ? gemini.speak(t, k.gemini) : NO_KEY;
 }

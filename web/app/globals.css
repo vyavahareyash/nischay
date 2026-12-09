@@ -81,6 +81,7 @@ button { font: inherit; cursor: pointer; }
 }
 .mic small { font-weight: 400; opacity: .85; font-size: 12px; }
 .mic.on { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent); transform: scale(1.04); }
+.mic.speaking { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 15%, transparent); }
 .mic:disabled { opacity: .5; cursor: wait; }
 .mic:focus-visible, .actions button:focus-visible, .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 

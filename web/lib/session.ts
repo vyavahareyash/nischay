@@ -4,7 +4,8 @@
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
 import { SHARE_PROBLEM } from "./problem";
 
-export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean };
+// speak: shows a Listen button. english: spoken with the English voice (Model Explanation, score), not the Language Mix.
+export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean; english?: boolean };
 export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
 export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
@@ -51,6 +52,7 @@ export type State = {
   phase: Phase;
   live: string;
   listening: boolean;
+  speaking: boolean; // Nischay's voice is playing or being fetched: the mic stays closed
   busy: boolean;
   voiceLoading: string | null;
   language: Language;
@@ -71,7 +73,7 @@ type Reply = { ok: boolean; status: number; data: any };
 export type Api = {
   coach(body: object): Promise<Reply>;
   transcribe(audio: Blob, language: Language, seconds: number): Promise<Reply>;
-  speak(text: string): Promise<Blob | null>;
+  speak(text: string, language: Language): Promise<Blob | null>;
 };
 
 export type Host = {
@@ -88,6 +90,7 @@ const freshState = (language: Language, problem?: Problem, handsFree = true): St
   phase: "explain",
   live: "",
   listening: false,
+  speaking: false,
   busy: false,
   voiceLoading: null,
   language,
@@ -130,11 +133,11 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
-  async speak(text) {
+  async speak(text, language) {
     const r = await fetch(`${base}/api/speak`, {
       method: "POST",
       headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, language }),
     });
     return r.ok ? r.blob() : null;
   },
@@ -179,12 +182,13 @@ function chime() {
   } catch {} // no audio output: the mic button turning off is the cue
 }
 
-function browserSay(text: string, onEnd: () => void) {
+function browserSay(text: string, language: Language, onEnd: () => void) {
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = "en-IN";
-  const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === "en-IN");
+  u.lang = LANGUAGES[language].browser;
+  const v = speechSynthesis.getVoices().find((v) => v.lang.replace("_", "-") === u.lang);
   if (v) u.voice = v;
   u.onend = onEnd;
+  u.onerror = onEnd; // no browser voice: Hands-free must not wait forever
   speechSynthesis.speak(u);
 }
 
@@ -213,7 +217,11 @@ export function createSession(host: Host) {
     state = { ...state, ...patch };
     host.onChange(state);
   };
-  const add = (c: Card) => set({ cards: [...state.cards, c] });
+  const add = (c: Card) => {
+    set({ cards: [...state.cards, c] });
+    // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
+    if (state.handsFree && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
+  };
 
   function setLanguage(l: Language) {
     if (!isLanguage(l)) return;
@@ -254,55 +262,73 @@ export function createSession(host: Host) {
 
   // Hands-free: listen again, unless the session is over, busy, speaking, or just failed (no tight retry loop).
   function resume() {
-    if (!disposed && state.handsFree && !state.busy && !voiceOn && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+    if (!disposed && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
       record(true);
   }
 
-  // ---- voice output, only on the Student's request: Sarvam, cached per text in memory for the tab's
-  // lifetime so replaying any card isn't billed twice; browser voice as fallback
+  // ---- voice output: on the Student's request, or every reply in Hands-free. Sarvam, cached per text and
+  // language in memory for the tab's lifetime so replaying any card isn't billed twice; browser voice as fallback
   const voices = new Map<string, Promise<string | null>>();
+  const queue: { text: string; language: Language }[] = [];
   let playing: HTMLAudioElement | null = null;
   let sayId = 0;
 
-  let voiceOn = false; // Nischay is speaking: Hands-free waits, so the mic never records its voice
-
+  // Stops the voice and empties the queue.
   function hush() {
     sayId++;
-    voiceOn = false;
+    queue.length = 0;
+    if (state.speaking) set({ speaking: false });
     speechSynthesis.cancel();
     playing?.pause();
   }
 
-  async function say(text: string) {
+  // Listen button: replaces whatever is playing.
+  function say(text: string, english = false) {
     hush();
-    dropClip(); // the open Hands-free mic would hear the voice; listening resumes when it ends
-    voiceOn = true;
+    enqueue(text, english ? "english" : state.language);
+  }
+
+  function enqueue(text: string, language: Language) {
+    queue.push({ text, language });
+    if (!state.speaking) next();
+  }
+
+  // Plays the queue in order; while it plays, Hands-free waits, so the mic never records Nischay's voice.
+  async function next() {
+    const v = queue.shift();
+    if (!v) {
+      set({ speaking: false });
+      return resume();
+    }
+    // An open Hands-free mic would hear the voice; listening resumes when the queue ends. Only an open one:
+    // a turn already being transcribed (the sttFallback note is spoken then) must not be dropped.
+    if (mic) dropClip();
+    set({ speaking: true });
     const id = sayId;
     const done = () => {
-      if (id !== sayId) return; // stopped by a press, a reset or another voice
-      voiceOn = false;
-      resume();
+      if (id === sayId) next(); // else stopped by a press, a reset or another voice
     };
-    if (!voices.has(text))
+    const key = `${v.language}:${v.text}`;
+    if (!voices.has(key))
       voices.set(
-        text,
+        key,
         host.api
-          .speak(text)
+          .speak(v.text, v.language)
           .then((b) => (b?.size ? URL.createObjectURL(b) : null))
           .catch(() => null)
           .then((url) => {
-            if (!url) voices.delete(text); // retry next time instead of caching a failure
+            if (!url) voices.delete(key); // retry next time instead of caching a failure
             return url;
           }),
       );
-    set({ voiceLoading: text });
-    const url = await voices.get(text);
-    if (state.voiceLoading === text) set({ voiceLoading: null });
+    set({ voiceLoading: v.text });
+    const url = await voices.get(key);
+    if (state.voiceLoading === v.text) set({ voiceLoading: null });
     if (id !== sayId) return; // mic pressed or restarted while fetching
-    if (!url) return browserSay(text, done);
+    if (!url) return browserSay(v.text, v.language, done);
     playing = new Audio(url);
     playing.onended = done;
-    playing.play().catch(() => browserSay(text, done));
+    playing.play().catch(() => browserSay(v.text, v.language, done));
   }
 
   // ---- coaching
@@ -369,7 +395,7 @@ export function createSession(host: Host) {
     if (!understood) return;
     writePseudocode(understood.pseudocode);
     attempts = 0;
-    add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
+    add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true, english: true });
     add({ who: "nischay", text: state.ui.nowYou });
     set({ phase: "repeat" });
   }
@@ -400,7 +426,7 @@ export function createSession(host: Host) {
     if (!s) return;
     if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou }); // "okay", "what next?": not scored
     attempts++;
-    add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}` });
+    add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}`, english: true });
     if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
       add({ who: "nischay", text: state.ui.done });
       set({ phase: "done" });

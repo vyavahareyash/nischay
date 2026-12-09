@@ -32,14 +32,15 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string)
 }
 
 // On success `audio` is base64 MP3; otherwise `data` holds the error.
-export async function speak(t: string, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
+// Voice code: the Language Mix's (hi-IN for Hinglish), en-IN for English cards or an unknown language (LATENCY.md).
+export async function speak(t: string, language: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
   try {
     const r = await fetch("https://api.sarvam.ai/text-to-speech", {
       method: "POST",
       headers: { "api-subscription-key": apiKey, "Content-Type": "application/json" },
       body: JSON.stringify({
         text: t,
-        target_language_code: "en-IN",
+        target_language_code: isLanguage(language) ? LANGUAGES[language].stt : "en-IN",
         model: "bulbul:v4-flash",
         speaker: "simran_en_customer",
         output_audio_codec: "mp3",

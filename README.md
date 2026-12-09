@@ -21,7 +21,7 @@ The word is the same in nearly every language Nischay speaks. It means determina
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/steps-dark.svg">
-  <img src=".github/steps-light.svg" width="100%" alt="1. Explain your approach out loud, in any language mix. 2. It restates what it heard. Say Haan, or say what to fix. A gap in your logic gets one question back. 3. Your approach lands in the code editor as pseudocode comments. 4. Hear the interview-English version, say it back, and get a score with one strength and one fix.">
+  <img src=".github/steps-light.svg" width="100%" alt="1. Just talk. Explain your approach out loud, in any language mix. 2. It restates what it heard. Say Haan, or say what to fix. A gap in your logic gets one question back. 3. Your approach lands in the code editor as pseudocode comments. 4. Hear the interview-English version, say it back, and get a score with one strength and one fix.">
 </picture>
 
 <img src=".github/divider-ta.svg" width="100%" alt="">

@@ -604,3 +604,95 @@ test("Hands-free: a transcript that arrives after Start over is dropped", async 
 test("Hands-free label in every UI language set", () => {
   for (const l of Object.keys(LANGUAGES) as Language[]) expect(uiFor(l).handsFree).toBeTruthy();
 });
+
+// ---- Hands-free (#25): every reply spoken, no listening while Nischay speaks
+
+// 0.2 s of silence as a WAV, so the browser really plays the reply and its end resumes listening.
+const QUIET_WAV = (() => {
+  const pcm = Buffer.alloc(3200 * 2);
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0);
+  h.writeUInt32LE(36 + pcm.length, 4);
+  h.write("WAVEfmt ", 8);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20);
+  h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(16000, 24);
+  h.writeUInt32LE(32000, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write("data", 36);
+  h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+})();
+
+// Records each speak request; `holdMs` delays the reply, as a slow voice would.
+async function recordSpeaks(page: Page, holdMs = 0) {
+  const spoken: { text: string; language: string }[] = [];
+  await page.route("**/api/speak", async (route) => {
+    spoken.push(route.request().postDataJSON());
+    if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
+    await route.fulfill({ body: QUIET_WAV, contentType: "audio/wav" });
+  });
+  return spoken;
+}
+
+test("Hands-free: replies are spoken without a tap", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [UNDERSTOOD]);
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
+  await expect.poll(() => spoken[0]).toEqual({ text: expect.stringContaining(UNDERSTOOD.restatement), language: "hinglish" });
+  await page.getByRole("button", { name: "Haan, sahi hai" }).click();
+  await expect.poll(() => spoken.find((s) => s.text === UNDERSTOOD.interview)?.language).toBe("english");
+  await expect.poll(() => spoken.at(-1)?.text).toBe(uiFor("hinglish").nowYou); // queued after the explanation
+});
+
+test("Hands-free: no listening while Nischay speaks", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  const spoken = await recordSpeaks(page, 2000);
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await page.waitForTimeout(1800);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  expect(clips).toHaveLength(1);
+  await expect(page.locator(".mic.on")).toBeVisible({ timeout: 3000 }); // the voice ended: listening again
+  expect(spoken).toHaveLength(1);
+});
+
+test("Hands-free: tapping the mic while Nischay speaks stops the voice and listens", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  await recordTranscribes(page);
+  await recordSpeaks(page, 3000);
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
+  await page.locator(".mic").click();
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+});
+
+test("speaking label in every UI language set", () => {
+  for (const l of Object.keys(LANGUAGES) as Language[]) expect(uiFor(l).speaking).toBeTruthy();
+});
+
+test("Hands-free: the same text in Hinglish and English is fetched once per language", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const same = "Hash map mein complement dhundo.";
+  await mockCoach(page, [{ ...HINT, message: same, interview: same }]); // the Hint (Hinglish) and Model Explanation (English) match
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
+  await page.getByRole("button", { name: "Haan, sahi hai" }).click();
+  await expect.poll(() => spoken.filter((s) => s.text === same).map((s) => s.language)).toEqual(["hinglish", "english"]);
+});

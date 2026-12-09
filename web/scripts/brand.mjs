@@ -76,7 +76,7 @@ async function fontFace(family, weight, text) {
 // README "How it works": the four steps, each a small mock of that screen plus a two-line caption.
 // Captions are split by hand so each line fits the card (15 px Inter, about 380 px wide).
 const STEPS = [
-  ["Explain your approach out loud,", "in any language mix."],
+  ["<b>Just talk.</b> Explain your approach out loud,", "in any language mix."],
   ["It restates what it heard. Say <b>Haan</b>, or say what to", "fix. A gap in your logic gets one question back."],
   ["Your approach lands in the code editor as", "pseudocode comments."],
   ["Hear the interview-English version, say it back,", "and get a score with one strength and one fix."],
@@ -88,13 +88,13 @@ const BUTTONS = ["Add to Chrome", "Try the web demo"];
 const DIVIDERS = [["hi", "हि", 0], ["ta", "த", 1], ["te", "తె", 2], ["kn", "ಕ", 3], ["bn", "বা", 4], ["en", "E"]];
 
 const latin = [...TAGLINE, CAPTION, ...SOCIAL, ...SPOKEN.flatMap((s) => [s.l1, s.l2]), ...STEPS.flat(), ...RESTATED,
-  "Hold Space and talk", "Nahi", "Your score", "/5", "Clear one-pass idea", "State the complexity"].join("").replace(/<\/?b>/g, "");
+  "Just talk", "Nahi", "Your score", "/5", "Clear one-pass idea", "State the complexity"].join("").replace(/<\/?b>/g, "");
 const pick = (re) => [...SEATS, ...WORD].join("").replace(re, "");
 const [brico, inter400, inter600, inter700, ...scripts] = await Promise.all([
   fontFace("Bricolage Grotesque", 700, "Nischay"),
   fontFace("Inter", 400, latin),
   fontFace("Inter", 600, BUTTONS.join("") + "Maine yeh samjha1234"),
-  fontFace("Inter", 700, "E" + SOCIAL[1] + "nischay4Haan"),
+  fontFace("Inter", 700, "E" + SOCIAL[1] + "nischay4HaanJust talk."),
   fontFace("Noto Sans Devanagari", 700, pick(/[^ऀ-ॿ]/g)),
   fontFace("Noto Sans Tamil", 700, pick(/[^஀-௿]/g)),
   fontFace("Noto Sans Telugu", 700, pick(/[^ఀ-౿]/g)),
@@ -180,7 +180,7 @@ function cards(p) {
     `${frame}<g transform="translate(24 -8)"><circle cx="70" cy="75" r="30" fill="${p.brand}"/>
       <rect x="63" y="58" width="14" height="24" rx="7" fill="#fff"/><path d="M57 74a13 13 0 0 0 26 0M70 87v6" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/>
       <g fill="${p.brand}" opacity=".75">${bars.map(([x, y, h]) => `<rect x="${x}" y="${y}" width="5" height="${h}" rx="2.5"/>`).join("")}</g></g>
-      <text x="140" y="126" font-size="11" fill="${p.ink2}" text-anchor="middle">Hold <tspan class="m">Space</tspan> and talk</text>`,
+      <text x="140" y="126" font-size="11" fill="${p.ink2}" text-anchor="middle">Just talk</text>`,
     `${frame}<text x="28" y="36" font-size="12" font-weight="600" fill="${p.ink}">Maine yeh samjha</text>
       ${RESTATED.map((t, i) => `<text x="28" y="${56 + i * 15}" font-size="11" fill="${p.ink2}">${t}</text>`).join("")}
       <rect x="28" y="100" width="70" height="26" rx="13" fill="${p.brand}"/><text x="63" y="117" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">Haan</text>
