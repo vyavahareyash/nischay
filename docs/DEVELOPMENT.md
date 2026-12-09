@@ -33,7 +33,7 @@ The extension takes no keys: its background worker relays the panel's calls to o
 
 The extension calls the web app's API routes on Vercel. Someone with access to the Vercel account sets it up once:
 
-1. Create the Vercel project with root directory `web`.
+1. Create the Vercel project with root directory `web`. [web/vercel.json](../web/vercel.json) runs the API in Mumbai (`bom1`), next to the Students and Sarvam; Vercel's default, Washington DC, added seconds to every call.
 2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
 3. Add one firewall rule (see [web/lib/rateLimit.ts](../web/lib/rateLimit.ts)): **@vercel/firewall** rate limit ID equals `nischay-api`, then rate limit, fixed window, 30 requests per 60 s. Every route checks it with the key `<install ID>:<IP>`.
 
