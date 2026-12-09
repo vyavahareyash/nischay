@@ -27,7 +27,7 @@ npm run dev            # reads the repo-root .env
 
 ## Extension
 
-The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay.vercel.app`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in three places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json), `host_permissions` in [extension/manifest.json](../extension/manifest.json), and `API` in [web/tests/extension.spec.ts](../web/tests/extension.spec.ts), which mocks it so the tests need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
+The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay-sage.vercel.app`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in three places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json), `host_permissions` in [extension/manifest.json](../extension/manifest.json), and `API` in [web/tests/extension.spec.ts](../web/tests/extension.spec.ts), which mocks it so the tests need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
 
 ## Deploy
 
@@ -41,7 +41,7 @@ The extension calls the web app's API routes on Vercel. Someone with access to t
 
    Over either limit, the route answers `429`. If a rule is missing, the logs warn "Firewall rule … is missing". If the check fails, the request goes through. Outside Vercel the check is skipped.
 4. Set spending limits in Google AI Studio and in the Sarvam dashboard.
-5. Check that `curl https://nischay.vercel.app/api/coach` returns `{"keySet":true}`.
+5. Check that `curl https://nischay-sage.vercel.app/api/coach` returns `{"keySet":true}`.
 
 **Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Vercel project's runtime logs, filter `"cost"`, then the install ID **and** the time window of the measured run (the extension's ID covers every session on that install; the web demo's is per page load), and add up `inr`. Vercel keeps runtime logs only briefly, so read them right after a measured run. Total spend is in the AI Studio and Sarvam dashboards.
 

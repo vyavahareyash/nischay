@@ -27,7 +27,7 @@
 
 | Constant | Value |
 |---|---|
-| Production domain | `https://nischay.vercel.app` (change it in one place if Vercel assigns another) |
+| Production domain | `https://nischay-sage.vercel.app` (assigned by Vercel) |
 | `SILENCE_MS` | `1200` |
 | `MAX_UTTERANCE_MS` | `28_000` (unchanged) |
 | Rate-limit rule IDs | `nischay-api` (install ID + IP, 30 / 60 s); `nischay-api-ip` (IP alone, 300 / 60 s) |
