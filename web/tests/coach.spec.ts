@@ -1,4 +1,4 @@
-import { persona } from "../lib/coach";
+import { persona, spokenPart } from "../lib/coach";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
 import { MAX_GAP_QUESTIONS } from "../lib/session";
@@ -707,6 +707,47 @@ test("Hands-free: the same text in Hinglish and English is fetched once per lang
   await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
   await page.getByRole("button", { name: "Haan, sahi hai" }).click();
   await expect.poll(() => spoken.filter((s) => s.text === same).map((s) => s.language)).toEqual(["hinglish", "english"]);
+});
+
+// /api/coach streams newline-delimited JSON (#28). route.fulfill can't hold part of a body, so fetch is replaced in the page.
+test("coach stream: voice request starts before the full reply", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await page.addInitScript((reply) => {
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith("/api/coach") || init?.method !== "POST") return real(input, init);
+      const enc = new TextEncoder();
+      const body = new ReadableStream({
+        async start(c) {
+          c.enqueue(enc.encode(JSON.stringify({ speak: reply.restatement }) + "\n"));
+          await new Promise((r) => setTimeout(r, 1000)); // the rest of the reply is still being generated
+          c.enqueue(enc.encode(JSON.stringify(reply) + "\n"));
+          c.close();
+        },
+      });
+      return Promise.resolve(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }));
+    };
+  }, UNDERSTOOD);
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await expect(page.getByText("Maine yeh samjha")).toHaveCount(0); // the voice started first
+  expect(spoken[0]).toEqual({ text: UNDERSTOOD.restatement, language: "hinglish" });
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  // The Restatement isn't spoken twice: only the confirmation question is left to say, then listening resumes
+  await expect.poll(() => spoken.map((s) => s.text)).toEqual([UNDERSTOOD.restatement, uiFor("hinglish").confirmAsk]);
+  await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
+});
+
+test("coach stream: the spoken text is ready once its JSON string closes", () => {
+  expect(spokenPart('{"move":"hint","message":"Pehle comp')).toBeUndefined(); // still being written
+  expect(spokenPart('{"move":"hint","message":"Say \\"haan\\"\\n","restat')).toBe('Say "haan"');
+  expect(spokenPart('{"move":"restate","message":"","restatement":"Hash map')).toBeUndefined();
+  expect(spokenPart('{"move":"restate","message":"","restatement":"Hash map.","pse')).toBe("Hash map.");
+  expect(spokenPart('{"move":"confirmed","message":"","restatement":"Hash map.","pse')).toBe(""); // nothing new to say
+  expect(spokenPart('{"attempt":true,"score":4')).toBeUndefined(); // a Score has no move: spoken only as a card
 });
 
 // Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later

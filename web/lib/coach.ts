@@ -114,8 +114,27 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
   return words.length >= 2;
 }
 
+// From a partly streamed reply, what the Session will say first, once that JSON string has closed (#28):
+// the message of a question or hint, the restatement of a restate. "" when nothing new is said; undefined: not yet known.
+export function spokenPart(json: string): string | undefined {
+  const field = (k: string) => {
+    const m = new RegExp(`"${k}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(json);
+    return m ? (JSON.parse(`"${m[1]}"`) as string) : undefined;
+  };
+  const move = field("move");
+  if (move === undefined) return undefined;
+  const key = move === "question" || move === "hint" ? "message" : move === "restate" ? "restatement" : null;
+  return key ? field(key)?.trim() : "";
+}
+
 // Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
-export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any; cost?: Cost }> {
+// onSpeak gets spokenPart() as soon as it's known, while the rest of the reply is still being generated.
+export async function coach(
+  body: any,
+  apiKey: string,
+  model = DEFAULT_MODEL,
+  onSpeak?: (text: string) => void,
+): Promise<{ status: number; data: any; cost?: Cost }> {
   const step: string = body?.step;
   const transcript = typeof body?.transcript === "string" ? body.transcript.slice(0, 8000).trim() : "";
   const asked = Math.min(Math.max(Number.parseInt(body?.questions_asked, 10) || 0, 0), MAX_GAP_QUESTIONS);
@@ -142,7 +161,7 @@ export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): P
 
   let cost: Cost | undefined; // kept when the reply fails to parse: the call was still billed
   try {
-    const res = await new GoogleGenAI({ apiKey }).models.generateContent({
+    const stream = await new GoogleGenAI({ apiKey }).models.generateContentStream({
       model,
       contents: step === "understand" ? prompts.understand(transcript, asked) : prompts.score(transcript, reference),
       config: {
@@ -151,8 +170,18 @@ export async function coach(body: any, apiKey: string, model = DEFAULT_MODEL): P
         responseJsonSchema: SCHEMAS[step],
       },
     });
-    cost = geminiCost(res.usageMetadata);
-    const parsed = JSON.parse(res.text ?? "");
+    let text = "";
+    let spoke = !onSpeak;
+    for await (const chunk of stream) {
+      text += chunk.text ?? "";
+      if (chunk.usageMetadata) cost = geminiCost(chunk.usageMetadata); // the last chunk carries the totals
+      if (spoke) continue;
+      const s = spokenPart(text);
+      if (s === undefined) continue;
+      spoke = true;
+      if (s) onSpeak!(s);
+    }
+    const parsed = JSON.parse(text);
     return { status: 200, data: parsed, cost };
   } catch (e) {
     return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };

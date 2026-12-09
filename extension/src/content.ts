@@ -17,7 +17,12 @@ const toDataUrl = (blob: Blob) =>
   });
 
 const api: Api = {
-  coach: (body) => send({ type: "coach", body }) as Promise<Required<Reply>>,
+  // The worker forwards the reply's early spoken text as its own message while the call is in flight (#28)
+  coach: (body, onSpeak) => {
+    const early = (m: any) => m?.type === "coachSpeak" && onSpeak?.(m.text);
+    chrome.runtime.onMessage.addListener(early);
+    return (send({ type: "coach", body }) as Promise<Required<Reply>>).finally(() => chrome.runtime.onMessage.removeListener(early));
+  },
   transcribe: async (audio, language, seconds) =>
     send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }) as Promise<Required<Reply>>,
   speak: async (text, language) => {
