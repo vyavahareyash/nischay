@@ -32,5 +32,6 @@ export async function speak(text: unknown, language: unknown, k: Keys): Promise<
   if (!t || t.length > MAX_CHARS) return BAD_REQUEST;
   const r = k.sarvam ? await sarvam.speak(t, language, k.sarvam) : null;
   if (keepSarvam(r, k)) return r!.status === 200 ? { ...r!, cost: ttsCost(t.length) } : r!;
+  // shortcut: the Gemini fallback ignores `language` (one voice for every card). Fine while it's only the fallback.
   return k.gemini ? gemini.speak(t, k.gemini) : NO_KEY;
 }

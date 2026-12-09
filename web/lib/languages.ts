@@ -1,7 +1,7 @@
 // The Student's Language Mix is one parameter. Adding a language is one entry in LANGUAGES: the coach
 // replies in it. Fixed UI strings are English unless the language has a reviewed set in UI_BY_LANGUAGE.
 
-// name: what the coach is told to reply in. stt: Sarvam's language hint. browser: the fallback recognizer's
+// name: what the coach is told to reply in. stt: Sarvam's language hint, and its voice code. browser: the fallback recognizer's
 // locale (en-IN for Hinglish keeps its output in Roman script). tone: extra persona rules, if any.
 export const LANGUAGES = {
   hinglish: {
@@ -47,7 +47,7 @@ export const UI_EN = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "Listening…",
-  speaking: "Speaking… tap to talk",
+  speaking: "Speaking…",
   thinking: "Thinking…",
   listen: "🔊 Listen",
   voiceLoading: "Making the voice…",
@@ -80,7 +80,7 @@ const UI_HINGLISH: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "Sun raha hoon…",
-  speaking: "Bol raha hoon… tap karke bolo",
+  speaking: "Bol raha hoon…",
   thinking: "Soch raha hoon…",
   listen: "🔊 Suno",
   voiceLoading: "Aawaz bana raha hoon…",

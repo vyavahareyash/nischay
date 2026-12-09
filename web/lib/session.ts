@@ -4,7 +4,7 @@
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
 import { SHARE_PROBLEM } from "./problem";
 
-// speak: shows a Listen button. english: spoken with the English voice (Model Explanation, score), not the Language Mix.
+// speak: shows a Listen button. english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
 export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean; english?: boolean };
 export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
