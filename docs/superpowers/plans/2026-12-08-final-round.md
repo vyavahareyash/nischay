@@ -344,4 +344,15 @@ Live Sarvam captions, and Sarvam decides when the turn ends. Hands-free from Tas
 
 ## After the final
 
+Not built before Dec 13. For the pitch, the business-model slide shows these as the roadmap: every call already goes through our server with a per-install ID and per-call cost, so login, profiles and a score history plug in there.
+
+- **Business model needs the server.** Each revenue idea from the [mentor call](../../meetings/Nischay%20hackathon%20final%20round%20prep%20with%20Sumit%20and%20Aditya.md) depends on the hosted backend, not on the extension alone:
+  - *Sponsorships* (a company gets access to top students): accounts, a stored Explanation Score history, a ranking and the Student's opt-in. Scores worked out in the browser can be faked, so the server must compute and store them.
+  - *College and event ads* in the panel: served from a list we can change without a Chrome Web Store update, with views and clicks counted on the server.
+  - *A very low-priced subscription*: login, payment, and a server check on every call. Any check inside the extension can be patched out.
+- **Login and profiles.** An auth provider (e.g. Clerk or Auth.js on Vercel). The install ID becomes a user ID, and the per-install rate limit becomes a per-plan limit.
+- **A database for profiles and score history** (Postgres from the Vercel Marketplace). It records the "Explanation Score trend over 20 Problems" promised in [Activity 3](../../round-1/activity-3-impact.md), which is what makes "top students" measurable for sponsors. This supersedes [ADR 0003](../../adr/0003-no-persistence.md), so it needs a new ADR first.
+- **Consent and privacy before any student data is kept.** Opt-in before a sponsor sees anything; the README privacy section rewritten; India's DPDP Act (consent, stricter rules for anyone under 18). Get a legal check before sponsorship or subscription goes live.
+- **Choose the backend language again at that point.** Today the server is about 430 lines of TypeScript relay, and the session logic runs in the browser. Once it holds accounts, score history and possibly a multi-step agentic coach, Python with LangGraph is a fair option. Decide in the same ADR.
+
 - **A lasting cost history across Students.** Vercel keeps runtime logs only briefly. If we want history, add Upstash Redis through the Vercel Marketplace (free tier): `logCost` adds each call's cost to a total per day and per install, read in Upstash's console. This reverses "never add a database", so it needs a new ADR first.
