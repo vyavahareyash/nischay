@@ -301,6 +301,8 @@ No new code unless this run finds bugs. Each bug gets a test and a fix in a smal
 
 ### Task 6 (stretch, only if Task 1 said go): Sarvam real-time speech-to-text through a Vercel WebSocket
 
+> **Status:** dropped for the final (issue #27 left open as post-final work). Built anyway in #39, behind `NISCHAY_REALTIME=1`, and on the preview two Hands-free turns ended on Sarvam's final transcript with no `/api/transcribe` call. The partial captions rewrote themselves as the Student spoke (and Hinglish partials come in Devanagari), so live captions are replaced by a typing indicator (Task 8). That leaves an estimated, unmeasured ~0.5 s per turn, not worth a WebSocket relay, two dependencies and an untested extension path before the final. #39 was closed unmerged; the code is on the `feat/realtime-stt` branch. Corrections for whoever picks it up: the Vercel helper is `upgradeWebSocket` (the `experimental_` name is deprecated), and Sarvam's key goes in the `api-subscription-key` header.
+
 Live Sarvam captions, and Sarvam decides when the turn ends. Hands-free from Task 4 stays the fallback whenever the socket fails.
 
 **Files:**
@@ -332,13 +334,25 @@ Live Sarvam captions, and Sarvam decides when the turn ends. Hands-free from Tas
 
 ---
 
+### Task 8: Typing indicators instead of live captions (issue #40)
+
+Added on 9 Dec after the Task 6 trial: live captions rewrite themselves as the Student speaks, which reads as flicker. Display only: no change to transcription, the end of the turn, or latency.
+
+- While the mic is listening, the Student's side of the feed shows a typing bubble (three animated dots) instead of `state.live`. When the turn ends, the final transcript replaces it, shown once. Both modes, web app (`web/app/page.tsx`) and extension panel (`extension/src/content.ts`).
+- While a reply is pending (`state.busy`: transcription and the coach call), Nischay's side shows the same bubble instead of the "thinking" text card. `ui.thinking` becomes its screen-reader label. Not while Nischay's voice loads: the mic button already shows "speaking".
+- Browser speech recognition keeps running, only as the fallback transcript when Sarvam fails.
+- The dots hold still under `prefers-reduced-motion`. The Student's bubble is labelled "Listening" in the UI language.
+- Tests: while listening, a typing bubble and no interim text, then one "you" card with the final transcript; while the coach call is pending, a Nischay typing bubble that the reply card replaces. Full suite, rebuilt extension bundle, and ARCHITECTURE.md's description of the live preview updated.
+
+---
+
 ## Timeline
 
 | Day | Tasks |
 |---|---|
 | Dec 9 | Task 1 (morning), Task 2, Task 3 |
 | Dec 10 | Task 4, Task 5. Demo to the mentors and Sanket. |
-| Dec 10–11 | Task 6 or Task 7, only if Task 5 passed and time remains |
+| Dec 10–11 | Task 8; then Task 7 only if Task 5 passed and time remains (Task 6 dropped) |
 | Dec 11 | Feature freeze. Pitch slides use the measured cost from COSTS.md. |
 | Dec 12 | Mock presentation: Hands-free on real LeetCode, with the web demo at the same domain as the backup |
 
@@ -354,5 +368,7 @@ Not built before Dec 13. For the pitch, the business-model slide shows these as 
 - **A database for profiles and score history** (Postgres from the Vercel Marketplace). It records the "Explanation Score trend over 20 Problems" promised in [Activity 3](../../round-1/activity-3-impact.md), which is what makes "top students" measurable for sponsors. This supersedes [ADR 0003](../../adr/0003-no-persistence.md), so it needs a new ADR first.
 - **Consent and privacy before any student data is kept.** Opt-in before a sponsor sees anything; the README privacy section rewritten; India's DPDP Act (consent, stricter rules for anyone under 18). Get a legal check before sponsorship or subscription goes live.
 - **Choose the backend language again at that point.** Today the server is about 430 lines of TypeScript relay, and the session logic runs in the browser. Once it holds accounts, score history and possibly a multi-step agentic coach, Python with LangGraph is a fair option. Decide in the same ADR.
+
+- **Real-time speech-to-text (Task 6, #27).** Working code on the `feat/realtime-stt` branch (closed PR #39). Worth reviving if the turn's end needs to be faster or smarter than the loudness meter; measure the gain against Hands-free over HTTP first.
 
 - **A lasting cost history across Students.** Vercel keeps runtime logs only briefly. If we want history, add Upstash Redis through the Vercel Marketplace (free tier): `logCost` adds each call's cost to a total per day and per install, read in Upstash's console. This reverses "never add a database", so it needs a new ADR first.
