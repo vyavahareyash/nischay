@@ -18,6 +18,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "Listening\u2026",
+    speaking: "Speaking\u2026",
     thinking: "Thinking\u2026",
     listen: "\u{1F50A} Listen",
     voiceLoading: "Making the voice\u2026",
@@ -48,6 +49,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "Sun raha hoon\u2026",
+    speaking: "Bol raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
     listen: "\u{1F50A} Suno",
     voiceLoading: "Aawaz bana raha hoon\u2026",
@@ -78,6 +80,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
+    speaking: "\u092C\u094B\u0932\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
     listen: "\u{1F50A} \u0910\u0915\u093E",
     voiceLoading: "\u0906\u0935\u093E\u091C \u0924\u092F\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
@@ -108,6 +111,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
+    speaking: "\u0BAA\u0BC7\u0B9A\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     listen: "\u{1F50A} \u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
     voiceLoading: "Voice \u0BA4\u0BAF\u0BBE\u0BB0\u0BCD \u0BAA\u0BA3\u0BCD\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
@@ -138,6 +142,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
+    speaking: "\u0C2E\u0C3E\u0C1F\u0C4D\u0C32\u0C3E\u0C21\u0C41\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     listen: "\u{1F50A} \u0C35\u0C3F\u0C28\u0C02\u0C21\u0C3F",
     voiceLoading: "Voice \u0C24\u0C2F\u0C3E\u0C30\u0C41 \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
@@ -168,6 +173,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
+    speaking: "\u0CAE\u0CBE\u0CA4\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     listen: "\u{1F50A} \u0C95\u0CC7\u0CB3\u0CBF",
     voiceLoading: "Voice \u0CA4\u0CAF\u0CBE\u0CB0\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
@@ -198,6 +204,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
+    speaking: "\u09AC\u09B2\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
     listen: "\u{1F50A} \u09B6\u09CB\u09A8\u09CB",
     voiceLoading: "Voice \u09A4\u09C8\u09B0\u09BF \u0995\u09B0\u099B\u09BF\u2026",
@@ -266,6 +273,7 @@ ${ui.greeting}`;
     phase: "explain",
     live: "",
     listening: false,
+    speaking: false,
     busy: false,
     voiceLoading: null,
     language,
@@ -290,11 +298,11 @@ ${ui.greeting}`;
       const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
     },
-    async speak(text) {
+    async speak(text, language) {
       const r = await fetch(`${base}/api/speak`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ text })
+        body: JSON.stringify({ text, language })
       });
       return r.ok ? r.blob() : null;
     }
@@ -330,7 +338,7 @@ ${ui.greeting}`;
     if (msg.type === "coach") return api.coach(msg.body);
     if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
     if (msg.type === "speak") {
-      const blob = await api.speak(msg.text);
+      const blob = await api.speak(msg.text, msg.language);
       return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };
     }
     return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };

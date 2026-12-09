@@ -20,8 +20,8 @@ const api: Api = {
   coach: (body) => send({ type: "coach", body }) as Promise<Required<Reply>>,
   transcribe: async (audio, language, seconds) =>
     send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }) as Promise<Required<Reply>>,
-  speak: async (text) => {
-    const r = await send({ type: "speak", text });
+  speak: async (text, language) => {
+    const r = await send({ type: "speak", text, language });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
   },
 };
@@ -106,6 +106,7 @@ root.innerHTML = `
     flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .mic small { font-weight: 400; font-size: 11px; opacity: .85; }
   .mic.on { box-shadow: 0 0 0 8px rgba(217,72,15,.3); }
+  .mic.speaking { box-shadow: 0 0 0 5px rgba(217,72,15,.15); }
   .mic:disabled { opacity: .5; cursor: wait; }
   button:focus-visible { outline: 2px solid #d9480f; outline-offset: 2px; }
   .min .feed, .min .actions, .min .mic { display: none; }
@@ -149,7 +150,7 @@ function cardEl(c: Card, s: State, extra = "") {
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
   if (c.speak) {
     const loading = s.voiceLoading === c.text;
-    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text));
+    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text, c.english));
     b.className = "speak";
     b.disabled = loading;
     el.append(b);
@@ -190,10 +191,11 @@ function render(s: State) {
   $<HTMLElement>("#hands-free + span").textContent = s.ui.handsFree;
   $<HTMLButtonElement>("#restart").textContent = s.ui.startOver;
   mic.classList.toggle("on", s.listening);
+  mic.classList.toggle("speaking", s.speaking && !s.listening);
   mic.setAttribute("aria-pressed", String(s.listening));
   mic.disabled = s.busy;
   mic.replaceChildren(
-    s.listening ? s.ui.listening : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold,
+    s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold,
     Object.assign(document.createElement("small"), { textContent: s.handsFree ? s.ui.tapSpace : s.ui.holdSpace }),
   );
 }

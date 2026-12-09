@@ -1,7 +1,7 @@
 // The Student's Language Mix is one parameter. Adding a language is one entry in LANGUAGES: the coach
 // replies in it. Fixed UI strings are English unless the language has a reviewed set in UI_BY_LANGUAGE.
 
-// name: what the coach is told to reply in. stt: Sarvam's language hint. browser: the fallback recognizer's
+// name: what the coach is told to reply in. stt: Sarvam's language hint, and its voice code. browser: the fallback recognizer's
 // locale (en-IN for Hinglish keeps its output in Roman script). tone: extra persona rules, if any.
 export const LANGUAGES = {
   hinglish: {
@@ -47,6 +47,7 @@ export const UI_EN = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "Listening…",
+  speaking: "Speaking…",
   thinking: "Thinking…",
   listen: "🔊 Listen",
   voiceLoading: "Making the voice…",
@@ -79,6 +80,7 @@ const UI_HINGLISH: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "Sun raha hoon…",
+  speaking: "Bol raha hoon…",
   thinking: "Soch raha hoon…",
   listen: "🔊 Suno",
   voiceLoading: "Aawaz bana raha hoon…",
@@ -110,6 +112,7 @@ const UI_MARATHI: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "ऐकतोय…",
+  speaking: "बोलतोय…",
   thinking: "विचार करतोय…",
   listen: "🔊 ऐका",
   voiceLoading: "आवाज तयार करतोय…",
@@ -141,6 +144,7 @@ const UI_TAMIL: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "கேக்குறேன்…",
+  speaking: "பேசுறேன்…",
   thinking: "யோசிக்குறேன்…",
   listen: "🔊 கேளுங்கள்",
   voiceLoading: "Voice தயார் பண்றேன்…",
@@ -172,6 +176,7 @@ const UI_TELUGU: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "వింటున్నాను…",
+  speaking: "మాట్లాడుతున్నాను…",
   thinking: "ఆలోచిస్తున్నాను…",
   listen: "🔊 వినండి",
   voiceLoading: "Voice తయారు చేస్తున్నాను…",
@@ -203,6 +208,7 @@ const UI_KANNADA: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ…",
+  speaking: "ಮಾತಾಡುತ್ತಿದ್ದೇನೆ…",
   thinking: "ಯೋಚಿಸುತ್ತಿದ್ದೇನೆ…",
   listen: "🔊 ಕೇಳಿ",
   voiceLoading: "Voice ತಯಾರಿಸುತ್ತಿದ್ದೇನೆ…",
@@ -234,6 +240,7 @@ const UI_BENGALI: Ui = {
   tap: "Tap to talk",
   tapSpace: "or press Space",
   listening: "শুনছি…",
+  speaking: "বলছি…",
   thinking: "ভাবছি…",
   listen: "🔊 শোনো",
   voiceLoading: "Voice তৈরি করছি…",

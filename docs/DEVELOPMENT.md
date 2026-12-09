@@ -33,7 +33,7 @@ The extension takes no keys: its background worker relays the panel's calls to o
 
 The extension calls the web app's API routes on Vercel. Someone with access to the Vercel account sets it up once:
 
-1. Create the Vercel project with root directory `web`.
+1. Create the Vercel project with root directory `web`. [web/vercel.json](../web/vercel.json) runs the API in Mumbai (`bom1`), next to the Students and Sarvam; Vercel's default, Washington DC, added seconds to every call.
 2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
 3. Add one firewall rule (see [web/lib/rateLimit.ts](../web/lib/rateLimit.ts)): **@vercel/firewall** rate limit ID equals `nischay-api`, then rate limit, fixed window, 30 requests per 60 s. Every route checks it with the key `<install ID>:<IP>`.
 
@@ -62,7 +62,7 @@ cd web && npx playwright install chromium   # once
 npm test
 ```
 
-End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching, Hands-free listening) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
+End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching, Hands-free: silence ending the turn, every reply spoken in the right language, and the mic closed while Nischay speaks) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
 
 Static checks, which CI also runs:
 

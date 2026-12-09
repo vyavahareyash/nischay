@@ -110,7 +110,7 @@ export default function Home() {
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
               {c.speak && (
-                <button className="speak" disabled={s.voiceLoading === c.text} onClick={() => session.current?.say(c.text)}>
+                <button className="speak" disabled={s.voiceLoading === c.text} onClick={() => session.current?.say(c.text, c.english)}>
                   {s.voiceLoading === c.text ? s.ui.voiceLoading : s.ui.listen}
                 </button>
               )}
@@ -139,7 +139,7 @@ export default function Home() {
         </div>
 
         <button
-          className={`mic ${s.listening ? "on" : ""}`}
+          className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
           aria-pressed={s.listening}
           disabled={s.busy}
           onPointerDown={() => session.current?.micDown()}
@@ -148,7 +148,7 @@ export default function Home() {
           onPointerCancel={stop}
           onContextMenu={(e) => e.preventDefault()}
         >
-          {s.listening ? s.ui.listening : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold}
+          {s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold}
           <small>{s.handsFree ? s.ui.tapSpace : s.ui.holdSpace}</small>
         </button>
       </section>

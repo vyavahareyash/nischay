@@ -40,6 +40,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "Listening\u2026",
+    speaking: "Speaking\u2026",
     thinking: "Thinking\u2026",
     listen: "\u{1F50A} Listen",
     voiceLoading: "Making the voice\u2026",
@@ -70,6 +71,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "Sun raha hoon\u2026",
+    speaking: "Bol raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
     listen: "\u{1F50A} Suno",
     voiceLoading: "Aawaz bana raha hoon\u2026",
@@ -100,6 +102,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
+    speaking: "\u092C\u094B\u0932\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
     listen: "\u{1F50A} \u0910\u0915\u093E",
     voiceLoading: "\u0906\u0935\u093E\u091C \u0924\u092F\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
@@ -130,6 +133,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
+    speaking: "\u0BAA\u0BC7\u0B9A\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     listen: "\u{1F50A} \u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
     voiceLoading: "Voice \u0BA4\u0BAF\u0BBE\u0BB0\u0BCD \u0BAA\u0BA3\u0BCD\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
@@ -160,6 +164,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
+    speaking: "\u0C2E\u0C3E\u0C1F\u0C4D\u0C32\u0C3E\u0C21\u0C41\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     listen: "\u{1F50A} \u0C35\u0C3F\u0C28\u0C02\u0C21\u0C3F",
     voiceLoading: "Voice \u0C24\u0C2F\u0C3E\u0C30\u0C41 \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
@@ -190,6 +195,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
+    speaking: "\u0CAE\u0CBE\u0CA4\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     listen: "\u{1F50A} \u0C95\u0CC7\u0CB3\u0CBF",
     voiceLoading: "Voice \u0CA4\u0CAF\u0CBE\u0CB0\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
@@ -220,6 +226,7 @@
     tap: "Tap to talk",
     tapSpace: "or press Space",
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
+    speaking: "\u09AC\u09B2\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
     listen: "\u{1F50A} \u09B6\u09CB\u09A8\u09CB",
     voiceLoading: "Voice \u09A4\u09C8\u09B0\u09BF \u0995\u09B0\u099B\u09BF\u2026",
@@ -292,6 +299,7 @@ ${ui.greeting}`;
     phase: "explain",
     live: "",
     listening: false,
+    speaking: false,
     busy: false,
     voiceLoading: null,
     language,
@@ -345,12 +353,16 @@ ${ui.greeting}`;
     } catch {
     }
   }
-  function browserSay(text, onEnd) {
+  function browserSay(text, language, onEnd) {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = "en-IN";
-    const v = speechSynthesis.getVoices().find((v2) => v2.lang.replace("_", "-") === "en-IN");
+    u.lang = LANGUAGES[language].browser;
+    const v = speechSynthesis.getVoices().find((v2) => v2.lang.replace("_", "-") === u.lang);
     if (v) u.voice = v;
-    u.onend = onEnd;
+    let ended = false;
+    u.onend = u.onerror = () => {
+      if (!ended) onEnd();
+      ended = true;
+    };
     speechSynthesis.speak(u);
   }
   function createSession(host2) {
@@ -369,12 +381,16 @@ ${ui.greeting}`;
     let understood = null;
     let mic2 = null;
     let epoch = 0;
+    let looping = false;
     let disposed = false;
     const set = (patch) => {
       state = { ...state, ...patch };
       host2.onChange(state);
     };
-    const add = (c) => set({ cards: [...state.cards, c] });
+    const add = (c) => {
+      set({ cards: [...state.cards, c] });
+      if (state.handsFree && looping && c.who === "nischay") enqueue(c.text, c.english ? "english" : state.language);
+    };
     function setLanguage(l) {
       if (!isLanguage(l)) return;
       try {
@@ -397,57 +413,81 @@ ${ui.greeting}`;
       } catch {
       }
       set({ handsFree: on });
-      if (on) resume();
-      else stopLoop();
+      if (on) {
+        unlock();
+        looping = true;
+        resume();
+      } else stopLoop();
     }
     function dropClip() {
       epoch++;
       mic2?.stop();
     }
     function stopLoop() {
+      looping = false;
       hush();
       dropClip();
     }
     function resume() {
-      if (!disposed && state.handsFree && !state.busy && !voiceOn && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
+      if (!disposed && looping && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
         record(true);
     }
     const voices = /* @__PURE__ */ new Map();
-    let playing = null;
+    const queue = [];
     let sayId = 0;
-    let voiceOn = false;
+    const player = new Audio();
+    let unlocked = false;
+    function unlock() {
+      if (unlocked || player.src) return;
+      unlocked = true;
+      player.play().catch(() => {
+      });
+    }
     function hush() {
       sayId++;
-      voiceOn = false;
+      queue.length = 0;
+      if (state.speaking) set({ speaking: false });
       speechSynthesis.cancel();
-      playing?.pause();
+      player.pause();
     }
-    async function say(text) {
+    function say(text, english = false) {
+      unlock();
       hush();
-      dropClip();
-      voiceOn = true;
+      enqueue(text, english ? "english" : state.language);
+    }
+    function enqueue(text, language) {
+      queue.push({ text, language });
+      if (!state.speaking) next();
+    }
+    async function next() {
+      const v = queue.shift();
+      if (!v) {
+        set({ speaking: false });
+        return resume();
+      }
+      if (mic2) dropClip();
+      set({ speaking: true });
       const id = sayId;
       const done = () => {
-        if (id !== sayId) return;
-        voiceOn = false;
-        resume();
+        if (id === sayId) next();
       };
-      if (!voices.has(text))
+      const key = `${v.language}:${v.text}`;
+      if (!voices.has(key))
         voices.set(
-          text,
-          host2.api.speak(text).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url2) => {
-            if (!url2) voices.delete(text);
+          key,
+          host2.api.speak(v.text, v.language).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url2) => {
+            if (!url2) voices.delete(key);
             return url2;
           })
         );
-      set({ voiceLoading: text });
-      const url = await voices.get(text);
-      if (state.voiceLoading === text) set({ voiceLoading: null });
+      set({ voiceLoading: v.text });
+      const url = await voices.get(key);
+      if (state.voiceLoading === v.text) set({ voiceLoading: null });
       if (id !== sayId) return;
-      if (!url) return browserSay(text, done);
-      playing = new Audio(url);
-      playing.onended = done;
-      playing.play().catch(() => browserSay(text, done));
+      if (!url) return browserSay(v.text, v.language, done);
+      player.src = url;
+      player.onended = done;
+      player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
     }
     async function coach(body) {
       set({ busy: true });
@@ -505,7 +545,7 @@ ${state.ui.confirmAsk}` });
       if (!understood) return;
       writePseudocode(understood.pseudocode);
       attempts = 0;
-      add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true });
+      add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true, english: true });
       add({ who: "nischay", text: state.ui.nowYou });
       set({ phase: "repeat" });
     }
@@ -534,7 +574,7 @@ ${state.ui.confirmAsk}` });
       if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou });
       attempts++;
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}
-Improve: ${s.improve}` });
+Improve: ${s.improve}`, english: true });
       if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
         add({ who: "nischay", text: state.ui.done });
         set({ phase: "done" });
@@ -679,9 +719,11 @@ Improve: ${s.improve}` });
       // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
       // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
       micDown: () => {
+        unlock();
         if (state.handsFree && mic2) return mic2.stop();
         if (mic2 || state.busy) return;
         hush();
+        looping = state.handsFree;
         record(state.handsFree);
       },
       pause: stopLoop,
@@ -735,8 +777,8 @@ Improve: ${s.improve}` });
   var api = {
     coach: (body) => send({ type: "coach", body }),
     transcribe: async (audio, language, seconds) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }),
-    speak: async (text) => {
-      const r = await send({ type: "speak", text });
+    speak: async (text, language) => {
+      const r = await send({ type: "speak", text, language });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
     }
   };
@@ -803,6 +845,7 @@ Improve: ${s.improve}` });
     flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
   .mic small { font-weight: 400; font-size: 11px; opacity: .85; }
   .mic.on { box-shadow: 0 0 0 8px rgba(217,72,15,.3); }
+  .mic.speaking { box-shadow: 0 0 0 5px rgba(217,72,15,.15); }
   .mic:disabled { opacity: .5; cursor: wait; }
   button:focus-visible { outline: 2px solid #d9480f; outline-offset: 2px; }
   .min .feed, .min .actions, .min .mic { display: none; }
@@ -843,7 +886,7 @@ Improve: ${s.improve}` });
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
     if (c.speak) {
       const loading = s.voiceLoading === c.text;
-      const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text));
+      const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text, c.english));
       b.className = "speak";
       b.disabled = loading;
       el.append(b);
@@ -880,10 +923,11 @@ Improve: ${s.improve}` });
     $("#hands-free + span").textContent = s.ui.handsFree;
     $("#restart").textContent = s.ui.startOver;
     mic.classList.toggle("on", s.listening);
+    mic.classList.toggle("speaking", s.speaking && !s.listening);
     mic.setAttribute("aria-pressed", String(s.listening));
     mic.disabled = s.busy;
     mic.replaceChildren(
-      s.listening ? s.ui.listening : s.busy ? "\u2026" : s.handsFree ? s.ui.tap : s.ui.hold,
+      s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? "\u2026" : s.handsFree ? s.ui.tap : s.ui.hold,
       Object.assign(document.createElement("small"), { textContent: s.handsFree ? s.ui.tapSpace : s.ui.holdSpace })
     );
   }

@@ -42,7 +42,7 @@ async function handle(msg: any) {
   if (msg.type === "coach") return api.coach(msg.body);
   if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
   if (msg.type === "speak") {
-    const blob = await api.speak(msg.text);
+    const blob = await api.speak(msg.text, msg.language);
     return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };
   }
   return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };

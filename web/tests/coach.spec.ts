@@ -206,6 +206,7 @@ test("Sarvam transcript replaces the browser's rough preview", async ({ page }) 
 
 // Holds Space for `ms` with nothing queued for the browser recognizer, i.e. the Student says nothing.
 async function holdSilently(page: Page, ms: number) {
+  await expect(page.locator(".mic")).toBeEnabled(); // a press while the coach is still thinking is ignored
   await page.keyboard.down("Space");
   if (ms > 0) {
     await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
@@ -603,4 +604,183 @@ test("Hands-free: a transcript that arrives after Start over is dropped", async 
 
 test("Hands-free label in every UI language set", () => {
   for (const l of Object.keys(LANGUAGES) as Language[]) expect(uiFor(l).handsFree).toBeTruthy();
+});
+
+// ---- Hands-free (#25): every reply spoken, no listening while Nischay speaks
+
+// A 0.2 s soft tone as a WAV, so the browser really plays the reply and its end resumes listening.
+// Not silence: Chrome lets silent media autoplay, which would hide the autoplay limit.
+const VOICE_WAV = (() => {
+  const pcm = Buffer.alloc(3200 * 2);
+  for (let i = 0; i < 3200; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 16000) * 3000), i * 2);
+  const h = Buffer.alloc(44);
+  h.write("RIFF", 0);
+  h.writeUInt32LE(36 + pcm.length, 4);
+  h.write("WAVEfmt ", 8);
+  h.writeUInt32LE(16, 16);
+  h.writeUInt16LE(1, 20);
+  h.writeUInt16LE(1, 22);
+  h.writeUInt32LE(16000, 24);
+  h.writeUInt32LE(32000, 28);
+  h.writeUInt16LE(2, 32);
+  h.writeUInt16LE(16, 34);
+  h.write("data", 36);
+  h.writeUInt32LE(pcm.length, 40);
+  return Buffer.concat([h, pcm]);
+})();
+
+// Records each speak request; `holdMs` delays the reply, as a slow voice would.
+async function recordSpeaks(page: Page, holdMs = 0) {
+  const spoken: { text: string; language: string }[] = [];
+  await page.route("**/api/speak", async (route) => {
+    spoken.push(route.request().postDataJSON());
+    if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
+    await route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" });
+  });
+  return spoken;
+}
+
+test("Hands-free: replies are spoken without a tap", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [UNDERSTOOD]);
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
+  await expect.poll(() => spoken[0]).toEqual({ text: expect.stringContaining(UNDERSTOOD.restatement), language: "hinglish" });
+  await page.getByRole("button", { name: "Haan, sahi hai" }).click();
+  await expect.poll(() => spoken.find((s) => s.text === UNDERSTOOD.interview)?.language).toBe("english");
+  await expect.poll(() => spoken.at(-1)?.text).toBe(uiFor("hinglish").nowYou); // queued after the explanation
+});
+
+test("Hands-free: no listening while Nischay speaks", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  const spoken = await recordSpeaks(page, 2000);
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await page.waitForTimeout(1800);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  expect(clips).toHaveLength(1);
+  await expect(page.locator(".mic.on")).toBeVisible({ timeout: 3000 }); // the voice ended: listening again
+  expect(spoken).toHaveLength(1);
+});
+
+test("Hands-free: tapping the mic while Nischay speaks stops the voice and listens", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  await recordTranscribes(page);
+  await recordSpeaks(page, 3000);
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
+  await page.locator(".mic").click();
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+});
+
+test("speaking label in every UI language set", () => {
+  for (const l of Object.keys(LANGUAGES) as Language[]) expect(uiFor(l).speaking).toBeTruthy();
+});
+
+test("Hands-free: the same text in Hinglish and English is fetched once per language", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const same = "Hash map mein complement dhundo.";
+  await mockCoach(page, [{ ...HINT, message: same, interview: same }]); // the Hint (Hinglish) and Model Explanation (English) match
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
+  await page.getByRole("button", { name: "Haan, sahi hai" }).click();
+  await expect.poll(() => spoken.filter((s) => s.text === same).map((s) => s.language)).toEqual(["hinglish", "english"]);
+});
+
+// Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later
+// Hands-free turns have no tap at all. Waits on the Node side only: page assertions count as taps and would hide it.
+test("Hands-free: with the browser's autoplay limit, a reply long after the tap is still heard", async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({
+    ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"],
+    args: ["--autoplay-policy=user-gesture-required"],
+  });
+  try {
+    const page = await browser.newPage({ baseURL });
+    const plays: string[] = [];
+    page.on("console", (m) => m.text().startsWith("play:") && plays.push(m.text()));
+    await page.addInitScript(() => localStorage.setItem("nischay.language", "hinglish"));
+    await fakeMic(page, "burst");
+    await mockCoach(page, [QUESTION]);
+    await recordTranscribes(page);
+    await recordSpeaks(page, 6000); // a slow coach + voice reply
+    await page.addInitScript(() => {
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        const p = play.call(this);
+        if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`));
+        return p;
+      };
+    });
+    await openHandsFree(page);
+
+    await expect.poll(() => plays, { timeout: 15_000 }).toEqual(["play:ok"]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Hands-free: started from the toggle, with the browser's autoplay limit, a late reply is still heard", async ({ playwright, baseURL }) => {
+  const browser = await playwright.chromium.launch({
+    ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"],
+    args: ["--autoplay-policy=user-gesture-required"],
+  });
+  try {
+    const page = await browser.newPage({ baseURL });
+    const plays: string[] = [];
+    page.on("console", (m) => m.text().startsWith("play:") && plays.push(m.text()));
+    await page.addInitScript(() => {
+      localStorage.setItem("nischay.language", "hinglish");
+      localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
+      const play = HTMLMediaElement.prototype.play;
+      HTMLMediaElement.prototype.play = function () {
+        const p = play.call(this);
+        if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`));
+        return p;
+      };
+    });
+    await fakeMic(page, "burst");
+    await mockCoach(page, [QUESTION]);
+    await recordTranscribes(page);
+    await recordSpeaks(page, 6000);
+    await page.goto("/");
+    await page.getByRole("checkbox", { name: "Hands-free" }).check(); // the only tap
+
+    await expect.poll(() => plays, { timeout: 15_000 }).toEqual(["play:ok"]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("Hands-free: a reply that arrives after Start over is not spoken and doesn't reopen the mic", async ({ page }) => {
+  await fakeMic(page, "burst");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    await held;
+    await route.fulfill({ json: QUESTION });
+  });
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.getByText(uiFor("hinglish").thinking)).toBeVisible({ timeout: 5000 }); // coach call in flight
+  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  release();
+  await page.waitForTimeout(1500);
+  expect(spoken).toEqual([]);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
 });
