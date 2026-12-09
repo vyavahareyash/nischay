@@ -30,7 +30,7 @@
 | Production domain | `https://nischay-sage.vercel.app` (assigned by Vercel) |
 | `SILENCE_MS` | `1200` |
 | `MAX_UTTERANCE_MS` | `28_000` (unchanged) |
-| Rate-limit rule IDs | `nischay-api` (install ID + IP, 30 / 60 s); `nischay-api-ip` (IP alone, 300 / 60 s) |
+| Rate-limit rule IDs | `nischay-api` (install ID + IP, 30 / 60 s). `nischay-api-ip` was dropped: Hobby allows one rate-limit rule |
 | Install-ID header | `X-Nischay-Install` |
 
 - Prices in `web/lib/cost.ts`, as checked on 8 Dec 2026:
@@ -100,7 +100,7 @@ A one-off measurement script, run by hand with real keys. It ships no product co
 
 ### Task 2: Hosted backend with our keys; the extension stops taking keys
 
-> **Status:** code landed in #29 (issue #21). Step 6, the deploy, is open as #22. The review added a second rule, `nischay-api-ip`, keyed on IP alone, and the extension now clears the keys stored by older versions on update.
+> **Status:** code landed in #29 (issue #21). Step 6, the deploy, is open as #22. The review added a second rule, `nischay-api-ip`, keyed on IP alone; it was dropped at deploy because the Hobby plan allows one rate-limit rule. The extension now clears the keys stored by older versions on update.
 
 **Files:**
 - Create: `web/lib/rateLimit.ts`
