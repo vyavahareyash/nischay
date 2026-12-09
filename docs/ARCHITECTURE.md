@@ -22,7 +22,7 @@ flowchart LR
     Panel["content.js\npanel + session.ts"] -- "postMessage" --> MW["main-world.js\nwindow.monaco"]
   end
   Panel -- "chrome.runtime message" --> BG["background.js\nrelay + install ID"]
-  subgraph Web["nischay.vercel.app (or localhost:3000)"]
+  subgraph Web["nischay-sage.vercel.app (or localhost:3000)"]
     Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nour keys · rate limit"]
   end
   BG -- "X-Nischay-Install" --> API

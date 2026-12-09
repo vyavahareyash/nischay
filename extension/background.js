@@ -326,7 +326,7 @@ ${ui.greeting}`;
     return true;
   });
   async function handle(msg) {
-    const api = fetchApi("https://nischay.vercel.app", { "X-Nischay-Install": await installId() });
+    const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId() });
     if (msg.type === "coach") return api.coach(msg.body);
     if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
     if (msg.type === "speak") {

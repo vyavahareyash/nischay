@@ -64,7 +64,7 @@ const launch = async () => {
   return ctx;
 };
 
-const API = "https://nischay.vercel.app";
+const API = "https://nischay-sage.vercel.app";
 
 // Mocks our API (the only place the extension may call) and records anything sent to Google or Sarvam
 // directly, which must stay empty: the extension holds no keys.
