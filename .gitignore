@@ -4,3 +4,6 @@
 # local AI tooling, not part of the product
 .claude/
 agent-os/
+
+# local scratch: recordings, latency runs
+tmp/

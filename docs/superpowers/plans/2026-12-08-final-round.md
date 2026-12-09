@@ -58,6 +58,8 @@
 
 ### Task 1: Latency and voice test (decides the Hindi voice, Sarvam-30B, and the go/no-go for Task 6)
 
+> **Status:** done in #34 (issue #20); results in [LATENCY.md](../../testing/LATENCY.md). `SPEAK_ALL = true`, speaker `simran_en_customer`. Sarvam-30B is deprecated: dropped. End to end ~2.97 s, but the coach is ~2.1 s of it, so Task 6 is a no-go and Task 7 is the stretch pick.
+
 A one-off measurement script, run by hand with real keys. It ships no product code.
 
 **Files:**
@@ -73,7 +75,7 @@ A one-off measurement script, run by hand with real keys. It ships no product co
   - Task 6 go/no-go;
   - whether Sarvam-30B is worth a follow-up.
 
-- [ ] **Step 1: Write `latency.mts`.** Usage: `npm run latency -- <folder with one .m4a/.webm clip>`. It times 3 runs of each item and prints the median:
+- [x] **Step 1: Write `latency.mts`.** Usage: `npm run latency -- <folder with one .m4a/.webm clip>`. It times 3 runs of each item and prints the median:
   - (a) `sarvam.transcribe(clip, "hinglish", key)`;
   - (b) `coach({ step: "understand", transcript: "Student: main ek hash map banaunga aur complement check karunga", questions_asked: 0, problem: { title: "Two Sum", statement: "Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target." }, language: "hinglish" }, geminiKey)`;
   - (c) Sarvam TTS, full response, for the English line `"So, first I store each number in a hash map, then for each number I check if target minus it is already there. That's O of n time and O of n space."` with `target_language_code: "en-IN"`;
@@ -82,13 +84,13 @@ A one-off measurement script, run by hand with real keys. It ships no product co
   - (f) if `SARVAM_API_KEY` works for chat: `POST https://api.sarvam.ai/v1/chat/completions` with `model: "sarvam-30b"` and the same understand prompt, recording the time and printing the reply.
 
   Save every audio reply as an MP3 in the folder so a person can listen. Write a markdown table to `<folder>/latency.md`.
-- [ ] **Step 2: Run it.** `cd web && npm run latency -- ~/nischay-latency`. Expect the table to print and the MP3s to be saved. Listen to the Hinglish MP3.
-- [ ] **Step 3: Record the results.** Copy the table into `docs/testing/LATENCY.md` and add a **Decisions** section:
+- [x] **Step 2: Run it.** `cd web && npm run latency -- ~/nischay-latency`. Expect the table to print and the MP3s to be saved. Listen to the Hinglish MP3.
+- [x] **Step 3: Record the results.** Copy the table into `docs/testing/LATENCY.md` and add a **Decisions** section:
   - `SPEAK_ALL`: true if the Hinglish MP3 sounds natural, otherwise false;
   - the chosen speaker and the language-code rule;
   - Sarvam-30B: follow up or drop;
   - Task 6: go only if the end-to-end median of (a) + (b) + (e) is over 2.5 s **and** the team has time.
-- [ ] **Step 4: Commit.**
+- [x] **Step 4: Commit.**
   ```bash
   git add web/scripts/latency.mts web/package.json web/.gitignore docs/testing/LATENCY.md
   git commit -m "Measure Sarvam and Gemini latency; decide what Hands-free speaks"
