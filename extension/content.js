@@ -1100,8 +1100,9 @@ ${ui.greeting}`;
       micUp: () => {
         if (!state.handsFree) mic2?.stop();
       },
-      accept,
-      reject,
+      // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
+      accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
+      reject: () => (add({ who: "you", text: state.ui.confirmNo }), reject()),
       say,
       askHint,
       setLanguage,

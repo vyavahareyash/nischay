@@ -63,7 +63,7 @@ export const SCHEMAS = {
       pseudocode: { type: "array", items: str },
       interview: str,
     },
-    required: ["steps", "move", "message"],
+    required: ["steps", "move", "message", "pseudocode", "interview"], // always present: a model that may skip interview leaves the English card blank
     propertyOrdering: UNDERSTAND_ORDER,
   },
   score: {
