@@ -662,19 +662,14 @@ export function createSession(host: Host) {
     let heardSpeech = false;
     let loudMs = 0;
     let quietSince = 0;
-    let lastLevelAt = 0;
     let timedOut = false;
     // Hands-free: the transcript of the clip up to SPECULATE_MS of quiet; dropped if loud audio comes back.
     let wantEarly = false;
     let early: Promise<Reply> | null = null;
     const onLevel = (level: number) => {
       const now = Date.now();
-      // Real time since the last reading: a busy machine fires the 50 ms timer late, and counting 50 ms a reading
-      // missed real speech (#56). Capped so one loud reading, such as a click, is never a turn on its own.
-      const elapsed = Math.min(lastLevelAt ? now - lastLevelAt : 50, 150);
-      lastLevelAt = now;
       if (level >= SPEECH_LEVEL) {
-        loudMs += elapsed;
+        loudMs += 50;
         if (loudMs >= SPEECH_MS && !heardSpeech) {
           heardSpeech = true; // a keystroke or a cough isn't a turn
           set({ talking: true });
