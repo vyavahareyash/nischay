@@ -115,6 +115,7 @@ const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~30
 // Peak RMS (0–1) below this is room noise, not speech. Chrome's auto-gain puts speech around 0.05–0.3.
 const SPEECH_LEVEL = 0.015;
 export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never questioned in a loop
+export const MAX_HINTS = 2; // then the coach restates anyway, filling in unsaid steps, so a stuck Student is never hinted in a loop
 const PASS_SCORE = 4;
 const MAX_ATTEMPTS = 3; // then on to Code anyway, so the Student is never scored in a loop
 

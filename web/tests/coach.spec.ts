@@ -1,8 +1,8 @@
-import { spokenPart } from "../lib/coach";
-import { persona } from "../lib/prompts";
+import { gate, spokenSentences, type Understanding } from "../lib/coach";
+import { SCORE_SYSTEM, persona, prompts } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
-import { MAX_GAP_QUESTIONS } from "../lib/session";
+import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 
 // Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
@@ -767,13 +767,36 @@ test("coach stream: a reply cut off after the early line stops the voice and sho
   await expect(page.locator(".mic.speaking")).toHaveCount(0); // the Student mustn't answer a question the coach never logged
 });
 
-test("coach stream: the spoken text is ready once its JSON string closes", () => {
-  expect(spokenPart('{"move":"hint","message":"Pehle comp')).toBeUndefined(); // still being written
-  expect(spokenPart('{"move":"hint","message":"Say \\"haan\\"\\n","restat')).toBe('Say "haan"\n'); // as the card will show it
-  expect(spokenPart('{"move":"restate","message":"","restatement":"Hash map')).toBeUndefined();
-  expect(spokenPart('{"move":"restate","message":"","restatement":"Hash map.","pse')).toBe("Hash map.");
-  expect(spokenPart('{"move":"confirmed","message":"","restatement":"Hash map.","pse')).toBe(""); // nothing new to say
-  expect(spokenPart('{"attempt":true,"score":4')).toBeUndefined(); // a Score has no move: spoken only as a card
+test("gate: a restatement with an unsaid core step becomes the fallback Gap Question", () => {
+  const ui = uiFor("english");
+  const u: Understanding = {
+    steps: [{ step: "store complement", said: true }, { step: "check before insert", said: false }],
+    move: "restate",
+    message: "So you…",
+    pseudocode: ["a"],
+    interview: "So,",
+  };
+  expect(gate({ ...u }, 0, 0, ui)).toMatchObject({ move: "question", message: ui.gapFallback, pseudocode: [], interview: "" });
+  expect(gate({ ...u }, MAX_GAP_QUESTIONS, 0, ui).move).toBe("hint");
+  expect(gate({ ...u }, 0, MAX_HINTS, ui).move).toBe("restate"); // loop guard: restates anyway
+  expect(gate({ ...u, steps: [{ step: "x", said: true }] }, 0, 0, ui).move).toBe("restate");
+});
+
+test("spokenSentences: whole sentences only, numbers kept, last one once the string closes", () => {
+  const head = '{"steps":[{"step":"a","said":true}],"move":"hint","message":"';
+  expect(spokenSentences('{"steps":[')).toBeUndefined();
+  expect(spokenSentences(head + "Use 1.5 times. Then")).toEqual(["Use 1.5 times."]);
+  expect(spokenSentences(head + 'That is O of n. Then check it","pseu')).toEqual(["That is O of n.", "Then check it"]);
+  expect(spokenSentences('{"steps":[],"move":"confirmed","message":"","pseu')).toEqual([]);
+  expect(spokenSentences('{"attempt":true,"score":4')).toEqual([]); // a Score is spoken only as a card
+  expect(spokenSentences(head + 'Pehle map banao। Say \\"haan\\"?\\nThen')).toEqual(["Pehle map banao।", 'Say "haan"?']);
+});
+
+test("prompts: score has its own English system prompt; understand no longer fills gaps", () => {
+  expect(SCORE_SYSTEM).not.toContain("Reply to the student in");
+  expect(prompts.understand("Student: x", 0, 0)).not.toContain("fill them in yourself");
+  expect(prompts.understand("Student: x", 0, 2)).toContain("Hints already given: 2");
+  expect(persona({ title: "", statement: "" }, "tamil")).toContain("native script");
 });
 
 // Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later

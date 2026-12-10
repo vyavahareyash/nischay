@@ -1,9 +1,36 @@
 import { GoogleGenAI } from "@google/genai";
 import { geminiCost, type Cost } from "./cost";
-import { SHARE_PROBLEM } from "./problem";
-import { DEFAULT_LANGUAGE, isLanguage, type Language } from "./languages";
-import { MAX_GAP_QUESTIONS } from "./session";
-import { SCHEMAS, persona, prompts } from "./prompts";
+import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
+import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
+import { SCHEMAS, SCORE_SYSTEM, persona, prompts } from "./prompts";
+
+// The understand reply (ADR 0015). message is the one spoken reply; pseudocode and interview are filled only on "restate".
+export type Step = { step: string; said: boolean };
+export type Move = "question" | "hint" | "restate" | "confirmed" | "rejected" | "share_problem";
+export type Understanding = { steps: Step[]; move: Move; message: string; pseudocode: string[]; interview: string; display?: string };
+export type Score = { attempt: boolean; score: number; strength: string; improve: string };
+
+// The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said,
+// unless MAX_HINTS were already given (loop guard: the prompt then restates, filling in the unsaid steps).
+export function gate(u: Understanding, asked: number, hints: number, ui: Ui): Understanding {
+  if (u.move !== "restate" || u.steps.every((s) => s.said) || hints >= MAX_HINTS) return u;
+  return { ...u, move: asked < MAX_GAP_QUESTIONS ? "question" : "hint", message: ui.gapFallback, pseudocode: [], interview: "" };
+}
+
+// From a partly streamed reply, the finished sentences of message so far, to be spoken while Gemini writes the rest.
+// undefined: the move isn't known yet. []: nothing to say early (a yes/no, a Score). A sentence ends at . ? ! । or ॥
+// followed by whitespace (so "1.5" never splits); the last piece counts once the JSON string has closed.
+export function spokenSentences(json: string): string[] | undefined {
+  const move = /"move"\s*:\s*"(\w+)"/.exec(json)?.[1];
+  if (move === undefined) return /"attempt"\s*:/.test(json) ? [] : undefined;
+  if (move === "confirmed" || move === "rejected") return [];
+  const m = /"message"\s*:\s*"((?:[^"\\]|\\.)*)(")?/.exec(json);
+  if (!m) return [];
+  const text = JSON.parse(`"${m[1].replace(/\\u[0-9a-fA-F]{0,3}$/, "")}"`) as string; // drop a half-streamed \u escape
+  const parts = text.split(/(?<=[.?!।॥])\s+/);
+  if (!m[2]) parts.pop(); // still being written
+  return parts.map((s) => s.trim()).filter(Boolean);
+}
 
 // Called by the web app's /api/coach route with the server's key; the extension reaches it through that route (ADR 0011).
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -32,21 +59,8 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
   return words.length >= 2;
 }
 
-// From a partly streamed reply, what the Session will say first, once that JSON string has closed (#28):
-// the message of a question or hint, the restatement of a restate. "" when nothing new is said; undefined: not yet known.
-export function spokenPart(json: string): string | undefined {
-  const field = (k: string) => {
-    const m = new RegExp(`"${k}"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(json);
-    return m ? (JSON.parse(`"${m[1]}"`) as string) : undefined;
-  };
-  const move = field("move");
-  if (move === undefined) return undefined;
-  const key = move === "question" || move === "hint" ? "message" : move === "restate" ? "restatement" : null;
-  return key ? field(key) : ""; // untrimmed: the Session matches it against the card text it shows
-}
-
 // Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
-// onSpeak gets spokenPart() as soon as it's known, while the rest of the reply is still being generated.
+// onSpeak gets each finished sentence of message (spokenSentences) while the rest of the reply is still being generated.
 export async function coach(
   body: any,
   apiKey: string,
@@ -55,53 +69,54 @@ export async function coach(
 ): Promise<{ status: number; data: any; cost?: Cost }> {
   const step: string = body?.step;
   const transcript = typeof body?.transcript === "string" ? body.transcript.slice(0, 8000).trim() : "";
-  const asked = Math.min(Math.max(Number.parseInt(body?.questions_asked, 10) || 0, 0), MAX_GAP_QUESTIONS);
+  const clamp = (x: unknown, max: number) => Math.min(Math.max(Number.parseInt(x as string, 10) || 0, 0), max);
+  const asked = clamp(body?.questions_asked, MAX_GAP_QUESTIONS);
+  const hints = clamp(body?.hints_given, MAX_HINTS);
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
+  const script: Script = isScript(body?.script) ? body.script : DEFAULT_SCRIPT; // read here; the Roman display conversion (next task) uses it
   if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
     return { status: 400, data: { error: "bad request" } };
 
   const problemObj = readProblem(body?.problem);
-  const hasProblemInWindow = Boolean(problemObj.statement);
+  const ui = uiFor(language, "native"); // spoken text is always native script
 
-  if (step === "understand" && !hasProblemInWindow && !hasStudentStatedProblemOrApproach(transcript)) {
-    return {
-      status: 200,
-      data: {
-        move: "question",
-        message: SHARE_PROBLEM,
-        restatement: "",
-        pseudocode: [],
-        interview: "",
-      },
-    };
+  if (step === "understand" && !problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
+    const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, pseudocode: [], interview: "" };
+    return { status: 200, data: share };
   }
 
   let cost: Cost | undefined; // kept when the reply fails to parse: the call was still billed
   try {
     const stream = await new GoogleGenAI({ apiKey }).models.generateContentStream({
       model,
-      contents: step === "understand" ? prompts.understand(transcript, asked) : prompts.score(transcript, reference),
+      contents: step === "understand" ? prompts.understand(transcript, asked, hints) : prompts.score(transcript, reference),
+      // No thinkingConfig: gemini-3.5-flash-lite reports 0 thinking tokens by default (checked 10 Dec 2026), and thinkingBudget 0 is rejected
       config: {
-        systemInstruction: persona(problemObj, language),
+        systemInstruction: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
         responseMimeType: "application/json",
         responseJsonSchema: SCHEMAS[step],
       },
     });
     let text = "";
-    let spoke = !onSpeak;
+    let spoken = 0;
+    let quiet = !onSpeak;
     for await (const chunk of stream) {
       text += chunk.text ?? "";
       if (chunk.usageMetadata) cost = geminiCost(chunk.usageMetadata); // the last chunk carries the totals
-      if (spoke) continue;
-      const s = spokenPart(text);
-      if (s === undefined) continue;
-      spoke = true;
-      if (s.trim()) onSpeak!(s);
+      if (quiet) continue;
+      const said = spokenSentences(text);
+      if (said === undefined) continue;
+      // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
+      if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false/.test(text)) quiet = true;
+      else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
     }
     const parsed = JSON.parse(text);
-    return { status: 200, data: parsed, cost };
+    if (step === "score") return { status: 200, data: parsed as Score, cost };
+    const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional
+    return { status: 200, data: gate(u, asked, hints, ui), cost };
   } catch (e) {
     return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };
   }
 }
+

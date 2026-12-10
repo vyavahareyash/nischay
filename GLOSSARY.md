@@ -31,11 +31,15 @@ Nischay's one-line summary of the Approach, in the Student's Language Mix, shown
 _Avoid_: Summary, paraphrase
 
 **Gap Question**:
-A single question Nischay asks instead of a Restatement when the Approach would give a wrong answer or lacks a core step. It points at the gap without giving the answer, and never repeats an earlier question. Small unstated details are not gaps.
+A single question Nischay asks instead of a Restatement while a Core Step is unsaid. It points at the first unsaid Core Step without giving the answer, and never repeats an earlier question.
 _Avoid_: Socratic question, correction
 
+**Core Step**:
+An idea the Approach gives a wrong answer without, such as checking the map for the complement before inserting. Each understand reply lists the Core Steps and marks each one said only when the Student stated it in their own words; a Core Step Nischay said in a Hint is not said until the Student says it back. Naming, and details that don't change the result, are not Core Steps.
+_Avoid_: Gap, requirement, checkpoint
+
 **Hint**:
-A plain-words statement of the missing idea, given when the Student is stuck ("pata nahi", "hint do") or the Gap Questions run out. Followed straight by a Restatement. Never code.
+A plain-words statement of the idea behind the first unsaid Core Step, given when the Student is stuck ("pata nahi", "hint do") or the Gap Questions run out. The Student then says the step back; nothing is restated in the same turn, and no Pseudocode is written. Never code.
 _Avoid_: Solution, answer, clue
 
 **Follow-up**:
@@ -79,7 +83,8 @@ _Avoid_: Bill, usage, spend
 
 - A **Problem** has one **Approach** per session; **Follow-ups** and **Corrections** extend it.
 - An **Approach** gets at most two **Gap Questions**; after that, or as soon as the Student is stuck, a **Hint**.
-- A **Hint** is always followed by a **Restatement**; a **Gap Question** never is (it waits for a **Follow-up**).
+- A **Restatement** comes only once every **Core Step** is said, or after two **Hints** (then Nischay fills in the unsaid Core Steps, so a stuck Student is never looped).
+- After a **Hint** or a **Gap Question**, Nischay waits for the Student to speak again; neither is followed by a **Restatement** in the same turn.
 - A **Confirmation** of a **Restatement** produces the **Pseudocode** and the **Model Explanation**.
 - Each **Attempt** is scored against the **Model Explanation** and gets one **Explanation Score**. Saying something that isn't an Attempt ("okay", "what next?") is not scored.
 - A score of 4 or more, or a third scored **Attempt**, moves the session to the Code **Stage**.
