@@ -215,16 +215,8 @@ flowchart LR
 ```mermaid
 flowchart LR
     H1["Horizon 1 (Months 1–6)<br/>PILOT & COST PROOF<br/>• 5 Tier-2 Colleges (1,000 Students)<br/>• 10,000 Chrome Installs<br/>• Cut COGS ₹4.50 → ₹2.00<br/>• Add GeeksforGeeks + Striver Links"] --> H2["Horizon 2 (Months 6–18)<br/>PLG FLYWHEEL & CAMPUS SAAS<br/>• 100k+ MAU · 5,000+ Pro Users<br/>• 25–50 Campus Licenses (₹50L–1.5Cr ARR)<br/>• Top-300 DSA Explanation SEO Hub<br/>• System Design + HR Mock Modes"]
-    H2 --> H3["Horizon 3 (Months 18–36)<br/>CAREER & GLOBAL EXPANSION<br/>• 500k+ Users · $2M–$5M+ ARR<br/>• Multi-Domain MCQ & Equation Engine<br/>  (MBBS, Physio, UPSC, JEE, MBA)<br/>• Early-Career Standup & PR Co-Pilot<br/>• Global Vernaculars + Talent Network"]
+    H2 --> H3["Horizon 3 (Months 18–36)<br/>CAREER & GLOBAL EXPANSION<br/>• 500k+ Users · $2M–$5M+ ARR<br/>• Early-Career Standup & PR Co-Pilot<br/>• Global Vernaculars: Spanish, Bahasa,<br/>  Vietnamese, Arabic + English<br/>• Opt-In Recruiter Talent Network"]
 ```
-
-### 10.1 Future Prospects: Multi-Disciplinary Expansion Beyond Coding
-Nischay’s core engine isn’t limited to software engineering—it is a universal **4-Step Cognitive Bridge** (`Vernacular Intuition → Socratic Logic Check → Structured Artifact → Formal Delivery & Scoring`). By swapping only the **Structured Artifact** (what replaces pseudocode) and **Scoring Rubric** (what replaces interview English), Nischay scales across **9 major student & professional verticals**, powered by a **Context-Aware Multi-Question MCQ Engine (`Q1–Q5`)** and **Stepwise Equation Solver**:
-* **Clinical & Bio-Sciences (with Bidirectional Patient/Farmer Translation):** **MBBS** (*SOAP Note / Differential Tree*), **Dentists / BDS** (*Clinical Diagnosis & Treatment Plan*), **Ayurveda / BAMS** (*Bilingual Dosha/Samprapti Clinical Map*), **Physiotherapy** (*SOAP Rehab Plan*), and **Agriculture / B.Sc. Ag / ICAR** (*Agronomy Advisory Card* for both interview boards and farmer advisories).
-* **Finance, Management & Civil Services:** **CA Students** (*Audit / Tax Memo* citing SA / Ind AS / GST across P&L, Balance Sheet & Cash Flow), **MBA Aspirants** (*MECE Issue Tree / STAR Framework* + CAT Quants heuristics & 4–5 Q shared-context LRDI sets), and **UPSC** (*Prelims Statement-Elimination Matrix*, Voice Mains Outliner & DAF Interview Board).
-* **JEE & NEET Prep:** **Step-by-Step Concept Chain** (`Given → Law/Principle → Edge Case → Formula`) for MCQ error analysis and Physics/Mathematics equation stepping without spoiling numeric answers.
-
-See the full multi-disciplinary map and architecture in [FUTURE_PROSPECTS.md](FUTURE_PROSPECTS.md).
 
 ---
 
