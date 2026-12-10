@@ -455,7 +455,7 @@ test("main-world inserts into bundled Monaco (no window.monaco), Ace (no window.
   await page.setContent(`<textarea id="code" style="width:400px;height:300px">def solve():\n    pass</textarea>`);
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
-  await expect(page.locator("#code")).toHaveValue("// Problem: Sum\n// 1. Loop\n\ndef solve():\n    pass");
+  await expect(page.locator("#code")).toHaveValue("# Problem: Sum\n# 1. Loop\n\ndef solve():\n    pass");
 });
 
 test("generic site: reads problem title & statement and inserts pseudocode into page editor", async ({ page }) => {
@@ -475,7 +475,7 @@ test("generic site: reads problem title & statement and inserts pseudocode into 
 
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Array Sum", steps: ["Create total", "Loop"] }, "*"));
-  await expect(page.locator("#editor")).toHaveValue("// Problem: Array Sum\n// 1. Create total\n// 2. Loop\n\ndef solve():\n    pass");
+  await expect(page.locator("#editor")).toHaveValue("# Problem: Array Sum\n# 1. Create total\n# 2. Loop\n\ndef solve():\n    pass");
 });
 
 test("readerFor: reads HackerRank and third-party coding sites without hardcoding LeetCode", async ({ page }) => {
@@ -502,6 +502,95 @@ test("main-world inserts into real Monaco even when window.monaco is hidden (Hac
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Two Sum", steps: ["Create hash map"] }, "*"));
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Problem: Two Sum");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create hash map");
+});
+
+test("main-world uses language-specific comments (#, --, //) across HackerRank-style selectors and code (#70)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. HackerRank-style bundled Monaco without data-mode-id, using Python 3 dropdown & Python code
+  await page.setContent(`
+    <label>Language <select aria-label="Language"><option selected>Python 3</option><option>Java 15</option></select></label>
+    <div id="wrap"><div class="monaco-editor" style="height:400px"><textarea class="inputarea"></textarea></div></div>
+    <script>
+      window.__pasted = [];
+      document.querySelector("textarea.inputarea").addEventListener("paste", (e) => {
+        e.preventDefault();
+        window.__pasted.push(e.clipboardData.getData("text/plain"));
+      });
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Compare the Triplets", steps: ["Compare each element"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__pasted)).toEqual(["# Problem: Compare the Triplets\n# 1. Compare each element\n\n"]);
+
+  // 2. Python detected from starter code inside textarea when no selector/attribute exists
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def simpleArraySum(ar):\n    # Write your code here\n    pass</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Simple Array Sum", steps: ["Sum elements"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Problem: Simple Array Sum\n# 1. Sum elements\n\ndef simpleArraySum(ar):\n    # Write your code here\n    pass");
+
+  // 3. SQL (MySQL / PostgreSQL) uses -- comments
+  await page.goto("about:blank");
+  await page.setContent(`
+    <select name="language"><option selected>MySQL 8.0</option></select>
+    <textarea id="code" style="width:400px;height:300px">SELECT * FROM users;</textarea>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Query", steps: ["Filter rows"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("-- Problem: Query\n-- 1. Filter rows\n\nSELECT * FROM users;");
+
+  // 4. Rust / C++17 / Java use // comments (Rust must not match R's #)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="rust"></div></div>
+    <script>
+      window.__cm6 = [];
+      document.querySelector(".cm-content").cmView = { view: { dispatch: (tr) => window.__cm6.push(tr.changes.insert) } };
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Iterate"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm6)).toEqual(["// Problem: Sum\n// 1. Iterate\n\n"]);
+});
+
+test("main-world language detection edge cases from review (#70)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const cases: { name: string; html: string; expected: string }[] = [
+    { name: "Shell Script label", html: `<select name="language"><option selected>Shell Script</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "unrelated select is ignored", html: `<select name="page"><option selected>Ex 1</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "statement snippet is ignored", html: `<p><code class="language-python">python</code></p><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Scala def is not Python", html: `<textarea id="code" style="width:400px;height:300px">def solve(n: Int): Int = n</textarea>`, expected: "//" },
+    { name: "Go select is not SQL", html: `<textarea id="code" style="width:400px;height:300px">select {\n}</textarea>`, expected: "//" },
+    { name: "inherited key is not a language", html: `<select name="language"><option selected>constructor</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Ex 1 in a language-looking element", html: `<div class="language-tabs">Ex 1</div><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Python with-statement is not SQL", html: `<textarea id="code" style="width:400px;height:300px">with lock as l:\n    pass</textarea>`, expected: "//" },
+    { name: "open menu: picks the selected language", html: `<ul><li class="language-option">C++</li><li class="language-option selected">Python3</li></ul><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "generic aria-label does not block the language select", html: `<select name="language"><option selected>Python 3</option></select><textarea id="code" aria-label="Code editor" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+  ];
+  for (const c of cases) {
+    await page.goto("about:blank");
+    await page.setContent(c.html);
+    await page.addScriptTag({ content: mainWorld });
+    await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+    await expect(page.locator("#code"), c.name).toHaveValue(new RegExp(`^${c.expected} Problem: T\\n${c.expected} 1\\. S`));
+  }
+
+  // CodeMirror 5 whose mode is only a MIME string
+  await page.goto("about:blank");
+  await page.setContent(`<div class="CodeMirror" style="height:200px"></div>`);
+  await page.evaluate(() => {
+    (window as any).__cm5 = [];
+    (document.querySelector(".CodeMirror") as any).CodeMirror = {
+      getMode: () => ({}),
+      getOption: () => "text/x-python",
+      getValue: () => "",
+      replaceRange: (t: string) => (window as any).__cm5.push(t),
+    };
+  });
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm5)).toEqual(["# Problem: T\n# 1. S\n\n"]);
 });
 
 test("partition layout: 100vw and position:fixed page shells stay on the left without overlapping the side panel (#68)", async () => {
