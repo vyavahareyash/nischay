@@ -554,6 +554,41 @@ test("main-world uses language-specific comments (#, --, //) across HackerRank-s
   await expect.poll(() => page.evaluate(() => (window as any).__cm6)).toEqual(["// Problem: Sum\n// 1. Iterate\n\n"]);
 });
 
+test("main-world language detection edge cases from review (#70)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const cases: { name: string; html: string; expected: string }[] = [
+    { name: "Shell Script label", html: `<select name="language"><option selected>Shell Script</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "unrelated select is ignored", html: `<select name="page"><option selected>Ex 1</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "statement snippet is ignored", html: `<p><code class="language-python">python</code></p><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Scala def is not Python", html: `<textarea id="code" style="width:400px;height:300px">def solve(n: Int): Int = n</textarea>`, expected: "//" },
+    { name: "Go select is not SQL", html: `<textarea id="code" style="width:400px;height:300px">select {\n}</textarea>`, expected: "//" },
+    { name: "inherited key is not a language", html: `<select name="language"><option selected>constructor</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+  ];
+  for (const c of cases) {
+    await page.goto("about:blank");
+    await page.setContent(c.html);
+    await page.addScriptTag({ content: mainWorld });
+    await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+    await expect(page.locator("#code"), c.name).toHaveValue(new RegExp(`^${c.expected} Problem: T\\n${c.expected} 1\\. S`));
+  }
+
+  // CodeMirror 5 whose mode is only a MIME string
+  await page.goto("about:blank");
+  await page.setContent(`<div class="CodeMirror" style="height:200px"></div>`);
+  await page.evaluate(() => {
+    (window as any).__cm5 = [];
+    (document.querySelector(".CodeMirror") as any).CodeMirror = {
+      getMode: () => ({}),
+      getOption: () => "text/x-python",
+      getValue: () => "",
+      replaceRange: (t: string) => (window as any).__cm5.push(t),
+    };
+  });
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm5)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+});
+
 test("main-world: Rust gets // comments, and an editor in an iframe beats a stray textarea in the page", async ({ page }) => {
   const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
   await page.setContent(`

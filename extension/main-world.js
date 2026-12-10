@@ -56,8 +56,13 @@ if (!window.__nischayMainWorld) {
     scheme: ";",
     racket: ";",
     rkt: ";",
-    asm: ";",
+    nasm: ";",
     assembly: ";",
+    fortran: "!",
+    vb: "'",
+    vba: "'",
+    vbnet: "'",
+    basic: "'",
     matlab: "%",
     octave: "%",
     erlang: "%",
@@ -97,34 +102,38 @@ if (!window.__nischayMainWorld) {
     "objc",
     "groovy",
     "solidity",
+    "fsharp",
+    "f#",
   ]);
 
+  // Own keys only: page text reaches here, and "constructor" must not count as a language.
+  const known = (x) => Object.hasOwn(COMMENT, x) || SLASH_LANGS.has(x);
+
+  // The whole text must name a language ("Go to page" or "Ex 1" must not), version suffixes aside.
   const normalizeLang = (raw = "") => {
     const cleaned = String(raw)
       .toLowerCase()
       .trim()
-      .replace(/^(?:.*\/|text\/x-|language-|lang-)/, "")
+      .replace(/^.*\//, "")
+      .replace(/^(?:x-|language-|lang-)/, "")
       .replace(/\s*\([^)]*\)/g, "")
       .trim();
     if (!cleaned) return "";
-    if (cleaned in COMMENT || SLASH_LANGS.has(cleaned)) return cleaned;
+    if (known(cleaned)) return cleaned;
     if (cleaned === "ms sql server" || cleaned === "sql server") return "mssql";
-    if (cleaned === "shell script") return "shell";
-    const base = cleaned.split(/[\s:_-]+/)[0].replace(/\d+(?:\.\d+)*$/, "");
-    if (base && (base in COMMENT || SLASH_LANGS.has(base))) return base;
-    return "";
+    if (cleaned === "shell script") return "bash";
+    const base = cleaned.replace(/\s*v?\d+(?:\.\d+)*$/, "");
+    return known(base) ? base : "";
   };
 
   const commentFor = (lang = "") => COMMENT[normalizeLang(lang)] ?? "//";
 
   // Inspect page language selectors (e.g. HackerRank's "Language: Python 3" dropdown, LeetCode's picker).
   const detectPageLanguage = (doc) => {
-    const selects = [...doc.querySelectorAll("select")].filter((el) => !el.closest("#nischay-root"));
-    selects.sort((a, b) => {
-      const score = (s) => (/lang|mode|compiler/i.test(`${s.name} ${s.id} ${s.getAttribute("aria-label") || ""}`) ? 1 : 0);
-      return score(b) - score(a);
-    });
-    for (const sel of selects) {
+    const isLangSelect = (s) =>
+      !s.closest("#nischay-root") &&
+      /lang|mode|compiler/i.test(`${s.name} ${s.id} ${s.getAttribute("aria-label") || ""} ${[...(s.labels || [])].map((l) => l.textContent).join(" ")}`);
+    for (const sel of [...doc.querySelectorAll("select")].filter(isLangSelect)) {
       const opt = sel.selectedOptions?.[0] || sel.options?.[sel.selectedIndex];
       for (const candidate of [opt?.textContent, sel.value]) {
         const norm = normalizeLang(candidate);
@@ -132,7 +141,8 @@ if (!window.__nischayMainWorld) {
       }
     }
     for (const el of doc.querySelectorAll('[aria-label*="language" i], [data-e2e-locator*="lang" i], [data-cy*="lang" i], [class*="lang-select" i], [class*="language" i]')) {
-      if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) continue;
+      // Skip editors and code snippets (the problem statement's <code class="language-*">).
+      if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, pre, code")) continue;
       const text = (el.textContent || "").trim();
       if (!text || text.length > 40) continue;
       const norm = normalizeLang(text.replace(/^language\s*:?\s*/i, ""));
@@ -145,9 +155,9 @@ if (!window.__nischayMainWorld) {
     const sample = String(code).slice(0, 2000);
     if (!sample.trim()) return "";
     if (/(?:^|\n)\s*#!\s*\/(?:usr\/)?bin\/(?:env\s+)?(?:ba|z|k)?sh\b/m.test(sample)) return "bash";
-    if (/(?:^|\n)\s*(?:def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:]+)?\s*:|if\s+__name__\s*==\s*['"]__main__['"]|from\s+\w+(?:\.\w+)*\s+import\s+|#\s*Write your code here\b)/m.test(sample))
+    if (/(?:^|\n)\s*(?:def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:\n]+)?\s*:[ \t]*(?:#.*)?$|if\s+__name__\s*==\s*['"]__main__['"]|from\s+\w+(?:\.\w+)*\s+import\s+|#\s*Write your code here\b)/m.test(sample))
       return "python";
-    if (/^\s*(?:SELECT|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|WITH\s+\w+\s+AS)\b/im.test(sample))
+    if (/^\s*(?:SELECT\s[^;{}]*?\bFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|WITH\s+\w+\s+AS)\b/im.test(sample))
       return "sql";
     if (/(?:^|\n)\s*def\s+\w+[\s\S]*\n\s*end\b/m.test(sample) || /(?:^|\n)\s*puts\s+['"]/m.test(sample))
       return "ruby";
@@ -159,7 +169,9 @@ if (!window.__nischayMainWorld) {
   const resolveCommentMarker = (doc, explicitLang = "", codeHint = "") => {
     const raw = String(explicitLang || "").trim();
     const explicit = raw && raw.toLowerCase() !== "plaintext" ? normalizeLang(raw) : "";
-    const detected = explicit || detectPageLanguage(doc) || inferLanguageFromCode(codeHint);
+    // An explicit but unmapped editor mode (CM5 "clike") is more trustworthy than a page-wide select.
+    const unmapped = raw && raw.toLowerCase() !== "plaintext";
+    const detected = explicit || (unmapped ? "" : detectPageLanguage(doc)) || inferLanguageFromCode(codeHint);
     return commentFor(detected);
   };
 
