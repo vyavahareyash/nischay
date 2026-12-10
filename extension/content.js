@@ -519,9 +519,6 @@
   };
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
-  // lib/problem.ts
-  var SHARE_PROBLEM = "What problem are you encountering? Please share the problem statement first so I can help.";
-
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
   function cleanStatement(raw) {
@@ -572,6 +569,7 @@ ${ui.greeting}`;
     busy: false,
     voiceLoading: null,
     language,
+    script,
     ui: uiFor(language, script),
     handsFree: handsFree2
   });
@@ -585,7 +583,6 @@ ${ui.greeting}`;
   var MAX_UTTERANCE_MS = 28e3;
   var MIN_HOLD_MS = 300;
   var SPEECH_LEVEL = 0.015;
-  var MAX_GAP_QUESTIONS = 2;
   var PASS_SCORE = 4;
   var MAX_ATTEMPTS = 3;
   function meter(stream, onLevel) {
@@ -645,11 +642,12 @@ ${ui.greeting}`;
       savedScript = localStorage.getItem(SCRIPT_KEY);
     } catch {
     }
-    const script = isScript(savedScript) ? savedScript : DEFAULT_SCRIPT;
+    let script = isScript(savedScript) ? savedScript : DEFAULT_SCRIPT;
     let problem = host2.problem?.();
     let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false", script);
     let turns = [];
     let questionsAsked = 0;
+    let hintsGiven = 0;
     let attempts = 0;
     let understood = null;
     let mic2 = null;
@@ -660,17 +658,20 @@ ${ui.greeting}`;
       state = { ...state, ...patch };
       host2.onChange(state);
     };
-    let early = null;
+    let early = [];
+    const flat = (t) => t.replace(/\s+/g, " ").trim();
     const add = (c) => {
       set({ cards: [...state.cards, c] });
       if (!(state.handsFree && looping && c.who === "nischay")) return;
-      let text = c.text;
-      if (early && text.startsWith(early)) {
-        text = text.slice(early.length).trim();
-        early = null;
+      let say2 = c.say ?? c.text;
+      if (early.length) {
+        const queued = flat(early.join(" "));
+        if (flat(say2).startsWith(queued)) say2 = flat(say2).slice(queued.length).trim();
+        early = [];
       }
-      if (text) enqueue(text, c.english ? "english" : state.language);
-      else queueMicrotask(resume);
+      if (say2) enqueue(say2, c.english ? "english" : state.language);
+      if (c.extra) enqueue(c.extra.text, "english");
+      if (!say2 && !c.extra) queueMicrotask(resume);
     };
     function setLanguage(l) {
       if (!isLanguage(l)) return;
@@ -679,6 +680,15 @@ ${ui.greeting}`;
       } catch {
       }
       reset(l);
+    }
+    function setScript(s) {
+      if (!isScript(s)) return;
+      try {
+        localStorage.setItem(SCRIPT_KEY, s);
+      } catch {
+      }
+      script = s;
+      reset(state.language);
     }
     function updateProblem(p) {
       if (!p) return;
@@ -772,11 +782,11 @@ ${ui.greeting}`;
     }
     async function coach(body) {
       set({ busy: true });
-      early = null;
+      early = [];
       try {
-        const r = await host2.api.coach({ ...body, problem, language: state.language }, (text) => {
+        const r = await host2.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
           if (!text || !(state.handsFree && looping)) return;
-          early = text;
+          early.push(text);
           enqueue(text, state.language);
         });
         if (r.status === 429) {
@@ -786,8 +796,8 @@ ${ui.greeting}`;
         if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
         return r.data;
       } catch (e) {
-        if (early) hush();
-        early = null;
+        if (early.length) hush();
+        early = [];
         add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
         return null;
       } finally {
@@ -799,51 +809,52 @@ ${ui.greeting}`;
       const u = await coach({
         step: "understand",
         transcript: turns.join("\n"),
-        questions_asked: questionsAsked
+        questions_asked: questionsAsked,
+        hints_given: hintsGiven
       });
       if (!u) return;
-      if (state.phase === "confirm" && understood) {
-        if (u.move === "confirmed") return accept();
-        if (u.move === "rejected") return reject();
+      const answer = u.move === "confirmed" || u.move === "rejected";
+      if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
+      if (u.move === "confirmed") return accept();
+      if (u.move === "rejected") return reject();
+      if (!u.message?.trim()) return set({ phase: "explain" });
+      const reply = (title) => ({ who: "nischay", title, text: u.display ?? u.message, say: u.message });
+      if (u.move === "share_problem") {
+        add(reply());
+        return set({ phase: "explain" });
       }
-      const restatement = u.restatement?.trim() ?? "";
-      if (u.move === "question" && u.message) {
-        const shareProblem = u.message.trim() === SHARE_PROBLEM;
-        if (shareProblem || questionsAsked < MAX_GAP_QUESTIONS) {
-          if (!shareProblem) questionsAsked++;
-          turns.push(`Nischay (question): ${u.message}`);
-          add({ who: "nischay", text: u.message });
-          return set({ phase: shareProblem ? "explain" : "gap" });
-        }
+      if (u.move === "question") {
+        questionsAsked++;
+        turns.push(`Nischay (question): ${u.message}`);
+        add(reply());
+        return set({ phase: "gap" });
       }
-      if ((u.move === "hint" || u.move === "question") && u.message) {
+      if (u.move === "hint") {
+        hintsGiven++;
         turns.push(`Nischay (hint): ${u.message}`);
-        add({ who: "nischay", title: state.ui.hintTitle, text: u.message });
-        if (!restatement && u.pseudocode?.length) writePseudocode(u.pseudocode);
+        add(reply(state.ui.hintTitle));
+        return set({ phase: state.phase === "gap" ? "gap" : "explain" });
       }
-      if (!restatement || u.move === "confirmed" || u.move === "rejected") return set({ phase: "explain" });
       understood = u;
-      turns.push(`Nischay (restatement): ${u.restatement}`);
-      add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}
-
-${state.ui.confirmAsk}` });
+      turns.push(`Nischay (restatement): ${u.message}`);
+      add(reply(state.ui.restated));
       set({ phase: "confirm" });
     }
     function accept() {
       if (!understood) return;
       writePseudocode(understood.pseudocode);
       attempts = 0;
-      add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true, english: true });
-      add({ who: "nischay", text: state.ui.nowYou });
+      add({ who: "nischay", title: state.ui.interviewTitle, text: state.ui.nowYou, extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
     }
     const reject = () => add({ who: "nischay", text: state.ui.whichPart });
-    async function hear(text) {
-      add({ who: "you", text });
+    async function hear(text, display) {
+      add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
         if (turns.length === 0) {
           problem = host2.problem();
           questionsAsked = 0;
+          hintsGiven = 0;
         }
         turns.push(`Student: ${text}`);
         return understand();
@@ -861,24 +872,22 @@ ${state.ui.confirmAsk}` });
       if (!s) return;
       if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou });
       attempts++;
-      add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}
-Improve: ${s.improve}`, english: true });
-      if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
-        add({ who: "nischay", text: state.ui.done });
-        set({ phase: "done" });
-      }
+      const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
+      if (over) set({ phase: "done" });
     }
     let warnedFallback = false;
     async function transcribe(blob, seconds) {
       set({ busy: true });
       try {
-        const r = await host2.api.transcribe(blob, state.language, seconds);
+        const r = await host2.api.transcribe(blob, state.language, seconds, state.script);
         if (r.status === 502) {
           console.warn("Transcription failed:", r.data?.error);
           if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
           warnedFallback = true;
         }
-        return r.ok ? r.data?.transcript?.trim() || null : null;
+        const text = r.ok ? r.data?.transcript?.trim() : "";
+        return text ? { text, display: r.data?.display?.trim() || void 0 } : null;
       } catch {
         return null;
       } finally {
@@ -978,9 +987,10 @@ Improve: ${s.improve}`, english: true });
         if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-        const text = (worthSending ? await transcribe(rec.blob, rec.seconds) : null) ?? heard.trim();
+        const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds) : null;
+        const text = sarvam?.text ?? heard.trim();
         if (myEpoch !== epoch) return;
-        if (text) await hear(text);
+        if (text) await hear(text, sarvam?.display);
         else if (denied) return add({ who: "error", text: state.ui.micDenied });
         else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
         else add({ who: "nischay", text: state.ui.notHeard });
@@ -991,6 +1001,7 @@ Improve: ${s.improve}`, english: true });
       stopLoop();
       turns = [];
       questionsAsked = 0;
+      hintsGiven = 0;
       attempts = 0;
       understood = null;
       problem = host2.problem?.();
@@ -1026,6 +1037,7 @@ Improve: ${s.improve}`, english: true });
       say,
       askHint,
       setLanguage,
+      setScript,
       setHandsFree,
       updateProblem,
       restart: () => reset(state.language),
@@ -1071,7 +1083,7 @@ Improve: ${s.improve}`, english: true });
       chrome.runtime.onMessage.addListener(early);
       return send({ type: "coach", body }).finally(() => chrome.runtime.onMessage.removeListener(early));
     },
-    transcribe: async (audio, language, seconds) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }),
+    transcribe: async (audio, language, seconds, script) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script }),
     speak: async (text, language) => {
       const r = await send({ type: "speak", text, language });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
@@ -1160,7 +1172,7 @@ Improve: ${s.improve}`, english: true });
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
-  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select><select id="script"></select>
     <label><input type="checkbox" id="hands-free"><span></span></label>
     <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
   <ol class="stages"></ol>
@@ -1180,6 +1192,9 @@ Improve: ${s.improve}`, english: true });
     ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label }))
   );
   languageSelect.onchange = () => session.setLanguage(languageSelect.value);
+  var scriptSelect = $("#script");
+  scriptSelect.append(...["native", "roman"].map((value) => Object.assign(document.createElement("option"), { value })));
+  scriptSelect.onchange = () => session.setScript(scriptSelect.value);
   var handsFree = $("#hands-free");
   handsFree.onchange = () => session.setHandsFree(handsFree.checked);
   function cardEl(c, s) {
@@ -1187,14 +1202,16 @@ Improve: ${s.improve}`, english: true });
     el.className = `card ${c.who}`;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
-    if (c.speak) {
-      const loading = s.voiceLoading === c.text;
-      const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text, c.english));
-      b.className = "speak";
-      b.disabled = loading;
-      el.append(b);
-    }
+    if (c.speak) el.append(listen(c.say ?? c.text, s, c.english));
+    if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
     return el;
+  }
+  function listen(text, s, english) {
+    const loading = s.voiceLoading === text;
+    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(text, english));
+    b.className = "speak";
+    b.disabled = loading;
+    return b;
   }
   function typingEl(who) {
     const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
@@ -1231,6 +1248,10 @@ Improve: ${s.improve}`, english: true });
       ...s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []
     );
     languageSelect.value = s.language;
+    scriptSelect.hidden = s.language === "english";
+    scriptSelect.setAttribute("aria-label", s.ui.script);
+    for (const o of scriptSelect.options) o.textContent = s.ui[o.value];
+    scriptSelect.value = s.script;
     handsFree.checked = s.handsFree;
     $("#hands-free + span").textContent = s.ui.handsFree;
     $("#restart").textContent = s.ui.startOver;

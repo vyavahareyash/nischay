@@ -545,6 +545,7 @@ ${ui.greeting}`;
     busy: false,
     voiceLoading: null,
     language,
+    script,
     ui: uiFor(language, script),
     handsFree
   });
@@ -579,10 +580,11 @@ ${ui.greeting}`;
       if (r.ok && !Object.keys(data).length) data = { error: "reply cut off" };
       return { ok: r.ok && !data?.error, status: r.status, data };
     },
-    async transcribe(audio, language, seconds) {
+    async transcribe(audio, language, seconds, script) {
       const body = new FormData();
       body.append("audio", audio);
       body.append("language", language);
+      body.append("script", script);
       body.append("seconds", String(seconds));
       const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
@@ -627,7 +629,7 @@ ${ui.greeting}`;
     if (msg.type === "coach")
       return api.coach(msg.body, (text) => tab !== void 0 && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {
       }));
-    if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
+    if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script);
     if (msg.type === "speak") {
       const blob = await api.speak(msg.text, msg.language);
       return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };

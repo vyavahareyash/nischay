@@ -15,6 +15,3 @@ export const DSA_TERMS = [
   "memoization", "BFS", "DFS", "brute force", "time complexity",
   "space complexity", "O of n", "O of n log n", "O of 1",
 ];
-
-// What the coach asks when no Problem is known. The Session recognises it: it is not a Gap Question.
-export const SHARE_PROBLEM = "What problem are you encountering? Please share the problem statement first so I can help.";

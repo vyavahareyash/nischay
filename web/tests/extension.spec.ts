@@ -67,9 +67,20 @@ const launch = async () => {
 
 const API = "https://nischay-sage.vercel.app";
 
+// A Restatement: message is the spoken Restatement, already ending with the confirmation question
+const RESTATE = {
+  steps: [{ step: "complement", said: true }],
+  move: "restate",
+  message: "Hash map mein complement dhundoge. Sahi hai?",
+  pseudocode: ["Create an empty hash map", "Loop through nums"],
+  interview: "I use a hash map, which is O(n) time.",
+};
+
 // Mocks our API (the only place the extension may call) and records anything sent to Google or Sarvam
-// directly, which must stay empty: the extension holds no keys.
-async function mockApi(ctx: BrowserContext, coachReply: object) {
+// directly, which must stay empty: the extension holds no keys. Coach replies are used in order; the last repeats.
+async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
+  const replies = [coachReplies].flat();
+
   const calls = { requests: [] as { path: string; install?: string }[], coach: [] as any[], spoken: [] as string[], direct: [] as string[] };
   await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
   for (const provider of ["https://generativelanguage.googleapis.com/**", "https://api.sarvam.ai/**"])
@@ -84,7 +95,7 @@ async function mockApi(ctx: BrowserContext, coachReply: object) {
       return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
     }
     calls.coach.push(req.postDataJSON());
-    return r.fulfill({ json: coachReply });
+    return r.fulfill({ json: replies.length > 1 ? replies.shift() : replies[0] });
   });
   return calls;
 }
@@ -103,13 +114,7 @@ async function holdSpace(page: Page) {
 test("extension on a LeetCode page: relays to our API with the install header, no keys", async () => {
   const ctx = await launch();
   try {
-    const api = await mockApi(ctx, {
-      restatement: "Hash map mein complement dhundoge.",
-      move: "restate",
-      message: "",
-      pseudocode: ["Create an empty hash map", "Loop through nums"],
-      interview: "I use a hash map, which is O(n) time.",
-    });
+    const api = await mockApi(ctx, RESTATE);
 
     const page = await ctx.newPage();
     await page.goto("https://leetcode.com/problems/two-sum/");
@@ -121,6 +126,7 @@ test("extension on a LeetCode page: relays to our API with the install header, n
     expect(api.coach[0].problem.title).toBe("1. Two Sum");
     expect(api.coach[0].problem.statement).toContain("Given an array");
     expect(api.coach[0].transcript).toContain("Student: main ek hash map banaunga");
+    expect(api.coach[0]).toMatchObject({ script: "roman", hints_given: 0 });
 
     await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
     await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
@@ -160,26 +166,25 @@ test("extension shows the panel only on CodeChef Problem pages", async () => {
   }
 });
 
-test("extension: a Hint with a Restatement writes no Pseudocode; confirming writes one block of one-line comments", async () => {
+test("extension: a Hint writes no Pseudocode; confirming writes one block of one-line comments", async () => {
   const ctx = await launch();
   try {
-    await mockApi(ctx, {
-      move: "hint",
-      message: "Pehle complement check karo.",
-      restatement: "Hash map mein complement dhundoge.",
-      pseudocode: ["Create an empty hash map", "Loop through\nnums"],
-      interview: "I use a hash map, which is O(n) time.",
-    });
+    const hint = { steps: [{ step: "check first", said: false }], move: "hint", message: "Pehle complement check karo.", pseudocode: ["Hint step"], interview: "" };
+    await mockApi(ctx, [hint, { ...RESTATE, pseudocode: ["Create an empty hash map", "Loop through\nnums"] }]);
 
     const page = await ctx.newPage();
     await page.goto("https://leetcode.com/problems/two-sum/");
     const panel = page.locator("#nischay-root");
     await holdSpace(page);
 
-    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await expect(panel.locator(".card.nischay", { hasText: hint.message })).toContainText("Hint");
     const edits = () => page.evaluate(() => (window as unknown as { __edits: string[] }).__edits);
-    expect(await edits()).toEqual([]); // the Hint's own steps are not written when a Restatement follows
+    expect(await edits()).toEqual([]); // a Hint writes nothing: only Confirmation does
+    await expect(panel.getByText("Maine yeh samjha")).toHaveCount(0); // one reply per turn
 
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    expect(await edits()).toEqual([]);
     await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
     await expect.poll(edits).toEqual(["// Problem: 1. Two Sum\n// 1. Create an empty hash map\n// 2. Loop through nums\n\n"]);
   } finally {

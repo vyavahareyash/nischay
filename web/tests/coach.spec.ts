@@ -1,7 +1,6 @@
 import { gate, spokenSentences, type Understanding } from "../lib/coach";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
-import { SHARE_PROBLEM } from "../lib/problem";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
@@ -76,21 +75,22 @@ async function speak(page: Page, text: string) {
   await page.keyboard.up("Space");
 }
 
+// A Restatement: message is the spoken Restatement, already ending with the confirmation question
 const UNDERSTOOD = {
+  steps: [{ step: "complement check", said: true }],
   move: "restate",
-  message: "",
-  restatement: "Tumhara approach: hash map mein har number ka complement check karo.",
+  message: "Tumhara approach: hash map mein har number ka complement check karo. Sahi hai?",
   pseudocode: ["Create an empty hash map", "Loop through nums", "Return both indices when the complement is found"],
   interview: "First, I store each number in a hash map. This runs in O(n) time and O(n) space.",
 };
 
 // The coach's answer when the Student's reply to a Restatement is only a yes / only a no
-const CONFIRMED = { ...UNDERSTOOD, move: "confirmed" };
-const REJECTED = { ...UNDERSTOOD, move: "rejected" };
+const CONFIRMED = { ...UNDERSTOOD, move: "confirmed", message: "", pseudocode: [], interview: "" };
+const REJECTED = { ...CONFIRMED, move: "rejected" };
 
 // Mocks Gemini via the route and records every POST body so tests can check what was sent.
 async function mockCoach(page: Page, understandReplies: object[]) {
-  const sent: { step: string; transcript: string; reference?: string; questions_asked?: number }[] = [];
+  const sent: { step: string; transcript: string; reference?: string; questions_asked?: number; hints_given?: number; script?: string }[] = [];
   await page.route("**/api/coach", async (route) => {
     if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
     const body = route.request().postDataJSON();
@@ -119,8 +119,8 @@ test("full flow: Approach → Restatement → Confirmation → Pseudocode → At
 
   await speak(page, "main ek hash map banaunga aur complement check karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
-  await expect(page.getByText(UNDERSTOOD.restatement)).toBeVisible();
-  expect(sent[0]).toMatchObject({ language: "hinglish" });
+  await expect(page.getByText(UNDERSTOOD.message)).toBeVisible();
+  expect(sent[0]).toMatchObject({ language: "hinglish", script: "roman", hints_given: 0 });
 
   await speak(page, "haan");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
@@ -132,8 +132,8 @@ test("full flow: Approach → Restatement → Confirmation → Pseudocode → At
   expect(sent.at(-1)).toMatchObject({ step: "score", reference: UNDERSTOOD.interview });
 });
 
-const QUESTION = { ...UNDERSTOOD, move: "question", message: "Agar same number do baar aaye toh?" };
-const HINT = { ...UNDERSTOOD, move: "hint", message: "Pehle complement check karo, phir number map mein daalo." };
+const QUESTION = { ...CONFIRMED, steps: [{ step: "check before insert", said: false }], move: "question", message: "Agar same number do baar aaye toh?" };
+const HINT = { ...QUESTION, move: "hint", message: "Pehle complement check karo, phir number map mein daalo." };
 
 test("Gap Question: the coach gets the whole conversation, including its own question", async ({ page }) => {
   await fakeMic(page);
@@ -151,7 +151,7 @@ test("Gap Question: the coach gets the whole conversation, including its own que
   });
 });
 
-test("Stuck: 'pata nahi' gets a Hint, then the Restatement (no more questions)", async ({ page }) => {
+test("Stuck: 'pata nahi' gets only a Hint; the Student says the step back before any Restatement", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [QUESTION, HINT]);
   await page.goto("/");
@@ -161,13 +161,15 @@ test("Stuck: 'pata nahi' gets a Hint, then the Restatement (no more questions)",
   await speak(page, "pata nahi");
 
   await expect(page.locator(".card.nischay", { hasText: HINT.message })).toContainText("Hint");
-  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toBeVisible();
+  await expect(page.getByText("Maine yeh samjha")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Hint do" })).toBeVisible(); // the Gap Question is still open
 });
 
-test(`Question cap: after ${MAX_GAP_QUESTIONS} Gap Questions the coach must move on, even if the model asks again`, async ({ page }) => {
+// The server turns a third question into a Hint (gate, MAX_GAP_QUESTIONS); the session counts and sends what was asked
+test(`Question cap: after ${MAX_GAP_QUESTIONS} Gap Questions the count reaches the coach and its Hint is shown`, async ({ page }) => {
   await fakeMic(page);
-  const sent = await mockCoach(page, [QUESTION, { ...QUESTION, message: "Q2?" }, { ...QUESTION, message: "Q3?" }]);
+  const sent = await mockCoach(page, [QUESTION, { ...QUESTION, message: "Q2?" }, { ...HINT, message: "Q3 hint." }]);
   await page.goto("/");
 
   await speak(page, "hash map banaunga");
@@ -176,9 +178,79 @@ test(`Question cap: after ${MAX_GAP_QUESTIONS} Gap Questions the coach must move
   await expect(page.getByText("Q2?")).toBeVisible();
   await speak(page, "jawab 2");
 
-  await expect(page.getByText("Maine yeh samjha")).toBeVisible(); // Q3 shown, but no third gap round
-  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toBeVisible();
+  await expect(page.locator(".card.nischay", { hasText: "Q3 hint." })).toContainText("Hint");
   expect(sent.map((b) => b.questions_asked)).toEqual([0, 1, 2]);
+});
+
+test("one card per Nischay turn, all the way to the score", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [QUESTION, HINT, UNDERSTOOD, CONFIRMED]);
+  await page.goto("/");
+  const nischay = page.locator(".card.nischay");
+  const turn = async (said: string, total: number) => {
+    await speak(page, said);
+    await expect(nischay).toHaveCount(total);
+  };
+  await turn("hash map", 2);
+  await turn("pata nahi", 3);
+  await turn("pehle check, phir daalo", 4);
+  await turn("haan", 5);
+  await turn("First I store each number…", 6);
+  // the Model Explanation is the second part of the Confirmation card; the score card ends the Explanation
+  await expect(nischay.nth(4)).toContainText(UNDERSTOOD.interview);
+  await expect(nischay.nth(5)).toContainText("Score: 4/5");
+  await expect(nischay.nth(5)).toContainText(uiFor("english").done);
+});
+
+test("a failing score says to try again in the same card, and the Student stays to repeat", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+  await page.route("**/api/coach", async (route) =>
+    route.request().postDataJSON()?.step === "score"
+      ? route.fulfill({ json: { attempt: true, score: 2, strength: "Clear start.", improve: "Name the complexity." } })
+      : route.fallback(),
+  );
+  await page.goto("/");
+  await speak(page, "hash map");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await speak(page, "haan");
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await speak(page, "I use a map");
+  const score = page.locator(".card.nischay", { hasText: "Score: 2/5" });
+  await expect(score).toContainText(uiFor("english").tryAgain);
+  await expect(page.locator(".card.nischay")).toHaveCount(4);
+});
+
+test("a Hint writes no Pseudocode; only Confirmation does", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [{ ...HINT, pseudocode: ["Hint step"] }, UNDERSTOOD, CONFIRMED]);
+  await page.goto("/");
+  const code = page.locator(".monaco-editor .view-lines");
+  await expect(code).toBeVisible({ timeout: 20_000 }); // Monaco loads from a CDN
+
+  await speak(page, "hash map");
+  await expect(page.getByText(HINT.message)).toBeVisible();
+  await expect(code).not.toContainText("# 1.");
+  await speak(page, "pehle check karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await expect(code).not.toContainText("# 1.");
+  await speak(page, "haan");
+  await expect(code).toContainText("# 1. Create an empty hash map");
+  await expect(code).not.toContainText("Hint step");
+});
+
+test("hints are counted and sent; after 2 the next reply may restate", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [HINT, { ...HINT, message: "Hint 2." }, UNDERSTOOD]);
+  await page.goto("/");
+
+  await speak(page, "pata nahi");
+  await expect(page.getByText(HINT.message)).toBeVisible();
+  await speak(page, "abhi bhi pata nahi");
+  await expect(page.getByText("Hint 2.")).toBeVisible();
+  await speak(page, "hint do");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  expect(sent.map((b) => b.hints_given)).toEqual([0, 1, 2]);
 });
 
 test("Hint do button asks for a Hint while a Gap Question is open", async ({ page }) => {
@@ -313,7 +385,7 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await speak(page, "index store karna hai value nahi");
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].transcript).toBe(
-    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.restatement}\nStudent (reply to restatement): index store karna hai value nahi`,
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.message}\nStudent (reply to restatement): index store karna hai value nahi`,
   );
   // Monaco loads from a CDN, so wait for it before checking it's empty ("not found" would fail the negative check)
   await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
@@ -354,12 +426,9 @@ test("Language: picking Tamil coaches, transcribes and shows its UI in it, and i
   await expect(page.getByText(tamilUi.greeting)).toBeVisible();
 });
 
-// The coach's own prompt tells it to leave the Restatement empty on a question, so real Gap Questions look like this.
-const BARE_QUESTION = { ...QUESTION, restatement: "", pseudocode: [], interview: "" };
-
-test("Gap Question with an empty Restatement is counted and shows the Hint button", async ({ page }) => {
+test("Gap Question is counted and shows the Hint button", async ({ page }) => {
   await fakeMic(page);
-  const sent = await mockCoach(page, [BARE_QUESTION, { ...BARE_QUESTION, message: "Q2?" }, HINT]);
+  const sent = await mockCoach(page, [QUESTION, { ...QUESTION, message: "Q2?" }, HINT]);
   await page.goto("/");
 
   await speak(page, "do loops lagaunga");
@@ -371,29 +440,14 @@ test("Gap Question with an empty Restatement is counted and shows the Hint butto
   expect(sent.map((b) => b.questions_asked)).toEqual([0, 1]);
 });
 
-test("Question cap holds when the model's questions come with an empty Restatement", async ({ page }) => {
+test("the 'share the problem' reply is not a Gap Question: not counted, no Hint button", async ({ page }) => {
   await fakeMic(page);
-  await mockCoach(page, [BARE_QUESTION, { ...BARE_QUESTION, message: "Q2?" }, { ...BARE_QUESTION, message: "Q3?" }]);
-  await page.goto("/");
-
-  await speak(page, "hash map banaunga");
-  await expect(page.getByText(QUESTION.message)).toBeVisible();
-  await speak(page, "jawab 1");
-  await expect(page.getByText("Q2?")).toBeVisible();
-  await speak(page, "jawab 2");
-
-  // Q3 is shown as a Hint, not a third question; with no Restatement the Student keeps explaining
-  await expect(page.locator(".card.nischay", { hasText: "Q3?" })).toContainText("Hint");
-});
-
-test("the 'share the problem' question is not a Gap Question: not counted, no Hint button", async ({ page }) => {
-  await fakeMic(page);
-  const share = { ...BARE_QUESTION, message: SHARE_PROBLEM };
+  const share = { ...CONFIRMED, steps: [], move: "share_problem", message: "Pehle problem batao, phir approach." };
   const sent = await mockCoach(page, [share]);
   await page.goto("/");
 
   await speak(page, "hash map");
-  await expect(page.getByText(SHARE_PROBLEM)).toBeVisible();
+  await expect(page.getByText(share.message)).toBeVisible();
   await expect(page.getByRole("button", { name: "Hint do" })).toHaveCount(0);
   await speak(page, "two sum, hash map se");
   await expect.poll(() => sent.length).toBe(2);
@@ -402,7 +456,7 @@ test("the 'share the problem' question is not a Gap Question: not counted, no Hi
 
 test("an empty Restatement never shows a blank card: the Student stays in the Approach step", async ({ page }) => {
   await fakeMic(page);
-  const sent = await mockCoach(page, [{ ...UNDERSTOOD, restatement: "" }, CONFIRMED]);
+  const sent = await mockCoach(page, [{ ...UNDERSTOOD, message: "" }, CONFIRMED]);
   await page.goto("/");
 
   await speak(page, "main ek hash map banaunga");
@@ -660,10 +714,15 @@ test("Hands-free: replies are spoken without a tap", async ({ page }) => {
   await openHandsFree(page);
 
   await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
-  await expect.poll(() => spoken[0]).toEqual({ text: expect.stringContaining(UNDERSTOOD.restatement), language: "hinglish" });
+  await expect.poll(() => spoken[0]).toEqual({ text: UNDERSTOOD.message, language: "hinglish" });
   await page.getByRole("button", { name: "Haan, sahi hai" }).click();
-  await expect.poll(() => spoken.find((s) => s.text === UNDERSTOOD.interview)?.language).toBe("english");
-  await expect.poll(() => spoken.at(-1)?.text).toBe(uiFor("hinglish", "roman").nowYou); // queued after the explanation
+  // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice
+  await expect
+    .poll(() => spoken.slice(1))
+    .toEqual([
+      { text: uiFor("hinglish", "roman").nowYou, language: "hinglish" },
+      { text: UNDERSTOOD.interview, language: "english" },
+    ]);
 });
 
 test("Hands-free: no listening while Nischay speaks", async ({ page }) => {
@@ -703,7 +762,7 @@ test("speaking label in every UI language set", () => {
 test("Hands-free: the same text in Hinglish and English is fetched once per language", async ({ page }) => {
   await fakeMic(page, "burst");
   const same = "Hash map mein complement dhundo.";
-  await mockCoach(page, [{ ...HINT, message: same, interview: same }]); // the Hint (Hinglish) and Model Explanation (English) match
+  await mockCoach(page, [{ ...UNDERSTOOD, message: same, interview: same }]); // the Restatement (Hinglish) and Model Explanation (English) match
   await recordTranscribes(page);
   const spoken = await recordSpeaks(page);
   await openHandsFree(page);
@@ -714,51 +773,89 @@ test("Hands-free: the same text in Hinglish and English is fetched once per lang
 });
 
 // /api/coach streams newline-delimited JSON (#28). route.fulfill can't hold part of a body, so fetch is replaced in the page:
-// the { speak } line, then `reply` as the second line once the test calls release() (null: the stream ends without it).
-async function streamCoach(page: Page, speak: string, reply: object | null) {
+// the first { speak } line at once, each later line (more { speak } lines, then `reply`) once the test calls release()
+// (reply null: the stream ends without it).
+async function streamCoach(page: Page, speaks: string[], reply: object | null) {
   await page.addInitScript(
-    ([speak, reply]) => {
+    ([speaks, reply]) => {
       const real = window.fetch;
       window.fetch = (input, init) => {
         if (!String(input).endsWith("/api/coach") || init?.method !== "POST") return real(input, init);
         const enc = new TextEncoder();
+        const lines = [...speaks.map((speak) => ({ speak })), ...(reply ? [reply] : [])];
         const body = new ReadableStream({
           async start(c) {
-            c.enqueue(enc.encode(JSON.stringify({ speak }) + "\n"));
-            // the rest of the reply is still being generated (a fixed wait flaked on CI)
-            await new Promise((r) => ((window as unknown as { __release: () => void }).__release = () => r(null)));
-            if (reply) c.enqueue(enc.encode(JSON.stringify(reply) + "\n"));
+            for (const [i, line] of lines.entries()) {
+              // the rest of the reply is still being generated (a fixed wait flaked on CI)
+              if (i) await new Promise((r) => ((window as unknown as { __release: () => void }).__release = () => r(null)));
+              c.enqueue(enc.encode(JSON.stringify(line) + "\n"));
+            }
+            if (!reply) await new Promise((r) => ((window as unknown as { __release: () => void }).__release = () => r(null)));
             c.close();
           },
         });
         return Promise.resolve(new Response(body, { headers: { "Content-Type": "application/x-ndjson" } }));
       };
     },
-    [speak, reply] as const,
+    [speaks, reply] as const,
   );
   return () => page.evaluate(() => (window as unknown as { __release: () => void }).__release());
 }
 
+const FIRST = "Tumhara approach: hash map mein har number ka complement check karo.";
+
 test("coach stream: voice request starts before the full reply", async ({ page }) => {
   await fakeMic(page, "burst");
-  const release = await streamCoach(page, UNDERSTOOD.restatement, UNDERSTOOD);
+  const release = await streamCoach(page, [FIRST], UNDERSTOOD);
   await recordTranscribes(page);
   const spoken = await recordSpeaks(page);
   await openHandsFree(page);
 
   await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
   await expect(page.getByText("Maine yeh samjha")).toHaveCount(0); // the voice started first
-  expect(spoken[0]).toEqual({ text: UNDERSTOOD.restatement, language: "hinglish" });
+  expect(spoken[0]).toEqual({ text: FIRST, language: "hinglish" });
   await release();
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
-  // The Restatement isn't spoken twice: only the confirmation question is left to say, then listening resumes
-  await expect.poll(() => spoken.map((s) => s.text)).toEqual([UNDERSTOOD.restatement, uiFor("hinglish", "roman").confirmAsk]);
+  // The sentence already spoken isn't spoken twice: only the confirmation question is left to say, then listening resumes
+  await expect.poll(() => spoken.map((s) => s.text)).toEqual([FIRST, "Sahi hai?"]);
   await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
+});
+
+test("coach stream: sentences are queued as they arrive, and a card they fully cover isn't spoken again", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const release = await streamCoach(page, [FIRST, "Sahi hai?"], { ...UNDERSTOOD, message: `${FIRST}\n Sahi  hai?` });
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await release();
+  await expect.poll(() => spoken.length).toBe(2);
+  await release();
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
+  expect(spoken.map((s) => s.text)).toEqual([FIRST, "Sahi hai?"]); // whitespace differences don't make it speak twice
+});
+
+test("Start over while sentences are still arriving drops the rest", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const release = await streamCoach(page, [FIRST, "Sahi hai?"], UNDERSTOOD);
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await page.getByRole("button", { name: uiFor("hinglish", "roman").startOver }).click();
+  await release(); // the second sentence
+  await release(); // the reply
+  await page.waitForTimeout(1500);
+  expect(spoken.map((s) => s.text)).toEqual([FIRST]);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
 });
 
 test("coach stream: a reply cut off after the early line stops the voice and shows an error", async ({ page }) => {
   await fakeMic(page, "burst");
-  const release = await streamCoach(page, QUESTION.message, null);
+  const release = await streamCoach(page, [QUESTION.message], null);
   await recordTranscribes(page);
   await recordSpeaks(page, 3000); // still speaking when the stream ends
   await openHandsFree(page);
@@ -977,8 +1074,8 @@ test("needsDisplay: only Roman, non-English, non-empty text of sane length", () 
   expect(needsDisplay("tamil", "roman", undefined)).toBe(false);
 });
 
-// Needs Task 6's session changes (cards fall back to the native message when display is missing)
-test.fixme("Roman script: a reply without display text shows the native message, no error", async ({ page }) => {
+// Cards fall back to the native message when display is missing
+test("Roman script: a reply without display text shows the native message, no error", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [{ steps: [{ step: "a", said: false }], move: "question", message: "நீங்கள் map-ல் எப்போது சேர்ப்பீர்கள்?", pseudocode: [], interview: "" }]);
   await page.goto("/");
@@ -986,4 +1083,33 @@ test.fixme("Roman script: a reply without display text shows the native message,
   await speak(page, "hash map use pannuven");
   await expect(page.getByText("நீங்கள் map-ல் எப்போது சேர்ப்பீர்கள்?")).toBeVisible();
   await expect(page.locator(".card.error")).toHaveCount(0);
+});
+
+test("Script: Roman shows display text, speaks native, and is remembered", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const native = "अगर same number दो बार आए तो?";
+  const sent = await mockCoach(page, [{ ...QUESTION, message: native, display: "Agar same number do baar aaye toh?" }]);
+  const forms: string[] = [];
+  await page.route("**/api/transcribe", (route) => {
+    forms.push(route.request().postDataBuffer()?.toString("latin1") ?? "");
+    return route.fulfill({ json: { transcript: "मैं hash map बनाऊँगा", language: "hi-IN", display: "main hash map banaunga" } });
+  });
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".card.you")).toHaveText("main hash map banaunga", { timeout: 5000 }); // the "you" card shows the Roman text…
+  expect(sent[0].transcript).toBe("Student: मैं hash map बनाऊँगा"); // …the coach reads the native transcript
+  expect(sent[0].script).toBe("roman");
+  expect(forms[0]).toMatch(/name="script"\r\n\r\nroman/);
+  await expect(page.locator(".card.nischay").last()).toHaveText("Agar same number do baar aaye toh?");
+  await expect.poll(() => spoken[0]).toEqual({ text: native, language: "hinglish" });
+
+  const script = page.getByRole("combobox", { name: "Script" });
+  await expect(script).toHaveValue("roman");
+  await script.selectOption("native");
+  await expect(page.getByText(uiFor("hinglish", "native").greeting)).toBeVisible();
+  await page.reload();
+  await expect(script).toHaveValue("native");
+  await page.getByRole("combobox", { name: "Language" }).selectOption("english");
+  await expect(script).toHaveCount(0); // English has no Script choice
 });
