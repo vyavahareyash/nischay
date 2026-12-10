@@ -184,12 +184,12 @@ root.innerHTML = `
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><select id="script"></select></div>
+  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><input type="checkbox" id="hands-free"><span></span></label></div>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <div class="bar"><button class="mic" aria-pressed="false"></button><label class="switch"><input type="checkbox" id="hands-free"><span></span></label></div>
+  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
 
@@ -286,10 +286,8 @@ function render(s: State) {
   feed.scrollTop = feed.scrollHeight; // after the actions render: they shrink the feed
   languageSelect.value = s.language;
   for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark; // header chip and pill
-  // English has no Script choice, the only setting: no Settings button either
-  settingsButton.hidden = s.language === "english";
-  if (settingsButton.hidden) $<HTMLElement>("#settings-row").hidden = true;
-  settingsButton.setAttribute("aria-expanded", String(!$<HTMLElement>("#settings-row").hidden));
+  $<HTMLElement>("#script-field").hidden = s.language === "english"; // English has no Script choice
+  $<HTMLElement>("#script-field > span").textContent = s.ui.script;
   scriptSelect.setAttribute("aria-label", s.ui.script);
   for (const o of scriptSelect.options) o.textContent = s.ui[o.value as Script];
   scriptSelect.value = s.script;

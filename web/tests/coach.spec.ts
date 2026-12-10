@@ -128,18 +128,21 @@ test("main screen works without an API key", async ({ page, request }) => {
   expect(res.status()).toBe(503);
 });
 
-test("coach column: Hands-free sits by the mic, Script behind Settings; the Student's bubble carries the language mark; the Restatement lists its Pseudocode", async ({ page }) => {
+test("coach column: Script (labelled) and Hands-free behind Settings; the Student's bubble carries the language mark; the Restatement lists its Pseudocode", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [UNDERSTOOD]);
   await page.goto("/");
 
   const settings = page.getByRole("button", { name: "Settings" });
   const script = page.getByRole("combobox", { name: "Script" });
-  await expect(page.getByRole("checkbox", { name: "Hands-free" })).toBeVisible();
+  const handsFree = page.getByRole("checkbox", { name: "Hands-free" });
   await expect(script).toBeHidden();
+  await expect(handsFree).toBeHidden();
   await settings.click();
   await expect(settings).toHaveAttribute("aria-expanded", "true");
   await expect(script).toBeVisible();
+  await expect(page.locator(".settings").getByText("Script", { exact: true })).toBeVisible();
+  await expect(handsFree).toBeVisible();
 
   await speak(page, "hash map banaunga");
   const you = page.locator(".card.you");
