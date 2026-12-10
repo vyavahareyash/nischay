@@ -134,7 +134,7 @@ await run("(f) Sarvam-30B chat, same understand prompt", async () => {
 // (g) the first { speak } line of the streamed /api/coach (needs `npm run dev`), for the transcript (a) heard.
 const base = process.env.LATENCY_BASE || "http://localhost:3000";
 const heard = stt.out.startsWith("heard: ") ? stt.out.slice(7) : "";
-const coachBody = { step: "understand", transcript: `Student: ${heard || "main ek hash map banaunga aur complement check karunga"}`, language: "hinglish", questions_asked: 0 };
+const coachBody = { step: "understand", transcript: `Student: ${heard || "main ek hash map banaunga aur complement check karunga"}`, language: "hinglish", questions_asked: 0, hints_given: 0, script: "native" };
 const first = await run("(g) coach: first { speak } line", async () => {
   await new Promise((ok) => setTimeout(ok, 4500)); // free tier: 15 requests a minute; kept out of the timing
   const t = performance.now();
