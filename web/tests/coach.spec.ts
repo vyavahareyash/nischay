@@ -10,24 +10,35 @@ import path from "node:path";
 
 // Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
 // Hold-to-talk too, unless a test turns Hands-free on (openHandsFree).
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => {
+// Every spoken line gets a short fake voice unless a test mocks /api/speak itself (its route wins): the server has no
+// key in tests, and the browser-voice fallback's timing in headless Chrome made Hands-free tests flaky.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
     localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
     localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
     localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
-  }),
-);
+  });
+  await page.route("**/api/speak", (route) => route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" }));
+});
 
 // Replaces browser speech recognition: each Space hold "hears" the next queued utterance.
 // Audio recording is off unless `record` is set, so most tests exercise the browser-transcript fallback.
 // "tone" is a loud stream (counts as speech), "silence" a silent one; both feed the real MediaRecorder.
 // "burst" (600 ms tone) or a list of ms (tone, silence, tone, …, then silence) plays on the first mic open
-// only, so Hands-free listening again afterwards hears silence.
+// only, so Hands-free listening again afterwards hears silence. It starts when the page starts listening (connects
+// its loudness meter), not when it asks for the mic: on a slow CI machine that gap ate most of the burst.
 async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" | number[] = false) {
   await page.addInitScript((record) => {
     const w = window as unknown as Record<string, unknown> & { __said: string[]; __played?: boolean };
     w.__said = [];
     const pattern = record === "burst" ? [600] : Array.isArray(record) ? record : null;
+    const plays = new WeakMap<MediaStream, () => void>();
+    const connect = AudioContext.prototype.createMediaStreamSource;
+    AudioContext.prototype.createMediaStreamSource = function (stream) {
+      plays.get(stream)?.();
+      plays.delete(stream);
+      return connect.call(this, stream);
+    };
     navigator.mediaDevices.getUserMedia = record
       ? async () => {
           const ctx = new AudioContext();
@@ -39,12 +50,14 @@ async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" 
           gain.gain.value = record === "tone" ? 1 : 0;
           if (pattern && !w.__played) {
             w.__played = true;
-            let t = ctx.currentTime;
-            pattern.forEach((ms, i) => {
-              gain.gain.setValueAtTime(i % 2 ? 0 : 1, t);
-              t += ms / 1000;
+            plays.set(dest.stream, () => {
+              let t = ctx.currentTime;
+              pattern.forEach((ms, i) => {
+                gain.gain.setValueAtTime(i % 2 ? 0 : 1, t);
+                t += ms / 1000;
+              });
+              gain.gain.setValueAtTime(0, t);
             });
-            gain.gain.setValueAtTime(0, t);
           }
           osc.start();
           return dest.stream;
@@ -289,7 +302,7 @@ test("Hint do button asks for a Hint while a Gap Question is open", async ({ pag
   expect(sent[1].transcript).toMatch(new RegExp(`\nStudent: ${uiFor("hinglish", "native").askHint}$`));
 });
 
-test("Sarvam transcript replaces the browser's rough preview", { tag: "@audio" }, async ({ page }) => {
+test("Sarvam transcript replaces the browser's rough preview", async ({ page }) => {
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, []);
   let audioBytes = 0;
@@ -314,10 +327,8 @@ test("Sarvam transcript replaces the browser's rough preview", { tag: "@audio" }
 async function holdSilently(page: Page, ms: number) {
   await expect(page.locator(".mic")).toBeEnabled(); // a press while the coach is still thinking is ignored
   await page.keyboard.down("Space");
-  if (ms > 0) {
-    await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
-    await page.waitForTimeout(ms);
-  }
+  await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
+  await page.waitForTimeout(ms);
   await page.keyboard.up("Space");
 }
 
@@ -330,7 +341,7 @@ async function countTranscribeCalls(page: Page, reply: { status: number; json: o
   return calls;
 }
 
-test("silent hold: no Sarvam call, one friendly line, no error", { tag: "@audio" }, async ({ page }) => {
+test("silent hold: no Sarvam call, one friendly line, no error", async ({ page }) => {
   await fakeMic(page, "silence");
   await mockCoach(page, []);
   const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
@@ -343,19 +354,23 @@ test("silent hold: no Sarvam call, one friendly line, no error", { tag: "@audio"
   await expect(page.locator(".card.error")).toHaveCount(0);
 });
 
-test("quick tap: no Sarvam call, tells the Student to hold the mic", { tag: "@audio" }, async ({ page }) => {
+test("quick tap: no Sarvam call, tells the Student to hold the mic", async ({ page }) => {
   await fakeMic(page, "tone");
   await mockCoach(page, []);
   const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
   await page.goto("/");
 
-  await holdSilently(page, 0);
+  await expect(page.locator(".mic")).toBeEnabled();
+  // Down and up in the same instant: two separate key presses from the test can land over 300 ms apart on a busy machine
+  await page.evaluate(() => {
+    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "Space" }));
+  });
 
   await expect(page.getByText(uiFor("hinglish", "roman").holdLonger)).toBeVisible();
   expect(calls.n).toBe(0);
 });
 
-test("Sarvam failure: browser transcript used, one soft note per session, no error card", { tag: "@audio" }, async ({ page }) => {
+test("Sarvam failure: browser transcript used, one soft note per session, no error card", async ({ page }) => {
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, [QUESTION]);
   await countTranscribeCalls(page, { status: 502, json: { error: "Failed to read the file" } });
@@ -498,7 +513,7 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
 });
 
-test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", { tag: "@audio" }, async ({ page }) => {
+test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", async ({ page }) => {
   const tamilUi = uiFor("tamil", "roman");
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, [UNDERSTOOD, REJECTED]);
@@ -639,7 +654,7 @@ async function recordTranscribes(page: Page, transcript = "main ek hash map bana
   return seconds;
 }
 
-test("Hands-free: speech then silence sends one clip with no key press", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: speech then silence sends one clip with no key press", async ({ page }) => {
   await fakeMic(page, "burst");
   const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
@@ -653,11 +668,9 @@ test("Hands-free: speech then silence sends one clip with no key press", { tag: 
   await expect(page.getByRole("status")).toHaveText(uiFor("hinglish", "roman").listening); // screen readers still hear it
 });
 
-test("Hands-free: a short pause does not end the turn", { tag: "@audio" }, async ({ page }) => {
-  // 1 s of lead-in quiet first (a 0 ms burst, then quiet): the pattern starts at getUserMedia, and on a slow
-  // CI runner the level meter starts ~600 ms later, which used to swallow the first burst.
+test("Hands-free: a short pause does not end the turn", async ({ page }) => {
   // The pause sits mid-way between SPECULATE_MS and SILENCE_MS.
-  await fakeMic(page, [0, 1000, 400, 900, 400]);
+  await fakeMic(page, [400, 900, 400]);
   const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
@@ -669,7 +682,7 @@ test("Hands-free: a short pause does not end the turn", { tag: "@audio" }, async
   expect(clips[1]).toBeGreaterThanOrEqual(1.4); // the clip used holds both bursts
 });
 
-test("Hands-free: Start over stops listening and voice", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: Start over stops listening and voice", async ({ page }) => {
   await fakeMic(page, [3000]);
   await mockCoach(page, []);
   const clips = await recordTranscribes(page);
@@ -689,7 +702,7 @@ test("Hands-free: Start over stops listening and voice", { tag: "@audio" }, asyn
   await expect(page.locator(".mic.on")).toHaveCount(0);
 });
 
-test("Hands-free stops after a coach error", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free stops after a coach error", async ({ page }) => {
   await fakeMic(page, "burst");
   await recordTranscribes(page);
   await page.route("**/api/coach", (route) =>
@@ -705,7 +718,7 @@ test("Hands-free stops after a coach error", { tag: "@audio" }, async ({ page })
   await expect(page.locator(".card.error")).toHaveCount(1);
 });
 
-test("Hands-free toggle off returns to hold-to-talk and is remembered across reload", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free toggle off returns to hold-to-talk and is remembered across reload", async ({ page }) => {
   await fakeMic(page, "silence");
   const sent = await mockCoach(page, [QUESTION]);
   await openHandsFree(page);
@@ -729,7 +742,7 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
   expect(sent[0].transcript).toBe("Student: hash map banaunga");
 });
 
-test("Hands-free: the mic waits for a tap, not the page load", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: the mic waits for a tap, not the page load", async ({ page }) => {
   await fakeMic(page, "tone");
   await page.goto("/");
   await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
@@ -739,7 +752,7 @@ test("Hands-free: the mic waits for a tap, not the page load", { tag: "@audio" }
   await expect(page.getByRole("button", { name: /Tap to talk/ })).toBeVisible();
 });
 
-test("Hands-free: a click-length noise is not a turn", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: a click-length noise is not a turn", async ({ page }) => {
   await fakeMic(page, [100]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
@@ -750,7 +763,7 @@ test("Hands-free: a click-length noise is not a turn", { tag: "@audio" }, async 
   await expect(page.locator(".mic.on")).toBeVisible();
 });
 
-test("Hands-free: clicks spread over a few seconds don't add up to a turn", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: clicks spread over a few seconds don't add up to a turn", async ({ page }) => {
   await fakeMic(page, [100, 800, 100, 800, 100, 800, 100]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
@@ -760,7 +773,7 @@ test("Hands-free: clicks spread over a few seconds don't add up to a turn", { ta
   expect(clips).toHaveLength(0);
 });
 
-test("Hands-free: a transcript that arrives after Start over is dropped", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: a transcript that arrives after Start over is dropped", async ({ page }) => {
   await fakeMic(page, "burst");
   const sent = await mockCoach(page, []);
   let release!: () => void;
@@ -781,7 +794,7 @@ test("Hands-free: a transcript that arrives after Start over is dropped", { tag:
   expect(sent).toHaveLength(0);
 });
 
-test("Hands-free: the transcript is requested during the quiet window, not after it", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: the transcript is requested during the quiet window, not after it", async ({ page }) => {
   await fakeMic(page, "burst");
   await mockCoach(page, [QUESTION]);
   await page.route("**/api/transcribe", (route) => route.fulfill({ json: { transcript: "main ek hash map banaunga" } }));
@@ -814,7 +827,7 @@ test("Hands-free: the transcript is requested during the quiet window, not after
   await expect(page.getByText(QUESTION.message)).toBeVisible();
 });
 
-test("Hands-free: speaking again after the early transcript drops it; one coach call with the full turn", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: speaking again after the early transcript drops it; one coach call with the full turn", async ({ page }) => {
   await fakeMic(page, [600, 800, 600]);
   const sent = await mockCoach(page, [QUESTION]);
   const replies = ["part one", "part one part two"];
@@ -868,7 +881,7 @@ async function recordSpeaks(page: Page, holdMs = 0) {
   return spoken;
 }
 
-test("Hands-free: replies are spoken without a tap", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: replies are spoken without a tap", async ({ page }) => {
   await fakeMic(page, "burst");
   await mockCoach(page, [UNDERSTOOD]);
   await recordTranscribes(page);
@@ -889,7 +902,7 @@ test("Hands-free: replies are spoken without a tap", { tag: "@audio" }, async ({
     ]);
 });
 
-test("Hands-free: no listening while Nischay speaks", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: no listening while Nischay speaks", async ({ page }) => {
   await fakeMic(page, "burst");
   await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
@@ -906,7 +919,7 @@ test("Hands-free: no listening while Nischay speaks", { tag: "@audio" }, async (
   expect(spoken).toHaveLength(1);
 });
 
-test("Hands-free: tapping the mic while Nischay speaks stops the voice and listens", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: tapping the mic while Nischay speaks stops the voice and listens", async ({ page }) => {
   await fakeMic(page, "burst");
   await mockCoach(page, [QUESTION]);
   await recordTranscribes(page);
@@ -923,7 +936,7 @@ test("speaking label in every UI language set", () => {
   for (const l of Object.keys(LANGUAGES) as Language[]) expect(uiFor(l).speaking).toBeTruthy();
 });
 
-test("Hands-free: the same text in Hinglish and English is fetched once per language", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: the same text in Hinglish and English is fetched once per language", async ({ page }) => {
   await fakeMic(page, "burst");
   const same = "Hash map mein complement dhundo.";
   await mockCoach(page, [{ ...UNDERSTOOD, message: same, interview: same }]); // the Restatement (Hinglish) and Model Explanation (English) match
@@ -968,7 +981,7 @@ async function streamCoach(page: Page, speaks: string[], reply: object | null) {
 
 const FIRST = "Tumhara approach: hash map mein har number ka complement check karo.";
 
-test("coach stream: voice request starts before the full reply", { tag: "@audio" }, async ({ page }) => {
+test("coach stream: voice request starts before the full reply", async ({ page }) => {
   await fakeMic(page, "burst");
   const release = await streamCoach(page, [FIRST], UNDERSTOOD);
   await recordTranscribes(page);
@@ -985,7 +998,7 @@ test("coach stream: voice request starts before the full reply", { tag: "@audio"
   await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
 });
 
-test("coach stream: sentences are queued as they arrive, and a card they fully cover isn't spoken again", { tag: "@audio" }, async ({ page }) => {
+test("coach stream: sentences are queued as they arrive, and a card they fully cover isn't spoken again", async ({ page }) => {
   await fakeMic(page, "burst");
   const release = await streamCoach(page, [FIRST, "Sahi hai?"], { ...UNDERSTOOD, message: `${FIRST}\n Sahi  hai?` });
   await recordTranscribes(page);
@@ -1001,7 +1014,7 @@ test("coach stream: sentences are queued as they arrive, and a card they fully c
   expect(spoken.map((s) => s.text)).toEqual([FIRST, "Sahi hai?"]); // whitespace differences don't make it speak twice
 });
 
-test("coach stream: a sentence that arrives while one is playing is fetched before that one ends", { tag: "@audio" }, async ({ page }) => {
+test("coach stream: a sentence that arrives while one is playing is fetched before that one ends", async ({ page }) => {
   await fakeMic(page, "burst");
   const release = await streamCoach(page, [FIRST, "Sahi hai?"], { ...UNDERSTOOD, message: `${FIRST} Sahi hai?` });
   await recordTranscribes(page);
@@ -1019,7 +1032,7 @@ test("coach stream: a sentence that arrives while one is playing is fetched befo
   await release();
 });
 
-test("Start over while sentences are still arriving drops the rest", { tag: "@audio" }, async ({ page }) => {
+test("Start over while sentences are still arriving drops the rest", async ({ page }) => {
   await fakeMic(page, "burst");
   const release = await streamCoach(page, [FIRST, "Sahi hai?"], UNDERSTOOD);
   await recordTranscribes(page);
@@ -1035,7 +1048,7 @@ test("Start over while sentences are still arriving drops the rest", { tag: "@au
   await expect(page.locator(".mic.on")).toHaveCount(0);
 });
 
-test("coach stream: a reply cut off after the early line stops the voice and shows an error", { tag: "@audio" }, async ({ page }) => {
+test("coach stream: a reply cut off after the early line stops the voice and shows an error", async ({ page }) => {
   await fakeMic(page, "burst");
   const release = await streamCoach(page, [QUESTION.message], null);
   await recordTranscribes(page);
@@ -1112,7 +1125,7 @@ test("loop guard: a model that asks a question every time ends in a hint, then a
   expect(understandSchema(MAX_GAP_QUESTIONS, 0).properties.move.enum).not.toContain("question");
 });
 
-test("Roman display never delays the voice: the line is converted by the coach, after the first sentence is spoken", { tag: "@audio" }, async ({ page }) => {
+test("Roman display never delays the voice: the line is converted by the coach, after the first sentence is spoken", async ({ page }) => {
   await fakeMic(page, "burst");
   const release = await streamCoach(page, [FIRST], { ...UNDERSTOOD, display: "Maine yeh samjha...", heard_display: "main ek hash map banaunga" });
   const clips = await recordTranscribes(page, "मैं एक hash map बनाऊँगा");
@@ -1133,7 +1146,7 @@ test("fixed lines carry their committed Roman display: no conversion call", asyn
 
 // Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later
 // Hands-free turns have no tap at all. Waits on the Node side only: page assertions count as taps and would hide it.
-test("Hands-free: with the browser's autoplay limit, a reply long after the tap is still heard", { tag: "@audio" }, async ({ playwright, baseURL }) => {
+test("Hands-free: with the browser's autoplay limit, a reply long after the tap is still heard", async ({ playwright, baseURL }) => {
   const browser = await playwright.chromium.launch({
     ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"],
     args: ["--autoplay-policy=user-gesture-required"],
@@ -1163,7 +1176,7 @@ test("Hands-free: with the browser's autoplay limit, a reply long after the tap 
   }
 });
 
-test("Hands-free: started from the toggle, with the browser's autoplay limit, a late reply is still heard", { tag: "@audio" }, async ({ playwright, baseURL }) => {
+test("Hands-free: started from the toggle, with the browser's autoplay limit, a late reply is still heard", async ({ playwright, baseURL }) => {
   const browser = await playwright.chromium.launch({
     ignoreDefaultArgs: ["--autoplay-policy=no-user-gesture-required"],
     args: ["--autoplay-policy=user-gesture-required"],
@@ -1196,7 +1209,7 @@ test("Hands-free: started from the toggle, with the browser's autoplay limit, a 
   }
 });
 
-test("Hands-free: a reply that arrives after Start over is not spoken and doesn't reopen the mic", { tag: "@audio" }, async ({ page }) => {
+test("Hands-free: a reply that arrives after Start over is not spoken and doesn't reopen the mic", async ({ page }) => {
   await fakeMic(page, "burst");
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
@@ -1217,7 +1230,7 @@ test("Hands-free: a reply that arrives after Start over is not spoken and doesn'
   await expect(page.locator(".mic.on")).toHaveCount(0);
 });
 
-test("typing indicators: dots while the Student speaks and while Nischay replies, then each message once", { tag: "@audio" }, async ({ page }) => {
+test("typing indicators: dots while the Student speaks and while Nischay replies, then each message once", async ({ page }) => {
   await fakeMic(page, "tone");
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
@@ -1247,7 +1260,7 @@ test("typing indicators: dots while the Student speaks and while Nischay replies
   await expect(page.getByRole("status")).toHaveText("");
 });
 
-test("typing indicators: the dots hold still for reduced motion", { tag: "@audio" }, async ({ page }) => {
+test("typing indicators: the dots hold still for reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await fakeMic(page, "tone");
   await page.goto("/");
@@ -1309,7 +1322,7 @@ test("Roman script: a reply without display text shows the native message, no er
   await expect(page.locator(".card.error")).toHaveCount(0);
 });
 
-test("Script: Roman shows display text, speaks native, and is remembered", { tag: "@audio" }, async ({ page }) => {
+test("Script: Roman shows display text, speaks native, and is remembered", async ({ page }) => {
   await fakeMic(page, "burst");
   const native = "अगर same number दो बार आए तो?";
   const sent = await mockCoach(page, [{ ...QUESTION, message: native, display: "Agar same number do baar aaye toh?", heard_display: "main hash map banaunga" }]);

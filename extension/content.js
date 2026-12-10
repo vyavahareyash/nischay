@@ -935,13 +935,16 @@ ${ui.greeting}`;
       let heardSpeech = false;
       let loudMs = 0;
       let quietSince = 0;
+      let lastLevelAt = 0;
       let timedOut = false;
       let wantEarly = false;
       let early2 = null;
       const onLevel = (level) => {
         const now = Date.now();
+        const elapsed = Math.min(lastLevelAt ? now - lastLevelAt : 50, 150);
+        lastLevelAt = now;
         if (level >= SPEECH_LEVEL) {
-          loudMs += 50;
+          loudMs += elapsed;
           if (loudMs >= SPEECH_MS && !heardSpeech) {
             heardSpeech = true;
             set({ talking: true });

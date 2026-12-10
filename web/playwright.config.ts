@@ -5,22 +5,18 @@ const PORT = 3100;
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true, // coach.spec.ts holds most tests; per-file parallelism left one worker idle in CI
-  // One worker runs the @audio tests in order while the other runs everything else.
-  // More workers can't finish sooner: the one-at-a-time @audio tests take the longest.
-  workers: 2,
+  workers: 4, // ubuntu-latest has 4 vCPUs. The real-audio tests hold up under load: their fake mic starts with the meter
+  expect: { timeout: 10_000 }, // under parallel load the dev server can take over 5 s to compile and show Monaco
   reporter: [["list"], ["html", { open: "never" }]], // CI uploads playwright-report/ when tests fail
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
-  projects: [
-    // Real mic audio (silence detection, voice timing): two at once on CI failed 4–16 of them, one at a time never did.
-    // Listed first so it starts at once on one worker; after the others it would run alone and gain nothing.
-    { name: "audio", use: { ...devices["Desktop Chrome"] }, grep: /@audio/, fullyParallel: false },
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, grepInvert: /@audio/ },
-  ],
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
     command: `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
-    env: { GEMINI_API_KEY: "" }, // tests must pass without a real key
+    // No real keys, so no test can spend money: next.config.ts loads the repo's .env but never overrides a var already set.
+    // Without these, un-mocked /api/speak calls billed Sarvam on every local run (CI has no .env).
+    env: { GEMINI_API_KEY: "", SARVAM_API_KEY: "" },
     timeout: 120_000,
   },
 });
