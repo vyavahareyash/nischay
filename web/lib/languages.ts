@@ -3,6 +3,7 @@
 
 // name: what the coach is told to reply in. stt: Sarvam's language hint, and its voice code. browser: the fallback recognizer's
 // locale (Hinglish uses hi-IN: Devanagari out, Roman Script is transliterated). tone: extra persona rules, if any.
+// you: the respectful "you" the coach uses, then the intimate one it never uses (English has just "you").
 export const LANGUAGES = {
   hinglish: {
     mark: "हि",
@@ -10,20 +11,22 @@ export const LANGUAGES = {
     name: "Hindi and English mix",
     stt: "hi-IN",
     browser: "hi-IN",
-    tone: 'Address the student as "तुम". Never use "तू", "सोच" or "सोचो".',
+    you: ["तुम", "तू"],
+    tone: 'Never use "सोच" or "सोचो".',
   },
-  tamil: { mark: "த", label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN" },
-  telugu: { mark: "తె", label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN" },
-  kannada: { mark: "ಕ", label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN" },
+  tamil: { mark: "த", label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN", you: ["நீங்க", "நீ"] },
+  telugu: { mark: "తె", label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN", you: ["మీరు", "నువ్వు"] },
+  kannada: { mark: "ಕ", label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN", you: ["ನೀವು", "ನೀನು"] },
   marathi: {
     mark: "म",
     label: "Marathi + English",
     name: "Marathi and English mix",
     stt: "mr-IN",
     browser: "mr-IN",
+    you: ["तुम्ही", "तू"],
     tone: 'Use Marathi words, never Hindi ones: "आणि" not "और", "आधी"/"पहिले" not "पहले", "साठी" not "के लिए", "च/ची/चे" not "का/की/के", "आहे" not "है", "सांगा" not "बताओ".',
   },
-  bengali: { mark: "বা", label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN" },
+  bengali: { mark: "বা", label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN", you: ["তুমি", "তুই"] },
   english: { mark: "En", label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" },
 } as const;
 
