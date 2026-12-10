@@ -2,24 +2,26 @@
   // lib/languages.ts
   var LANGUAGES = {
     hinglish: {
+      mark: "\u0939\u093F",
       label: "Hinglish",
       name: "Hindi and English mix",
       stt: "hi-IN",
       browser: "hi-IN",
       tone: 'Address the student as "\u0924\u0941\u092E". Never use "\u0924\u0942", "\u0938\u094B\u091A" or "\u0938\u094B\u091A\u094B".'
     },
-    tamil: { label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN" },
-    telugu: { label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN" },
-    kannada: { label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN" },
+    tamil: { mark: "\u0BA4", label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN" },
+    telugu: { mark: "\u0C24\u0C46", label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN" },
+    kannada: { mark: "\u0C95", label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN" },
     marathi: {
+      mark: "\u092E",
       label: "Marathi + English",
       name: "Marathi and English mix",
       stt: "mr-IN",
       browser: "mr-IN",
       tone: 'Use Marathi words, never Hindi ones: "\u0906\u0923\u093F" not "\u0914\u0930", "\u0906\u0927\u0940"/"\u092A\u0939\u093F\u0932\u0947" not "\u092A\u0939\u0932\u0947", "\u0938\u093E\u0920\u0940" not "\u0915\u0947 \u0932\u093F\u090F", "\u091A/\u091A\u0940/\u091A\u0947" not "\u0915\u093E/\u0915\u0940/\u0915\u0947", "\u0906\u0939\u0947" not "\u0939\u0948", "\u0938\u093E\u0902\u0917\u093E" not "\u092C\u0924\u093E\u0913".'
     },
-    bengali: { label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN" },
-    english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
+    bengali: { mark: "\u09AC\u09BE", label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN" },
+    english: { mark: "En", label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
   };
   var DEFAULT_LANGUAGE = "english";
   var isLanguage = (x) => typeof x === "string" && Object.hasOwn(LANGUAGES, x);
@@ -41,7 +43,7 @@
     listening: "Listening\u2026",
     speaking: "Speaking\u2026",
     thinking: "Thinking\u2026",
-    listen: "\u{1F50A} Listen",
+    listen: "Listen",
     voiceLoading: "Making the voice\u2026",
     startOver: "Start over",
     holdLonger: "That was very short. Please say a little more.",
@@ -51,7 +53,7 @@
     editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
     busy: "Lots of students are practising right now. Please try again in a minute.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation done! Now write the code yourself, one step at a time. Want to try another approach? You can start over any time.",
+    done: "Explanation done. Now write the code yourself, one step at a time. Want to try another approach? You can start over any time.",
     roman: "Roman",
     native: "Native",
     script: "Script",
@@ -77,7 +79,7 @@
     listening: "Sun raha hoon\u2026",
     speaking: "Bol raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
-    listen: "\u{1F50A} Suno",
+    listen: "Suno",
     voiceLoading: "Aawaz bana raha hoon\u2026",
     startOver: "Start over",
     holdLonger: "Yeh bahut chhota tha. Thoda aur bolo.",
@@ -87,7 +89,7 @@
     editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
     busy: "Abhi bahut students practice kar rahe hain. Ek minute mein phir try karo.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation ho gaya! Ab ek-ek step karke khud code likho. Naya approach try karna hai? Kabhi bhi start over kar sakte ho.",
+    done: "Explanation ho gaya. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Kabhi bhi start over kar sakte ho.",
     roman: "Roman",
     native: "Devanagari",
     script: "Script",
@@ -113,7 +115,7 @@
     listening: "\u0938\u0941\u0928 \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     speaking: "\u092C\u094B\u0932 \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     thinking: "\u0938\u094B\u091A \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
-    listen: "\u{1F50A} \u0938\u0941\u0928\u094B",
+    listen: "\u0938\u0941\u0928\u094B",
     voiceLoading: "\u0906\u0935\u093E\u091C\u093C \u092C\u0928\u093E \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     startOver: "Start over",
     holdLonger: "\u092F\u0939 \u092C\u0939\u0941\u0924 \u091B\u094B\u091F\u093E \u0925\u093E. \u0925\u094B\u0921\u093C\u093E \u0914\u0930 \u092C\u094B\u0932\u094B.",
@@ -123,7 +125,7 @@
     editorMissing: "LeetCode \u0915\u093E editor \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E, \u0907\u0938\u0932\u093F\u090F pseudocode editor \u092E\u0947\u0902 \u0928\u0939\u0940\u0902 \u0917\u092F\u093E.",
     busy: "\u0905\u092D\u0940 \u092C\u0939\u0941\u0924 students practice \u0915\u0930 \u0930\u0939\u0947 \u0939\u0948\u0902. \u090F\u0915 \u092E\u093F\u0928\u091F \u092E\u0947\u0902 \u092B\u093F\u0930 try \u0915\u0930\u094B.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation \u0939\u094B \u0917\u092F\u093E! \u0905\u092C \u090F\u0915-\u090F\u0915 step \u0915\u0930\u0915\u0947 \u0916\u0941\u0926 code \u0932\u093F\u0916\u094B. \u0928\u092F\u093E approach try \u0915\u0930\u0928\u093E \u0939\u0948? \u0915\u092D\u0940 \u092D\u0940 \u0928\u090F \u0938\u093F\u0930\u0947 \u0938\u0947 \u0936\u0941\u0930\u0942 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u094B.",
+    done: "Explanation \u0939\u094B \u0917\u092F\u093E. \u0905\u092C \u090F\u0915-\u090F\u0915 step \u0915\u0930\u0915\u0947 \u0916\u0941\u0926 code \u0932\u093F\u0916\u094B. \u0928\u092F\u093E approach try \u0915\u0930\u0928\u093E \u0939\u0948? \u0915\u092D\u0940 \u092D\u0940 \u0928\u090F \u0938\u093F\u0930\u0947 \u0938\u0947 \u0936\u0941\u0930\u0942 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u094B.",
     shareProblem: "\u0924\u0941\u092E \u0915\u094C\u0928 \u0938\u093E problem solve \u0915\u0930 \u0930\u0939\u0947 \u0939\u094B? \u092A\u0939\u0932\u0947 problem statement \u092C\u0924\u093E\u0913, \u092B\u093F\u0930 \u092E\u0948\u0902 help \u0915\u0930\u0942\u0901\u0917\u093E.",
     gapFallback: "\u0932\u0917\u092D\u0917 \u0939\u094B \u0917\u092F\u093E. \u090F\u0915 \u091C\u093C\u0930\u0942\u0930\u0940 step \u0905\u092D\u0940 \u092C\u093E\u0915\u0940 \u0939\u0948. \u092A\u0942\u0930\u093E approach \u090F\u0915 \u092C\u093E\u0930 \u092B\u093F\u0930 \u0938\u092E\u091D\u093E\u0913\u0917\u0947?",
     tryAgain: "\u0920\u0940\u0915 \u0939\u0948, \u092B\u093F\u0930 \u0938\u0947 try \u0915\u0930\u0924\u0947 \u0939\u0948\u0902.",
@@ -149,7 +151,7 @@
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
     speaking: "\u092C\u094B\u0932\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
-    listen: "\u{1F50A} \u0910\u0915\u093E",
+    listen: "\u0910\u0915\u093E",
     voiceLoading: "\u0906\u0935\u093E\u091C \u0924\u092F\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
     startOver: "Start over",
     holdLonger: "\u0939\u0947 \u0916\u0942\u092A \u091B\u094B\u091F\u0902 \u0939\u094B\u0924\u0902. \u0925\u094B\u0921\u0902 \u0905\u091C\u0942\u0928 \u092C\u094B\u0932\u093E.",
@@ -159,7 +161,7 @@
     editorMissing: "LeetCode \u091A\u093E editor \u0938\u093E\u092A\u0921\u0932\u093E \u0928\u093E\u0939\u0940, \u0924\u094D\u092F\u093E\u092E\u0941\u0933\u0947 pseudocode editor \u092E\u0927\u094D\u092F\u0947 \u0917\u0947\u0932\u093E \u0928\u093E\u0939\u0940.",
     busy: "\u0906\u0924\u094D\u0924\u093E \u0916\u0942\u092A students practice \u0915\u0930\u0924 \u0906\u0939\u0947\u0924. \u0915\u0943\u092A\u092F\u093E \u090F\u0915 \u092E\u093F\u0928\u093F\u091F\u093E\u0928\u0947 \u092A\u0930\u0924 try \u0915\u0930\u093E.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation \u091D\u093E\u0932\u0902! \u0906\u0924\u093E \u090F\u0915-\u090F\u0915 step \u0938\u094D\u0935\u0924\u0903 code \u0932\u093F\u0939\u093E. \u0928\u0935\u0940\u0928 approach try \u0915\u0930\u093E\u092F\u091A\u093E \u0906\u0939\u0947? \u0915\u0947\u0935\u094D\u0939\u093E\u0939\u0940 \u0928\u0935\u094D\u092F\u093E\u0928\u0947 \u0938\u0941\u0930\u0942 \u0915\u0930\u0942 \u0936\u0915\u0924\u093E.",
+    done: "Explanation \u091D\u093E\u0932\u0902. \u0906\u0924\u093E \u090F\u0915-\u090F\u0915 step \u0938\u094D\u0935\u0924\u0903 code \u0932\u093F\u0939\u093E. \u0928\u0935\u0940\u0928 approach try \u0915\u0930\u093E\u092F\u091A\u093E \u0906\u0939\u0947? \u0915\u0947\u0935\u094D\u0939\u093E\u0939\u0940 \u0928\u0935\u094D\u092F\u093E\u0928\u0947 \u0938\u0941\u0930\u0942 \u0915\u0930\u0942 \u0936\u0915\u0924\u093E.",
     roman: "Roman",
     native: "\u092E\u0930\u093E\u0920\u0940",
     script: "Script",
@@ -185,7 +187,7 @@
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     speaking: "\u0BAA\u0BC7\u0B9A\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
-    listen: "\u{1F50A} \u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
+    listen: "\u0B95\u0BC7\u0BB3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
     voiceLoading: "Voice \u0BA4\u0BAF\u0BBE\u0BB0\u0BCD \u0BAA\u0BA3\u0BCD\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     startOver: "Start over",
     holdLonger: "\u0B87\u0BA4\u0BC1 \u0BB0\u0BCA\u0BAE\u0BCD\u0BAA \u0B9A\u0BBF\u0BA9\u0BCD\u0BA9\u0BA4\u0BC1. \u0B87\u0BA9\u0BCD\u0BA9\u0BC1\u0BAE\u0BCD \u0B95\u0BCA\u0B9E\u0BCD\u0B9A\u0BAE\u0BCD \u0BAA\u0BC7\u0B9A\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.",
@@ -195,7 +197,7 @@
     editorMissing: "LeetCode editor \u0B95\u0BBF\u0B9F\u0BC8\u0B95\u0BCD\u0B95\u0BB2, pseudocode editor-\u0BB2 \u0BAA\u0BCB\u0B95\u0BB2.",
     busy: "\u0B87\u0BAA\u0BCD\u0BAA\u0BCB \u0BA8\u0BBF\u0BB1\u0BC8\u0BAF students practice \u0BAA\u0BA3\u0BCD\u0BB1\u0BBE\u0B99\u0BCD\u0B95. \u0BA4\u0BAF\u0BB5\u0BC1\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BC1 \u0B92\u0BB0\u0BC1 \u0BA8\u0BBF\u0BAE\u0BBF\u0BB7\u0BAE\u0BCD \u0B95\u0BB4\u0BBF\u0B9A\u0BCD\u0B9A\u0BC1 \u0BAE\u0BB1\u0BC1\u0BAA\u0B9F\u0BBF try \u0BAA\u0BA3\u0BCD\u0BA3\u0BC1\u0B99\u0BCD\u0B95.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation \u0BAE\u0BC1\u0B9F\u0BBF\u0B9E\u0BCD\u0B9A\u0BA4\u0BC1! \u0B87\u0BAA\u0BCD\u0BAA\u0BCB\u0BA4\u0BC1 \u0B92\u0BB5\u0BCD\u0BB5\u0BCA\u0BB0\u0BC1 step-\u0B86 \u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BC7 code \u0B8E\u0BB4\u0BC1\u0BA4\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD. \u0BB5\u0BC7\u0BB1 approach try \u0BAA\u0BA3\u0BCD\u0BA3\u0BA3\u0BC1\u0BAE\u0BBE? \u0B8E\u0BAA\u0BCD\u0BAA\u0BCB \u0BB5\u0BC7\u0BA3\u0BC1\u0BAE\u0BCD\u0BA9\u0BBE\u0BB2\u0BC1\u0BAE\u0BCD \u0BAA\u0BC1\u0BA4\u0BC1\u0B9A\u0BBE \u0B86\u0BB0\u0BAE\u0BCD\u0BAA\u0BBF\u0B95\u0BCD\u0B95\u0BB2\u0BBE\u0BAE\u0BCD.",
+    done: "Explanation \u0BAE\u0BC1\u0B9F\u0BBF\u0B9E\u0BCD\u0B9A\u0BA4\u0BC1. \u0B87\u0BAA\u0BCD\u0BAA\u0BCB\u0BA4\u0BC1 \u0B92\u0BB5\u0BCD\u0BB5\u0BCA\u0BB0\u0BC1 step-\u0B86 \u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BC7 code \u0B8E\u0BB4\u0BC1\u0BA4\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD. \u0BB5\u0BC7\u0BB1 approach try \u0BAA\u0BA3\u0BCD\u0BA3\u0BA3\u0BC1\u0BAE\u0BBE? \u0B8E\u0BAA\u0BCD\u0BAA\u0BCB \u0BB5\u0BC7\u0BA3\u0BC1\u0BAE\u0BCD\u0BA9\u0BBE\u0BB2\u0BC1\u0BAE\u0BCD \u0BAA\u0BC1\u0BA4\u0BC1\u0B9A\u0BBE \u0B86\u0BB0\u0BAE\u0BCD\u0BAA\u0BBF\u0B95\u0BCD\u0B95\u0BB2\u0BBE\u0BAE\u0BCD.",
     roman: "Roman",
     native: "\u0BA4\u0BAE\u0BBF\u0BB4\u0BCD",
     script: "Script",
@@ -221,7 +223,7 @@
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     speaking: "\u0C2E\u0C3E\u0C1F\u0C4D\u0C32\u0C3E\u0C21\u0C41\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
-    listen: "\u{1F50A} \u0C35\u0C3F\u0C28\u0C02\u0C21\u0C3F",
+    listen: "\u0C35\u0C3F\u0C28\u0C02\u0C21\u0C3F",
     voiceLoading: "Voice \u0C24\u0C2F\u0C3E\u0C30\u0C41 \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     startOver: "Start over",
     holdLonger: "\u0C07\u0C26\u0C3F \u0C1A\u0C3E\u0C32\u0C3E \u0C1A\u0C3F\u0C28\u0C4D\u0C28\u0C26\u0C3F. \u0C07\u0C02\u0C15\u0C4A\u0C02\u0C1A\u0C46\u0C02 \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F.",
@@ -231,7 +233,7 @@
     editorMissing: "LeetCode editor \u0C15\u0C28\u0C2A\u0C21\u0C32\u0C47\u0C26\u0C41, pseudocode editor \u0C32\u0C4B \u0C35\u0C46\u0C33\u0C4D\u0C33\u0C32\u0C47\u0C26\u0C41.",
     busy: "\u0C07\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C41 \u0C1A\u0C3E\u0C32\u0C3E \u0C2E\u0C02\u0C26\u0C3F students practice \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C30\u0C41. \u0C26\u0C2F\u0C1A\u0C47\u0C38\u0C3F \u0C12\u0C15 \u0C28\u0C3F\u0C2E\u0C3F\u0C37\u0C02 \u0C24\u0C30\u0C4D\u0C35\u0C3E\u0C24 \u0C2E\u0C33\u0C4D\u0C33\u0C40 try \u0C1A\u0C47\u0C2F\u0C02\u0C21\u0C3F.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation \u0C05\u0C2F\u0C3F\u0C02\u0C26\u0C3F! \u0C07\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C41 \u0C12\u0C15\u0C4D\u0C15\u0C4B step \u0C1A\u0C47\u0C38\u0C41\u0C15\u0C41\u0C02\u0C1F\u0C42 \u0C2E\u0C40\u0C30\u0C47 code \u0C30\u0C3E\u0C2F\u0C02\u0C21\u0C3F. \u0C15\u0C4A\u0C24\u0C4D\u0C24 approach try \u0C1A\u0C47\u0C2F\u0C3E\u0C32\u0C3E? \u0C0E\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C48\u0C28\u0C3E \u0C15\u0C4A\u0C24\u0C4D\u0C24\u0C17\u0C3E \u0C2E\u0C4A\u0C26\u0C32\u0C41\u0C2A\u0C46\u0C1F\u0C4D\u0C1F\u0C35\u0C1A\u0C4D\u0C1A\u0C41.",
+    done: "Explanation \u0C05\u0C2F\u0C3F\u0C02\u0C26\u0C3F. \u0C07\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C41 \u0C12\u0C15\u0C4D\u0C15\u0C4B step \u0C1A\u0C47\u0C38\u0C41\u0C15\u0C41\u0C02\u0C1F\u0C42 \u0C2E\u0C40\u0C30\u0C47 code \u0C30\u0C3E\u0C2F\u0C02\u0C21\u0C3F. \u0C15\u0C4A\u0C24\u0C4D\u0C24 approach try \u0C1A\u0C47\u0C2F\u0C3E\u0C32\u0C3E? \u0C0E\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C48\u0C28\u0C3E \u0C15\u0C4A\u0C24\u0C4D\u0C24\u0C17\u0C3E \u0C2E\u0C4A\u0C26\u0C32\u0C41\u0C2A\u0C46\u0C1F\u0C4D\u0C1F\u0C35\u0C1A\u0C4D\u0C1A\u0C41.",
     roman: "Roman",
     native: "\u0C24\u0C46\u0C32\u0C41\u0C17\u0C41",
     script: "Script",
@@ -257,7 +259,7 @@
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     speaking: "\u0CAE\u0CBE\u0CA4\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
-    listen: "\u{1F50A} \u0C95\u0CC7\u0CB3\u0CBF",
+    listen: "\u0C95\u0CC7\u0CB3\u0CBF",
     voiceLoading: "Voice \u0CA4\u0CAF\u0CBE\u0CB0\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     startOver: "Start over",
     holdLonger: "\u0C87\u0CA6\u0CC1 \u0CA4\u0CC1\u0C82\u0CAC\u0CBE \u0C9A\u0CBF\u0C95\u0CCD\u0C95\u0CA6\u0CBE\u0C97\u0CBF\u0CA4\u0CCD\u0CA4\u0CC1. \u0C87\u0CA8\u0CCD\u0CA8\u0CB7\u0CCD\u0C9F\u0CC1 \u0CB9\u0CC7\u0CB3\u0CBF.",
@@ -267,7 +269,7 @@
     editorMissing: "LeetCode editor \u0CB8\u0CBF\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2, pseudocode editor \u0C97\u0CC6 \u0CB9\u0CCB\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2.",
     busy: "\u0C88\u0C97 \u0CA4\u0CC1\u0C82\u0CAC\u0CBE students practice \u0CAE\u0CBE\u0CA1\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CBE\u0CB0\u0CC6. \u0CA6\u0CAF\u0CB5\u0CBF\u0C9F\u0CCD\u0C9F\u0CC1 \u0C92\u0C82\u0CA6\u0CC1 \u0CA8\u0CBF\u0CAE\u0CBF\u0CB7 \u0C86\u0CA6\u0CCD\u0CAE\u0CC7\u0CB2\u0CC6 \u0CAE\u0CA4\u0CCD\u0CA4\u0CC6 try \u0CAE\u0CBE\u0CA1\u0CBF.",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation \u0CAE\u0CC1\u0C97\u0CBF\u0CAF\u0CBF\u0CA4\u0CC1! \u0C88\u0C97 \u0C92\u0C82\u0CA6\u0CCA\u0C82\u0CA6\u0CC1 step \u0CAE\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBE \u0CA8\u0CC0\u0CB5\u0CC7 code \u0CAC\u0CB0\u0CC6\u0CAF\u0CBF\u0CB0\u0CBF. \u0CB9\u0CCA\u0CB8 approach try \u0CAE\u0CBE\u0CA1\u0CAC\u0CC7\u0C95\u0CBE? \u0CAF\u0CBE\u0CB5\u0CBE\u0C97 \u0CAC\u0CC7\u0C95\u0CBE\u0CA6\u0CB0\u0CC2 \u0CB9\u0CCA\u0CB8\u0CA6\u0CBE\u0C97\u0CBF \u0CB6\u0CC1\u0CB0\u0CC1 \u0CAE\u0CBE\u0CA1\u0CAC\u0CB9\u0CC1\u0CA6\u0CC1.",
+    done: "Explanation \u0CAE\u0CC1\u0C97\u0CBF\u0CAF\u0CBF\u0CA4\u0CC1. \u0C88\u0C97 \u0C92\u0C82\u0CA6\u0CCA\u0C82\u0CA6\u0CC1 step \u0CAE\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBE \u0CA8\u0CC0\u0CB5\u0CC7 code \u0CAC\u0CB0\u0CC6\u0CAF\u0CBF\u0CB0\u0CBF. \u0CB9\u0CCA\u0CB8 approach try \u0CAE\u0CBE\u0CA1\u0CAC\u0CC7\u0C95\u0CBE? \u0CAF\u0CBE\u0CB5\u0CBE\u0C97 \u0CAC\u0CC7\u0C95\u0CBE\u0CA6\u0CB0\u0CC2 \u0CB9\u0CCA\u0CB8\u0CA6\u0CBE\u0C97\u0CBF \u0CB6\u0CC1\u0CB0\u0CC1 \u0CAE\u0CBE\u0CA1\u0CAC\u0CB9\u0CC1\u0CA6\u0CC1.",
     roman: "Roman",
     native: "\u0C95\u0CA8\u0CCD\u0CA8\u0CA1",
     script: "Script",
@@ -293,7 +295,7 @@
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
     speaking: "\u09AC\u09B2\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
-    listen: "\u{1F50A} \u09B6\u09CB\u09A8\u09CB",
+    listen: "\u09B6\u09CB\u09A8\u09CB",
     voiceLoading: "Voice \u09A4\u09C8\u09B0\u09BF \u0995\u09B0\u099B\u09BF\u2026",
     startOver: "Start over",
     holdLonger: "\u098F\u099F\u09BE \u0996\u09C1\u09AC \u099B\u09CB\u099F \u099B\u09BF\u09B2\u0964 \u0986\u09B0\u09C7\u0995\u099F\u09C1 \u09AC\u09B2\u09CB\u0964",
@@ -303,7 +305,7 @@
     editorMissing: "LeetCode editor \u09AA\u09BE\u0993\u09AF\u09BC\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF, pseudocode editor-\u098F \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF\u0964",
     busy: "\u098F\u0996\u09A8 \u0985\u09A8\u09C7\u0995 students practice \u0995\u09B0\u099B\u09C7\u0964 \u09A6\u09AF\u09BC\u09BE \u0995\u09B0\u09C7 \u098F\u0995 \u09AE\u09BF\u09A8\u09BF\u099F \u09AA\u09B0\u09C7 \u0986\u09AC\u09BE\u09B0 try \u0995\u09B0\u09CB\u0964",
     stages: ["Approach", "Interview English", "Code"],
-    done: "Explanation \u09B6\u09C7\u09B7! \u098F\u0996\u09A8 \u098F\u0995-\u098F\u0995 step \u0995\u09B0\u09C7 \u09A8\u09BF\u099C\u09C7 code \u09B2\u09C7\u0996\u09CB\u0964 \u09A8\u09A4\u09C1\u09A8 approach try \u0995\u09B0\u09A4\u09C7 \u099A\u09BE\u0993? \u09AF\u0996\u09A8 \u0996\u09C1\u09B6\u09BF \u09A8\u09A4\u09C1\u09A8 \u0995\u09B0\u09C7 \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09A4\u09C7 \u09AA\u09BE\u09B0\u09CB\u0964",
+    done: "Explanation \u09B6\u09C7\u09B7. \u098F\u0996\u09A8 \u098F\u0995-\u098F\u0995 step \u0995\u09B0\u09C7 \u09A8\u09BF\u099C\u09C7 code \u09B2\u09C7\u0996\u09CB\u0964 \u09A8\u09A4\u09C1\u09A8 approach try \u0995\u09B0\u09A4\u09C7 \u099A\u09BE\u0993? \u09AF\u0996\u09A8 \u0996\u09C1\u09B6\u09BF \u09A8\u09A4\u09C1\u09A8 \u0995\u09B0\u09C7 \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09A4\u09C7 \u09AA\u09BE\u09B0\u09CB\u0964",
     roman: "Roman",
     native: "\u09AC\u09BE\u0982\u09B2\u09BE",
     script: "Script",
@@ -341,7 +343,7 @@
       listening: "Aiktoy\u2026",
       speaking: "Boltoy\u2026",
       thinking: "Vichar kartoy\u2026",
-      listen: "\u{1F50A} Aika",
+      listen: "Aika",
       voiceLoading: "Aawaj tayar kartoy\u2026",
       startOver: "Start over",
       holdLonger: "He khup chhota hota. Thoda ajun bola.",
@@ -351,7 +353,7 @@
       editorMissing: "LeetCode cha editor sapadla nahi, tyamule pseudocode editor madhye gela nahi.",
       busy: "Aata khup students practice karat aahet. Krupaya ek minitane parat try kara.",
       stages: ["Approach", "Interview English", "Code"],
-      done: "Explanation jhala! Aata ek-ek step swataha code liha. Navin approach try karaycha aahe? Kevhahi navyane suru karu shakta.",
+      done: "Explanation jhala. Aata ek-ek step swataha code liha. Navin approach try karaycha aahe? Kevhahi navyane suru karu shakta.",
       roman: "Roman",
       native: "Marathi",
       script: "Script",
@@ -377,7 +379,7 @@
       listening: "Kekkuren\u2026",
       speaking: "Pesuren\u2026",
       thinking: "Yosikkuren\u2026",
-      listen: "\u{1F50A} Kelungal",
+      listen: "Kelungal",
       voiceLoading: "Voice thayar panren\u2026",
       startOver: "Start over",
       holdLonger: "Idhu romba chinnadhu. Innum konjam pesungal.",
@@ -387,7 +389,7 @@
       editorMissing: "LeetCode editor kidaikkala, pseudocode editor-la pogala.",
       busy: "Ippo niraiya students practice panraanga. Thayavuseidhu oru nimisham kazhichu marubadi try pannunga.",
       stages: ["Approach", "Interview English", "Code"],
-      done: "Explanation mudinjadhu! Ippodhu ovvoru step-aa neengale code ezhudhungal. Vera approach try pannanuma? Eppo venumnaalum pudhusa aarambikkalam.",
+      done: "Explanation mudinjadhu. Ippodhu ovvoru step-aa neengale code ezhudhungal. Vera approach try pannanuma? Eppo venumnaalum pudhusa aarambikkalam.",
       roman: "Roman",
       native: "Tamil",
       script: "Script",
@@ -413,7 +415,7 @@
       listening: "Vintunnaanu\u2026",
       speaking: "Maatladutunnaanu\u2026",
       thinking: "Aalochistunnaanu\u2026",
-      listen: "\u{1F50A} Vinandi",
+      listen: "Vinandi",
       voiceLoading: "Voice tayaaru chestunnaanu\u2026",
       startOver: "Start over",
       holdLonger: "Idi chaala chinnadi. Inkoncham cheppandi.",
@@ -423,7 +425,7 @@
       editorMissing: "LeetCode editor kanapadaledu, pseudocode editor lo vellaledu.",
       busy: "Ippudu chaala mandi students practice chestunnaaru. Dayachesi oka nimisham tarvata malli try cheyandi.",
       stages: ["Approach", "Interview English", "Code"],
-      done: "Explanation ayindi! Ippudu okkko step chesukuntu meere code raayandi. Kotta approach try cheyaalaa? Eppudaina kottagaa modalupettavachchu.",
+      done: "Explanation ayindi. Ippudu okkko step chesukuntu meere code raayandi. Kotta approach try cheyaalaa? Eppudaina kottagaa modalupettavachchu.",
       roman: "Roman",
       native: "Telugu",
       script: "Script",
@@ -449,7 +451,7 @@
       listening: "Keluttiddene\u2026",
       speaking: "Maataaduttiddene\u2026",
       thinking: "Yochisuttiddene\u2026",
-      listen: "\u{1F50A} Keli",
+      listen: "Keli",
       voiceLoading: "Voice tayaarisuttiddene\u2026",
       startOver: "Start over",
       holdLonger: "Idu tumba chikkadaagittu. Innashtu heli.",
@@ -459,7 +461,7 @@
       editorMissing: "LeetCode editor sigalilla, pseudocode editor ge hogalilla.",
       busy: "Eega tumba students practice maadtiddaare. Dayavittu ondu nimisha aadmele matte try maadi.",
       stages: ["Approach", "Interview English", "Code"],
-      done: "Explanation mugiyitu! Eega ondondu step maaduttaa neeve code bareyiri. Hosa approach try maadabekaa? Yaavaaga bekaadaroo hosadaagi shuru maadabahudu.",
+      done: "Explanation mugiyitu. Eega ondondu step maaduttaa neeve code bareyiri. Hosa approach try maadabekaa? Yaavaaga bekaadaroo hosadaagi shuru maadabahudu.",
       roman: "Roman",
       native: "Kannada",
       script: "Script",
@@ -485,7 +487,7 @@
       listening: "Shunchhi\u2026",
       speaking: "Bolchhi\u2026",
       thinking: "Bhabchhi\u2026",
-      listen: "\u{1F50A} Shono",
+      listen: "Shono",
       voiceLoading: "Voice toiri korchhi\u2026",
       startOver: "Start over",
       holdLonger: "Eta khub chhoto chhilo. Arektu bolo.",
@@ -495,7 +497,7 @@
       editorMissing: "LeetCode editor paoa jayni, pseudocode editor-e jayni.",
       busy: "Ekhon onek students practice korchhe. Doya kore ek minute pore abar try koro.",
       stages: ["Approach", "Interview English", "Code"],
-      done: "Explanation shesh! Ekhon ek-ek step kore nije code likho. Notun approach try korte chao? Jokhon khushi notun kore shuru korte paro.",
+      done: "Explanation shesh. Ekhon ek-ek step kore nije code likho. Notun approach try korte chao? Jokhon khushi notun kore shuru korte paro.",
       roman: "Roman",
       native: "Bengali",
       script: "Script",
@@ -880,7 +882,7 @@ ${ui.greeting}`;
       }
       understood = u;
       turns.push(`Nischay (restatement): ${u.message}`);
-      add(reply(state.ui.restated));
+      add({ ...reply(state.ui.restated), steps: u.pseudocode });
       set({ phase: "confirm" });
     }
     function accept() {
@@ -1169,75 +1171,109 @@ ${ui.greeting}`;
   host.id = "nischay-root";
   document.documentElement.append(host);
   var root = host.attachShadow({ mode: "open" });
+  var DARK = "--bg:#19191b;--raised:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.16);--t1:#ededed;--t2:#a1a1a6;--t3:#85858b;--acc-text:#ee7a46;--prim:#ededed;--on-prim:#141415;--err:#3a1d1d;--shadow:0 16px 40px rgba(0,0,0,.5)";
   root.innerHTML = `
 <style>
-  :host { all: initial; }
-  .panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 360px; max-height: 72vh;
-    display: flex; flex-direction: column; background: #fff; color: #1d1d1b; border: 1px solid #e3e1da;
-    border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.18); font: 14px/1.5 system-ui, -apple-system, sans-serif; }
-  header { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #e3e1da; }
-  header strong { color: #d9480f; }
-  header button { margin-left: auto; background: none; border: 0; color: #6b6a65; cursor: pointer; font: inherit; text-decoration: underline; }
-  header button + button { margin-left: 4px; text-decoration: none; font-size: 18px; line-height: 1; }
-  header label { font: 12px system-ui, sans-serif; color: #6b6a65; display: flex; align-items: center; gap: 3px; }
-  select { font: 12px system-ui, sans-serif; border: 1px solid #e3e1da; border-radius: 99px; padding: 2px 8px; background: transparent; color: #6b6a65; }
-  .stages { display: flex; list-style: none; margin: 0; padding: 8px 4px 6px; font-size: 11px; }
-  .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #6b6a65; }
-  .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%;
-    border: 2px solid #e3e1da; background: #fff; }
-  .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: #e3e1da; }
-  .stages .past::before, .stages .now::before { background: #d9480f; border-color: #d9480f; }
-  .stages .past::before { background: #d9480f center / 7px no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2L8 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-  .stages .past + li::after { background: #d9480f; }
-  .stages .now { color: inherit; font-weight: 600; }
-  .stages .now::before { box-shadow: 0 0 0 3px rgba(217,72,15,.25); }
-  .min .stages { display: none; }
-  .feed { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; min-height: 120px; }
-  .card { padding: 8px 12px; border-radius: 10px; max-width: 92%; white-space: pre-wrap; }
-  .card h3 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: #d9480f; }
+  :host { all: initial; --bg:#fff; --raised:#f4f4f5; --line:rgba(23,23,23,.08); --line2:rgba(23,23,23,.16); --t1:#171717; --t2:#525252;
+    --t3:#737373; --acc:#c2410c; --acc-text:#c2410c; --prim:#171717; --on-prim:#fff; --err:#fdecec;
+    --shadow:0 12px 32px rgba(0,0,0,.12), 0 1px 2px rgba(0,0,0,.06); --ease:cubic-bezier(.22,1,.36,1); }
+  @media (prefers-color-scheme: dark) { :host { ${DARK} } }
+  :host-context(html.dark) { ${DARK} }
+  .panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 360px; max-height: 72vh; box-sizing: border-box;
+    display: flex; flex-direction: column; background: var(--bg); color: var(--t1); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow); font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  button, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  header { height: 48px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px;
+    border-bottom: 1px solid var(--line); }
+  header strong { font-size: 15px; font-weight: 500; }
+  .chip { height: 28px; display: inline-flex; align-items: center; gap: 4px; padding-left: 8px; border: 1px solid var(--line);
+    border-radius: 6px; background: var(--raised); color: var(--t2); font-size: 13px; }
+  .mark { color: var(--acc-text); font-weight: 500; }
+  .chip select { height: 100%; border: 0; background: transparent; padding: 0 4px; font-size: 13px; color: var(--t2); cursor: pointer; }
+  .tools { margin-left: auto; display: flex; gap: 2px; color: var(--t3); }
+  .icon { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; padding: 0;
+    transition: background-color .15s var(--ease), color .15s var(--ease); }
+  .icon:hover, .icon[aria-expanded="true"] { background: var(--raised); color: var(--t1); }
+  .settings { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+  .settings[hidden] { display: none; }
+  .settings select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); padding: 0 6px; font-size: 13px; }
+  .settings label { margin-left: auto; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+  .settings input { accent-color: var(--acc); margin: 0; }
+  .stages { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; list-style: none; margin: 0;
+    padding: 12px 16px 8px; font-size: 12px; line-height: 16px; color: var(--t3); }
+  .stages li { display: flex; flex-direction: column; gap: 6px; }
+  .stages li::before { content: ""; height: 2px; border-radius: 1px; background: var(--line2); }
+  .stages .past, .stages .now { color: var(--t2); }
+  .stages .now { color: var(--t1); }
+  .stages .past::before, .stages .now::before { background: var(--acc); }
+  .stages span { display: flex; align-items: center; gap: 4px; }
+  .stages .past span::before { content: ""; width: 12px; height: 12px; background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat; }
+  .feed { flex: 1; overflow-y: auto; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 16px; min-height: 120px; }
+  .card { max-width: 92%; white-space: pre-wrap; display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 13px; line-height: 20px; font-weight: 400; color: var(--t2); }
   .card p { margin: 0; }
-  .nischay { background: #f6f5f1; align-self: flex-start; }
-  .you { background: #eef4ff; align-self: flex-end; }
+  .nischay { align-self: flex-start; }
+  .nischay:has(h3) { align-self: stretch; max-width: none; padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+  .you { align-self: flex-end; max-width: 85%; flex-direction: row; align-items: flex-start; }
+  .you > p, .you > .dots { padding: 8px 12px; border-radius: 12px 12px 4px 12px; background: var(--raised); }
+  .you::after { content: attr(data-mark); flex-shrink: 0; width: 24px; height: 24px; box-sizing: border-box; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 6px; font-size: 12px; font-weight: 500; color: var(--acc-text); }
+  .error { align-self: stretch; max-width: none; padding: 8px 12px; border-radius: 8px; background: var(--err); }
+  .steps { margin: 0; padding: 8px 12px; list-style: none; counter-reset: step; border-radius: 6px; background: var(--raised);
+    font: 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: normal; }
+  .steps li { display: flex; gap: 12px; counter-increment: step; }
+  .steps li::before { content: counter(step); color: var(--t3); font-variant-numeric: tabular-nums; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .dots { display: inline-flex; gap: 4px; padding: 4px 0; }
-  .dots i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .3; animation: dot 1.2s infinite ease-in-out; }
+  .dots { display: inline-flex; gap: 4px; align-items: center; height: 20px; }
+  .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--t3); opacity: .4; animation: dot 1.2s infinite var(--ease); }
   .dots i:nth-child(2) { animation-delay: .2s; }
   .dots i:nth-child(3) { animation-delay: .4s; }
-  @keyframes dot { 30% { opacity: .9; transform: translateY(-3px); } }
-  @media (prefers-reduced-motion: reduce) { .dots i { animation: none; opacity: .6; } }
-  .error { background: #fdecea; align-self: stretch; max-width: 100%; }
-  .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
+  @keyframes dot { 30% { opacity: 1; } }
+  .speak { align-self: flex-start; height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 6px;
+    border: 1px solid var(--line); background: transparent; color: var(--t2); font-size: 13px; white-space: nowrap; }
+  .speak svg { width: 14px; height: 14px; }
   .speak:disabled { opacity: .6; cursor: wait; }
-  .actions { display: flex; gap: 8px; padding: 0 12px; }
-  .actions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
-  .mic { margin: 10px auto 12px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #d9480f; color: #fff;
-    font: 600 13px system-ui, sans-serif; cursor: pointer; user-select: none; touch-action: none; display: flex;
-    flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
-  .mic small { font-weight: 400; font-size: 11px; opacity: .85; }
-  .mic.on { box-shadow: 0 0 0 8px rgba(217,72,15,.3); }
-  .mic.speaking { box-shadow: 0 0 0 5px rgba(217,72,15,.15); }
-  .mic:disabled { opacity: .5; cursor: wait; }
-  button:focus-visible { outline: 2px solid #d9480f; outline-offset: 2px; }
-  .min .feed, .min .actions, .min .mic { display: none; }
-  @media (prefers-color-scheme: dark) {
-    .panel { background: #1f1f1d; color: #ecebe6; border-color: #34332f; }
-    header { border-color: #34332f; }
-    .stages li::before { border-color: #34332f; background: #1f1f1d; } .stages li + li::after { background: #34332f; }
-    .stages .past + li::after { background: #d9480f; }
-    .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
-    .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
-  }
+  .actions { display: flex; gap: 8px; padding: 0 16px 12px; }
+  .actions:empty { display: none; }
+  .actions button { flex: 1; height: 36px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; color: var(--t1); }
+  .actions button:first-child { border-color: var(--prim); background: var(--prim); color: var(--on-prim); font-weight: 500; }
+  .bar { flex-shrink: 0; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+  .mic { width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-radius: 10px;
+    background: var(--acc); color: #fff; font-size: 15px; font-weight: 500; user-select: none; touch-action: none;
+    transition: background-color .15s var(--ease), transform .12s var(--ease); }
+  .mic:active { transform: scale(.98); }
+  .mic.on { background: #a8380a; }
+  .mic.speaking { background: var(--raised); color: var(--t1); }
+  .mic:disabled { opacity: .6; cursor: wait; }
+  .mic kbd { margin-left: auto; height: 22px; display: inline-flex; align-items: center; padding: 0 6px; border-radius: 4px;
+    border: 1px solid currentColor; border-bottom-width: 2px; opacity: .7; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .wave { display: flex; align-items: center; gap: 3px; height: 18px; }
+  .wave i { width: 3px; height: 100%; border-radius: 2px; background: currentColor; animation: wave .9s infinite var(--ease); }
+  .wave i:nth-child(2) { animation-delay: .15s; } .wave i:nth-child(3) { animation-delay: .3s; }
+  .wave i:nth-child(4) { animation-delay: .45s; } .wave i:nth-child(5) { animation-delay: .6s; }
+  @keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) { .dots i, .wave i { animation: none; opacity: .7; } }
+  .min .stages, .min .settings, .min .feed, .min .actions, .min .bar { display: none; }
+  .min header { border-bottom: 0; }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
-  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select><select id="script"></select>
-    <label><input type="checkbox" id="hands-free"><span></span></label>
-    <button id="restart"></button><button id="min" aria-label="Minimise">\u2013</button></header>
+  <header><strong>Nischay</strong>
+    <label class="chip"><span class="mark" aria-hidden="true"></span><select id="language" aria-label="Language"></select></label>
+    <span class="tools">
+      <button class="icon" id="settings" aria-label="Settings" aria-expanded="false" aria-controls="settings-row"><svg viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
+      <button class="icon" id="restart"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button class="icon" id="min" aria-label="Minimise"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    </span></header>
+  <div class="settings" id="settings-row" hidden><select id="script"></select><label><input type="checkbox" id="hands-free"><span></span></label></div>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <button class="mic" aria-pressed="false"></button>
+  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
 </section>`;
   var $ = (sel) => root.querySelector(sel);
   var panel = $(".panel");
@@ -1245,6 +1281,13 @@ ${ui.greeting}`;
   var status = $("[role=status]");
   var actions = $(".actions");
   var mic = $(".mic");
+  var svg = (paths) => {
+    const t = document.createElement("template");
+    t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+    return t.content.firstChild;
+  };
+  var MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
+  var VOLUME_ICON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
   var languageSelect = $("#language");
   languageSelect.append(
     ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label }))
@@ -1255,11 +1298,23 @@ ${ui.greeting}`;
   scriptSelect.onchange = () => session.setScript(scriptSelect.value);
   var handsFree = $("#hands-free");
   handsFree.onchange = () => session.setHandsFree(handsFree.checked);
+  var settingsButton = $("#settings");
+  settingsButton.onclick = () => {
+    const row = $("#settings-row");
+    row.hidden = !row.hidden;
+    settingsButton.setAttribute("aria-expanded", String(!row.hidden));
+  };
   function cardEl(c, s) {
     const el = document.createElement("div");
     el.className = `card ${c.who}`;
+    if (c.who === "you") el.dataset.mark = LANGUAGES[s.language].mark;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+    if (c.steps?.length) {
+      const ol = Object.assign(document.createElement("ol"), { className: "steps" });
+      ol.append(...c.steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
+      el.append(ol);
+    }
     if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
     return el;
   }
@@ -1267,12 +1322,14 @@ ${ui.greeting}`;
     const loading = s.voiceLoading === text;
     const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(text, english));
     b.className = "speak";
+    b.prepend(svg(VOLUME_ICON));
     b.disabled = loading;
     return b;
   }
-  function typingEl(who) {
+  function typingEl(who, s) {
     const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
     el.setAttribute("aria-hidden", "true");
+    if (who === "you") el.dataset.mark = LANGUAGES[s.language].mark;
     const dots = Object.assign(document.createElement("span"), { className: "dots" });
     dots.append(...[0, 1, 2].map(() => document.createElement("i")));
     el.append(dots);
@@ -1285,40 +1342,46 @@ ${ui.greeting}`;
     const at = stageOf(s.phase);
     $(".stages").replaceChildren(
       ...s.ui.stages.map((label, i) => {
-        const li = Object.assign(document.createElement("li"), {
-          className: i < at ? "past" : i === at ? "now" : "",
-          textContent: label
-        });
+        const li = Object.assign(document.createElement("li"), { className: i < at ? "past" : i === at ? "now" : "" });
+        li.append(Object.assign(document.createElement("span"), { textContent: label }));
         if (i === at) li.setAttribute("aria-current", "step");
         return li;
       })
     );
     feed.replaceChildren(
       ...s.cards.map((c) => cardEl(c, s)),
-      ...s.talking ? [typingEl("you")] : [],
-      ...s.busy ? [typingEl("nischay")] : []
+      ...s.talking ? [typingEl("you", s)] : [],
+      ...s.busy ? [typingEl("nischay", s)] : []
     );
     status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
-    feed.scrollTop = feed.scrollHeight;
     actions.replaceChildren(
       ...s.phase === "confirm" && !s.busy ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)] : [],
       ...s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []
     );
+    feed.scrollTop = feed.scrollHeight;
     languageSelect.value = s.language;
+    $(".mark").textContent = LANGUAGES[s.language].mark;
     scriptSelect.hidden = s.language === "english";
     scriptSelect.setAttribute("aria-label", s.ui.script);
     for (const o of scriptSelect.options) o.textContent = s.ui[o.value];
     scriptSelect.value = s.script;
     handsFree.checked = s.handsFree;
     $("#hands-free + span").textContent = s.ui.handsFree;
-    $("#restart").textContent = s.ui.startOver;
+    $("#restart").setAttribute("aria-label", s.ui.startOver);
+    $("#restart").title = s.ui.startOver;
     mic.classList.toggle("on", s.listening);
     mic.classList.toggle("speaking", s.speaking && !s.listening);
     mic.setAttribute("aria-pressed", String(s.listening));
     mic.disabled = s.busy;
+    const wave = Object.assign(document.createElement("span"), { className: "wave" });
+    wave.setAttribute("aria-hidden", "true");
+    wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
     mic.replaceChildren(
-      s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? "\u2026" : s.handsFree ? s.ui.tap : s.ui.hold,
-      Object.assign(document.createElement("small"), { textContent: s.handsFree ? s.ui.tapSpace : s.ui.holdSpace })
+      s.listening || s.speaking ? wave : svg(MIC_ICON),
+      Object.assign(document.createElement("span"), {
+        textContent: s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold
+      }),
+      Object.assign(document.createElement("kbd"), { textContent: "Space" })
     );
   }
   var session = createSession({

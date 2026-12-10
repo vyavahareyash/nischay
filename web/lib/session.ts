@@ -14,6 +14,7 @@ export type Card = {
   say?: string;
   english?: boolean;
   extra?: { text: string; english: true };
+  steps?: string[]; // the restated Pseudocode, shown as numbered lines before the Student confirms it
 };
 export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
@@ -556,7 +557,7 @@ export function createSession(host: Host) {
     // restate: message already ends with the confirmation question
     understood = u;
     turns.push(`Nischay (restatement): ${u.message}`);
-    add(reply(state.ui.restated));
+    add({ ...reply(state.ui.restated), steps: u.pseudocode });
     set({ phase: "confirm" });
   }
 
