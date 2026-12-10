@@ -1,7 +1,7 @@
 // The coaching session (phases, mic, transcription, voice), framework-free so the web page and the
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
-import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
+import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { SHARE_PROBLEM } from "./problem";
 
 // speak: shows a Listen button. english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
@@ -87,8 +87,8 @@ export type Host = {
 
 export type Session = ReturnType<typeof createSession>;
 
-const freshState = (language: Language, problem?: Problem, handsFree = true): State => ({
-  cards: [greetingCard(uiFor(language), problem)],
+const freshState = (language: Language, problem?: Problem, handsFree = true, script: Script = DEFAULT_SCRIPT): State => ({
+  cards: [greetingCard(uiFor(language, script), problem)],
   phase: "explain",
   listening: false,
   talking: false,
@@ -96,7 +96,7 @@ const freshState = (language: Language, problem?: Problem, handsFree = true): St
   busy: false,
   voiceLoading: null,
   language,
-  ui: uiFor(language),
+  ui: uiFor(language, script),
   handsFree,
 });
 export const initialState = freshState(DEFAULT_LANGUAGE);
@@ -104,6 +104,7 @@ export const initialState = freshState(DEFAULT_LANGUAGE);
 // The chosen language and Hands-free choice live in the browser only (ADR 0003, ADR 0007).
 const LANGUAGE_KEY = "nischay.language";
 const HANDS_FREE_KEY = "nischay.handsFree";
+const SCRIPT_KEY = "nischay.script"; // Task 6 adds the picker; until then only the stored value is read
 
 export const SILENCE_MS = 1200; // Hands-free: this much quiet after speech ends the turn (shorter pauses don't)
 const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech…
@@ -224,12 +225,15 @@ export function createSession(host: Host) {
   // Restore saved language preference; default to English.
   let saved: string | null = null;
   let savedHandsFree: string | null = null;
+  let savedScript: string | null = null;
   try {
     saved = localStorage.getItem(LANGUAGE_KEY);
     savedHandsFree = localStorage.getItem(HANDS_FREE_KEY);
+    savedScript = localStorage.getItem(SCRIPT_KEY);
   } catch {}
+  const script = isScript(savedScript) ? savedScript : DEFAULT_SCRIPT;
   let problem = host.problem?.();
-  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false");
+  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false", script);
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
@@ -641,7 +645,7 @@ export function createSession(host: Host) {
     attempts = 0;
     understood = null;
     problem = host.problem?.();
-    set(freshState(language, problem, state.handsFree));
+    set(freshState(language, problem, state.handsFree, script));
   }
 
   // Hint button: same as saying its label; only meaningful while a Gap Question is open.

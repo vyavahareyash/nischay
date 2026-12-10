@@ -45,3 +45,4 @@ next-env.d.ts
 /playwright-report/
 scripts/.compare-stt.mjs
 scripts/.latency.mjs
+scripts/.romanize-ui.mjs

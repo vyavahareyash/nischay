@@ -11,6 +11,7 @@ test.beforeEach(({ page }) =>
   page.addInitScript(() => {
     localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
     localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
+    localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
   }),
 );
 
@@ -252,7 +253,7 @@ test("quick tap: no Sarvam call, tells the Student to hold the mic", async ({ pa
 
   await holdSilently(page, 0);
 
-  await expect(page.getByText("Mic ko dabake rakho jab tak bol rahe ho")).toBeVisible();
+  await expect(page.getByText(uiFor("hinglish", "roman").holdLonger)).toBeVisible();
   expect(calls.n).toBe(0);
 });
 
@@ -318,7 +319,7 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
 });
 
 test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", async ({ page }) => {
-  const tamilUi = uiFor("tamil");
+  const tamilUi = uiFor("tamil", "roman");
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, [UNDERSTOOD, REJECTED]);
   const transcribeLanguages: string[] = [];
@@ -447,13 +448,13 @@ test("rate limited: one friendly card, no crash", async ({ page }) => {
 
   await speak(page, "hash map");
 
-  const busy = uiFor("hinglish").busy;
+  const busy = uiFor("hinglish", "roman").busy;
   await expect(page.locator(".card", { hasText: busy })).toHaveCount(1);
   await expect(page.locator(".card.error")).toHaveCount(0);
 });
 
 test("busy line in English (the Ui type makes every language set carry one)", () => {
-  expect(uiFor("english").busy).toBe("Lots of students practising right now. Try again in a minute.");
+  expect(uiFor("english").busy).toBe("Lots of students are practising right now. Please try again in a minute.");
 });
 
 // ---- Hands-free (#24): silence ends the turn
@@ -487,7 +488,7 @@ test("Hands-free: speech then silence sends one clip with no key press", async (
   expect(sent[0].transcript).toBe("Student: main ek hash map banaunga");
   await expect(page.locator(".mic.on")).toBeVisible(); // listening again after the reply
   await expect(page.locator(".card.you.typing")).toHaveCount(0); // mic open but the Student is silent: no dots
-  await expect(page.getByRole("status")).toHaveText(uiFor("hinglish").listening); // screen readers still hear it
+  await expect(page.getByRole("status")).toHaveText(uiFor("hinglish", "roman").listening); // screen readers still hear it
 });
 
 test("Hands-free: a short pause does not end the turn", async ({ page }) => {
@@ -514,7 +515,7 @@ test("Hands-free: Start over stops listening and voice", async ({ page }) => {
   await openHandsFree(page);
 
   await expect(page.locator(".mic.on")).toBeVisible();
-  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  await page.getByRole("button", { name: uiFor("hinglish", "roman").startOver }).click();
   await expect(page.locator(".mic.on")).toHaveCount(0);
   await page.waitForTimeout(3500); // past the end of the tone plus SILENCE_MS
   expect(clips).toHaveLength(0);
@@ -604,7 +605,7 @@ test("Hands-free: a transcript that arrives after Start over is dropped", async 
   await openHandsFree(page);
 
   await expect.poll(() => arrived, { timeout: 5000 }).toBe(true);
-  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  await page.getByRole("button", { name: uiFor("hinglish", "roman").startOver }).click();
   release();
   await page.waitForTimeout(1000);
   await expect(page.locator(".card.you")).toHaveCount(0);
@@ -660,7 +661,7 @@ test("Hands-free: replies are spoken without a tap", async ({ page }) => {
   await expect.poll(() => spoken[0]).toEqual({ text: expect.stringContaining(UNDERSTOOD.restatement), language: "hinglish" });
   await page.getByRole("button", { name: "Haan, sahi hai" }).click();
   await expect.poll(() => spoken.find((s) => s.text === UNDERSTOOD.interview)?.language).toBe("english");
-  await expect.poll(() => spoken.at(-1)?.text).toBe(uiFor("hinglish").nowYou); // queued after the explanation
+  await expect.poll(() => spoken.at(-1)?.text).toBe(uiFor("hinglish", "roman").nowYou); // queued after the explanation
 });
 
 test("Hands-free: no listening while Nischay speaks", async ({ page }) => {
@@ -749,7 +750,7 @@ test("coach stream: voice request starts before the full reply", async ({ page }
   await release();
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   // The Restatement isn't spoken twice: only the confirmation question is left to say, then listening resumes
-  await expect.poll(() => spoken.map((s) => s.text)).toEqual([UNDERSTOOD.restatement, uiFor("hinglish").confirmAsk]);
+  await expect.poll(() => spoken.map((s) => s.text)).toEqual([UNDERSTOOD.restatement, uiFor("hinglish", "roman").confirmAsk]);
   await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
 });
 
@@ -852,8 +853,8 @@ test("Hands-free: a reply that arrives after Start over is not spoken and doesn'
   const spoken = await recordSpeaks(page);
   await openHandsFree(page);
 
-  await expect(page.getByRole("status")).toHaveText(uiFor("hinglish").thinking, { timeout: 5000 }); // coach call in flight
-  await page.getByRole("button", { name: uiFor("hinglish").startOver }).click();
+  await expect(page.getByRole("status")).toHaveText(uiFor("hinglish", "roman").thinking, { timeout: 5000 }); // coach call in flight
+  await page.getByRole("button", { name: uiFor("hinglish", "roman").startOver }).click();
   release();
   await page.waitForTimeout(1500);
   expect(spoken).toEqual([]);
@@ -870,7 +871,7 @@ test("typing indicators: dots while the Student speaks and while Nischay replies
   });
   await recordTranscribes(page, "main ek hash map banaunga");
   await page.goto("/");
-  const ui = uiFor("hinglish");
+  const ui = uiFor("hinglish", "roman");
 
   await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("mane ek has map"));
   await page.keyboard.down("Space");
@@ -898,4 +899,19 @@ test("typing indicators: the dots hold still for reduced motion", async ({ page 
   const dot = page.locator(".card.you.typing i").first();
   expect(await dot.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await page.keyboard.up("Space");
+});
+
+test("Script: Roman sets are Latin letters, native sets are not, English ignores the choice", () => {
+  const latin = /^[\p{Script=Latin}\p{N}\p{P}\p{S}\s]*$/u;
+  for (const l of Object.keys(LANGUAGES) as Language[]) {
+    if (l === "english") { expect(uiFor(l, "roman")).toBe(uiFor(l, "native")); continue; }
+    expect(uiFor(l, "roman").greeting).toMatch(latin);
+    expect(uiFor(l, "native").greeting).not.toMatch(latin);
+  }
+});
+
+test("spoken fixed lines carry no on-screen directions", () => {
+  for (const l of Object.keys(LANGUAGES) as Language[])
+    for (const s of ["native", "roman"] as const)
+      expect(uiFor(l, s).nowYou).not.toMatch(/editor|hold the mic|click|press/i);
 });

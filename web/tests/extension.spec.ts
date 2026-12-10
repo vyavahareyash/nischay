@@ -60,6 +60,7 @@ const launch = async () => {
   await ctx.addInitScript(() => {
     localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
     localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
+    localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
   });
   return ctx;
 };

@@ -12,6 +12,7 @@
     "brand": "node scripts/brand.mjs",
     "compare:stt": "esbuild scripts/compare-stt.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.compare-stt.mjs --log-level=warning && node --env-file=../.env scripts/.compare-stt.mjs",
     "latency": "esbuild scripts/latency.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.latency.mjs --log-level=warning && node --env-file=../.env scripts/.latency.mjs",
+    "romanize-ui": "esbuild scripts/romanize-ui.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.romanize-ui.mjs --log-level=warning && node --env-file=../.env scripts/.romanize-ui.mjs",
     "prepare": "git -C .. config core.hooksPath .githooks || true",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit"
