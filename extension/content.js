@@ -539,7 +539,8 @@ ${ui.greeting}`;
     language,
     script,
     ui: uiFor(language, script),
-    handsFree: handsFree2
+    handsFree: handsFree2,
+    active: false
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var LANGUAGE_KEY = "nischay.language";
@@ -554,6 +555,7 @@ ${ui.greeting}`;
   var SPEECH_LEVEL = 0.015;
   var PASS_SCORE = 4;
   var MAX_ATTEMPTS = 3;
+  var MAX_EMPTY_ROUNDS = 3;
   var once = (target, event, signal) => new Promise((ok, fail) => {
     signal.throwIfAborted();
     target.addEventListener(event, ok, { once: true });
@@ -649,6 +651,11 @@ ${ui.greeting}`;
     let mic2 = null;
     let epoch = 0;
     let looping = false;
+    const loop = (on) => {
+      looping = on;
+      if (state.active !== on) set({ active: on });
+    };
+    let emptyRounds = 0;
     let disposed = false;
     const set = (patch) => {
       state = { ...state, ...patch };
@@ -704,7 +711,8 @@ ${ui.greeting}`;
       set({ handsFree: on });
       if (on) {
         unlock();
-        looping = true;
+        emptyRounds = 0;
+        loop(true);
         resume();
       } else stopLoop();
     }
@@ -713,13 +721,19 @@ ${ui.greeting}`;
       mic2?.stop();
     }
     function stopLoop() {
-      looping = false;
+      loop(false);
       hush();
       dropClip();
     }
+    function pauseLoop() {
+      loop(false);
+      hush();
+      if (mic2) dropClip();
+    }
     function resume() {
-      if (!disposed && looping && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
-        record(true);
+      if (disposed || !looping || !state.handsFree || state.busy || state.speaking) return;
+      if (state.phase === "done" || state.cards.at(-1)?.who === "error") return loop(false);
+      record(true);
     }
     const voices = /* @__PURE__ */ new Map();
     const queue = [];
@@ -1029,10 +1043,17 @@ ${ui.greeting}`;
         const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds, early2 ?? void 0) : null;
         const text = sarvam?.text ?? heard.trim();
         if (myEpoch !== epoch) return;
-        if (text) await hear(text);
-        else if (denied) return add({ who: "error", text: state.ui.micDenied });
+        if (text) {
+          emptyRounds = 0;
+          await hear(text);
+        } else if (denied) return add({ who: "error", text: state.ui.micDenied });
         else if (tap) return add({ who: "nischay", ...line("holdLonger") });
-        else add({ who: "nischay", ...line("notHeard") });
+        else if (!auto) add({ who: "nischay", ...line("notHeard") });
+        else if (++emptyRounds >= MAX_EMPTY_ROUNDS) {
+          emptyRounds = 0;
+          loop(false);
+          add({ who: "nischay", ...line("notHeard") });
+        }
         if (myEpoch === epoch) resume();
       });
     }
@@ -1056,15 +1077,21 @@ ${ui.greeting}`;
       get state() {
         return state;
       },
-      // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
-      // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
+      // Hold-to-talk: press and release. Hands-free: play/pause. A press starts listening (the loop never starts
+      // on its own, so a page load doesn't open the mic); a press while it listens, speaks or thinks pauses it,
+      // so a tap never just moves the loop on to its next step.
       micDown: () => {
         unlock();
-        if (state.handsFree && mic2) return mic2.stop();
+        if (state.handsFree && looping && (mic2 || state.speaking || state.busy)) return pauseLoop();
+        if (state.handsFree) {
+          hush();
+          emptyRounds = 0;
+          loop(true);
+          return record(true);
+        }
         if (mic2 || state.busy) return;
         hush();
-        looping = state.handsFree;
-        record(state.handsFree);
+        record(false);
       },
       pause: stopLoop,
       // the panel was minimised: Hands-free waits for the next press
@@ -1179,8 +1206,6 @@ ${ui.greeting}`;
   .settings { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
   [hidden] { display: none !important; }
   .settings select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); padding: 0 6px; font-size: 13px; }
-  .settings label { margin-left: auto; display: flex; align-items: center; gap: 8px; cursor: pointer; }
-  .settings input { accent-color: var(--acc); margin: 0; }
   .stages { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; list-style: none; margin: 0;
     padding: 12px 16px 8px; font-size: 12px; line-height: 16px; color: var(--t3); }
   .stages li { display: flex; flex-direction: column; gap: 6px; }
@@ -1220,8 +1245,10 @@ ${ui.greeting}`;
   .actions:empty { display: none; }
   .actions button { flex: 1; height: 36px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; color: var(--t1); }
   .actions button:first-child { border-color: var(--prim); background: var(--prim); color: var(--on-prim); font-weight: 500; }
-  .bar { flex-shrink: 0; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
-  .mic { width: 100%; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-radius: 10px;
+  .bar { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+  .switch { flex-shrink: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--t2); cursor: pointer; }
+  .switch input { accent-color: var(--acc); margin: 0; }
+  .mic { flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-radius: 10px;
     background: var(--acc); color: #fff; font-size: 15px; font-weight: 500; user-select: none; touch-action: none;
     transition: background-color .15s var(--ease), transform .12s var(--ease); }
   .mic:active { transform: scale(.98); }
@@ -1260,13 +1287,14 @@ ${ui.greeting}`;
       <button class="icon" id="dock" aria-label="Dock as side panel"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></button>
       <button class="icon" id="min" aria-label="Minimise"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
+      <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><select id="script"></select><label><input type="checkbox" id="hands-free"><span></span></label></div>
+  <div class="settings" id="settings-row" hidden><select id="script"></select></div>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
+  <div class="bar"><button class="mic" aria-pressed="false"></button><label class="switch"><input type="checkbox" id="hands-free"><span></span></label></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
   var $ = (sel) => root.querySelector(sel);
@@ -1281,6 +1309,7 @@ ${ui.greeting}`;
     return t.content.firstChild;
   };
   var MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
+  var PAUSE_ICON = '<path d="M9 5v14M15 5v14"/>';
   var VOLUME_ICON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
   var languageSelect = $("#language");
   languageSelect.append(
@@ -1352,7 +1381,9 @@ ${ui.greeting}`;
     feed.scrollTop = feed.scrollHeight;
     languageSelect.value = s.language;
     for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark;
-    scriptSelect.hidden = s.language === "english";
+    settingsButton.hidden = s.language === "english";
+    if (settingsButton.hidden) $("#settings-row").hidden = true;
+    settingsButton.setAttribute("aria-expanded", String(!$("#settings-row").hidden));
     scriptSelect.setAttribute("aria-label", s.ui.script);
     for (const o of scriptSelect.options) o.textContent = s.ui[o.value];
     scriptSelect.value = s.script;
@@ -1362,13 +1393,13 @@ ${ui.greeting}`;
     $("#restart").title = s.ui.startOver;
     mic.classList.toggle("on", s.listening);
     mic.classList.toggle("speaking", s.speaking && !s.listening);
-    mic.setAttribute("aria-pressed", String(s.listening));
-    mic.disabled = s.busy;
+    mic.setAttribute("aria-pressed", String(s.handsFree ? s.active : s.listening));
+    mic.disabled = s.busy && !s.active;
     const wave = Object.assign(document.createElement("span"), { className: "wave" });
     wave.setAttribute("aria-hidden", "true");
     wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
     mic.replaceChildren(
-      s.listening || s.speaking ? wave : svg(MIC_ICON),
+      s.handsFree && s.active ? svg(PAUSE_ICON) : s.listening || s.speaking ? wave : svg(MIC_ICON),
       Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
       Object.assign(document.createElement("kbd"), { textContent: "Space" })
     );
@@ -1406,6 +1437,7 @@ ${ui.greeting}`;
   try {
     const saved = JSON.parse(localStorage.getItem(LAYOUT) || "{}");
     if (["float", "dock", "min"].includes(saved.mode)) layout.mode = saved.mode;
+    layout.closed = saved.closed === true;
     for (const k of ["x", "y", "w"]) if (Number.isFinite(saved[k])) layout[k] = saved[k];
   } catch {
   }
@@ -1420,16 +1452,16 @@ ${ui.greeting}`;
   var pill = $(".pill");
   var grip = $(".grip");
   function applyLayout() {
-    const dock = layout.mode === "dock";
-    panel.hidden = layout.mode === "min";
-    pill.hidden = !panel.hidden;
+    const dock = layout.mode === "dock" && !layout.closed;
+    panel.hidden = layout.mode === "min" || !!layout.closed;
+    pill.hidden = layout.mode !== "min" || !!layout.closed;
     panel.classList.toggle("dock", dock);
     layout.w = clamp(layout.w, 320, 720);
     grip.setAttribute("aria-valuenow", String(layout.w));
     panel.style.width = dock ? `${layout.w}px` : "";
     document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : pageWidth;
     panel.style.inset = "";
-    if (layout.mode === "float" && layout.x != null && layout.y != null) {
+    if (layout.mode === "float" && !layout.closed && layout.x != null && layout.y != null) {
       const r = panel.getBoundingClientRect();
       layout.x = clamp(layout.x, 0, document.documentElement.clientWidth - r.width);
       layout.y = clamp(layout.y, 0, window.innerHeight - r.height);
@@ -1447,6 +1479,17 @@ ${ui.greeting}`;
   $("#float").onclick = () => setMode("float");
   $("#min").onclick = () => setMode("min");
   pill.onclick = () => setMode("float");
+  var setClosed = (closed) => {
+    layout.closed = closed;
+    if (closed) session.pause();
+    applyLayout();
+    save();
+    if (!closed) (layout.mode === "min" ? pill : mic).focus();
+  };
+  $("#close").onclick = () => setClosed(true);
+  chrome.runtime.onMessage.addListener((m) => {
+    if (m?.type === "toggle") setClosed(!layout.closed);
+  });
   function drag(el, canStart, move) {
     el.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || !canStart(e)) return;

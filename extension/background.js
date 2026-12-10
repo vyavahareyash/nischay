@@ -508,7 +508,8 @@ ${ui.greeting}`;
     language,
     script,
     ui: uiFor(language, script),
-    handsFree
+    handsFree,
+    active: false
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var fetchApi = (base = "", headers = {}) => ({
@@ -583,6 +584,10 @@ ${ui.greeting}`;
       chrome.storage.local.remove(["gemini", "sarvam"]);
       chrome.storage.session.clear();
     }
+  });
+  chrome.action.onClicked.addListener((tab) => {
+    if (tab.id !== void 0) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {
+    });
   });
   var toDataUrl = async (blob) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
