@@ -1,0 +1,73 @@
+// Per-site problem title and statement readers, with a generic fallback for any coding site.
+const GENERIC_STATEMENT_SELECTORS = [
+  '[data-track-load="description_content"]',
+  "[data-qd-rendered-description]",
+  "#problem-statement",
+  ".problem-statement",
+  '[class*="problem-statement" i]',
+  '[class*="problem_statement" i]',
+  '[class*="problem-description" i]',
+  '[class*="question-description" i]',
+  '[class*="problems_problem_content" i]',
+  '[class*="problem-content" i]',
+  '[class*="challenge-body" i]',
+  '[class*="statement" i]',
+];
+
+const cleanText = (raw?: string | null) =>
+  (raw ?? "")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+// The domain itself or a subdomain; includes() would also match leetcode.com.evil.tld
+const on = (hostname: string, domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
+
+export function readerFor(hostname: string, doc: Document = document) {
+  if (on(hostname, "leetcode.com"))
+    return {
+      title: () =>
+        doc.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
+        doc.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
+      statement: () =>
+        cleanText(
+          doc.querySelector('[data-track-load="description_content"]')?.textContent ||
+            doc.querySelector("[data-qd-rendered-description]")?.textContent,
+        ),
+    };
+  if (on(hostname, "hackerrank.com"))
+    return {
+      title: () =>
+        doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() ||
+        doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
+      statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent),
+    };
+  if (on(hostname, "codechef.com"))
+    return {
+      title: () =>
+        doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
+        doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
+      statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent),
+    };
+
+  // Generic reader for any coding website outside LeetCode, HackerRank, and CodeChef.
+  return {
+    title: () =>
+      doc
+        .querySelector('h1[class*="problem" i], h1[class*="title" i], [class*="problem-title" i], [class*="question-title" i], main h1, article h1, h1')
+        ?.textContent?.trim() ||
+      doc.title.replace(/\s*[-|–]\s*[^-|–]+$/, "").trim() ||
+      doc.title.trim(),
+    statement: () => {
+      for (const sel of GENERIC_STATEMENT_SELECTORS) {
+        const t = cleanText(doc.querySelector(sel)?.textContent);
+        if (t) return t;
+      }
+      const container = doc.querySelector("main, article, [role='main']") || doc.body;
+      if (!container) return "";
+      const clone = container.cloneNode(true) as Element;
+      clone.querySelectorAll("nav, header, footer, aside, script, style, noscript, textarea, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, #nischay-root").forEach((n) => n.remove());
+      return cleanText(clone.textContent);
+    },
+  };
+}

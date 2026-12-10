@@ -25,8 +25,13 @@ chrome.runtime.onInstalled.addListener((d: { reason: string }) => {
   }
 });
 
-// The toolbar button opens or closes the panel. A page without the panel (not a problem page) has no
-// listener: the message fails and nothing happens.
+// Reset to the quick-links popup whenever a tab navigates; problem tabs clear it on mount ("ready")
+// so clicking the toolbar button toggles the panel directly with no popup flash.
+chrome.tabs.onUpdated.addListener((tabId: number, info: { status?: string }) => {
+  if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {});
+});
+
+// Only fires on tabs whose panel is mounted (it cleared the popup); popup.ts injects the panel on the others.
 chrome.action.onClicked.addListener((tab: { id?: number }) => {
   if (tab.id !== undefined) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {});
 });
@@ -39,6 +44,11 @@ const toDataUrl = async (blob: Blob) => {
 };
 
 chrome.runtime.onMessage.addListener((msg: any, sender: { tab?: { id: number } }, reply: (r: object) => void) => {
+  if (msg?.type === "ready") {
+    if (sender.tab?.id !== undefined) chrome.action.setPopup({ tabId: sender.tab.id, popup: "" }).catch(() => {});
+    reply({ ok: true });
+    return false;
+  }
   handle(msg, sender.tab?.id).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
   return true; // reply asynchronously
 });

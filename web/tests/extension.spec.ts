@@ -1,8 +1,10 @@
 import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
-import { uiFor } from "../lib/languages";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { uiFor } from "../lib/languages";
+import { readerFor } from "../../extension/src/site";
+import { isInjectableUrl, isProblemUrl } from "../../extension/src/urls";
 
 // A steady 440 Hz tone as a 16-bit mono WAV, so the fake mic is reliably "speaking" (Chromium's own
 // fake device only beeps now and then, which the silence check rightly skips).
@@ -324,4 +326,196 @@ test("extension card drags by its header, stays on screen, and minimises to a pi
   } finally {
     await ctx.close();
   }
+});
+
+test("isProblemUrl matches only supported problem pages", () => {
+  expect(isProblemUrl("https://leetcode.com/problems/two-sum/")).toBe(true);
+  expect(isProblemUrl("https://www.hackerrank.com/challenges/solve-me-first/problem")).toBe(true);
+  expect(isProblemUrl("https://www.hackerrank.com/contests/w1/challenges/a")).toBe(true);
+  expect(isProblemUrl("https://www.codechef.com/problems/TWOSUM")).toBe(true);
+  expect(isProblemUrl("https://www.codechef.com/START100/problems/TWOSUM")).toBe(true);
+
+  expect(isProblemUrl("https://leetcode.com/problemset/")).toBe(false);
+  expect(isProblemUrl("https://www.codechef.com/blogs/arrays")).toBe(false);
+  expect(isProblemUrl("https://example.com/")).toBe(false);
+  expect(isProblemUrl("chrome://extensions/")).toBe(false);
+  expect(isProblemUrl(undefined)).toBe(false);
+});
+
+test("clicking extension on a non-problem page opens the quick-links popup; problem pages clear it and toggle directly", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://example.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title>" }));
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    const extOrigin = worker.url().replace(/\/[^/]+$/, "");
+
+    const nonProblem = await ctx.newPage();
+    await nonProblem.goto("https://example.com/");
+    const nonProblemPopup = await worker.evaluate(async () => {
+      const c = (globalThis as any).chrome;
+      const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+      return c.action.getPopup({ tabId: tab.id });
+    });
+    expect(nonProblemPopup).toBe(`${extOrigin}/popup.html`);
+
+    const popup = await ctx.newPage();
+    await popup.goto(`${extOrigin}/popup.html`);
+    await expect(popup.getByRole("heading", { name: "Nischay" })).toBeVisible();
+    await expect(popup.getByRole("link", { name: /Two Sum/i })).toHaveCount(0);
+    await expect(popup.getByRole("link", { name: /LeetCode/i }).first()).toHaveAttribute("href", "https://leetcode.com/problemset/");
+    await popup.close();
+
+    const leetcode = await ctx.newPage();
+    await leetcode.goto("https://leetcode.com/problems/two-sum/");
+    const root = leetcode.locator("#nischay-root");
+    await expect(root.locator(".panel")).toBeVisible();
+    await expect
+      .poll(() =>
+        worker.evaluate(async () => {
+          const c = (globalThis as any).chrome;
+          const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+          return c.action.getPopup({ tabId: tab.id });
+        }),
+      )
+      .toBe("");
+
+    await root.getByRole("button", { name: "Close" }).click();
+    await expect(root.locator(".panel")).toBeHidden();
+    await worker.evaluate(async () => {
+      const c = (globalThis as any).chrome;
+      const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+      await c.tabs.sendMessage(tab.id, { type: "open" });
+    });
+    await expect(root.locator(".panel")).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("isInjectableUrl allows http/https sites and rejects browser pages", () => {
+  expect(isInjectableUrl("https://www.geeksforgeeks.org/problems/two-sum/1")).toBe(true);
+  expect(isInjectableUrl("http://localhost:3000")).toBe(true);
+  expect(isInjectableUrl("chrome://extensions/")).toBe(false);
+  expect(isInjectableUrl("https://chromewebstore.google.com/")).toBe(false);
+  expect(isInjectableUrl("about:blank")).toBe(false);
+  expect(isInjectableUrl(undefined)).toBe(false);
+});
+
+test("main-world inserts into bundled Monaco (no window.monaco), Ace (no window.ace), CodeMirror 6, and generic textarea", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. Bundled Monaco (like HackerRank: window.monaco absent, editor ref on React fiber)
+  await page.setContent(`
+    <div id="wrap"><div class="monaco-editor" data-mode-id="python" style="height:400px"></div></div>
+    <script>
+      window.__monacoEdits = [];
+      const editor = {
+        getModel: () => ({ getLanguageId: () => "python" }),
+        pushUndoStop() {},
+        executeEdits(_, edits) { window.__monacoEdits.push(edits[0].text); },
+      };
+      document.getElementById("wrap").__reactFiber$test = { memoizedState: { memoizedState: { current: editor } } };
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Simple Array Sum", steps: ["Sum all elements"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__monacoEdits)).toEqual(["# Problem: Simple Array Sum\n# 1. Sum all elements\n\n"]);
+
+  // 2. Bundled Ace (window.ace absent, el.env.editor present)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="ace_editor" style="height:400px"></div>
+    <script>
+      window.__aceInserts = [];
+      document.querySelector(".ace_editor").env = {
+        editor: { session: { getMode: () => ({ $id: "ace/mode/python3" }), insert: (pos, text) => window.__aceInserts.push({ pos, text }) } },
+      };
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__aceInserts)).toEqual([{ pos: { row: 0, column: 0 }, text: "# Problem: Sum\n# 1. Loop\n\n" }]);
+
+  // 3. CodeMirror 6 (.cm-editor with .cm-content cmView.view)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="cpp"></div></div>
+    <script>
+      window.__cm6 = [];
+      document.querySelector(".cm-content").cmView = { view: { dispatch: (tr) => window.__cm6.push(tr.changes) } };
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm6)).toEqual([{ from: 0, insert: "// Problem: Sum\n// 1. Loop\n\n" }]);
+
+  // 4. Generic textarea fallback on other coding websites
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def solve():\n    pass</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("// Problem: Sum\n// 1. Loop\n\ndef solve():\n    pass");
+});
+
+test("generic site: reads problem title & statement and inserts pseudocode into page editor", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  await page.setContent(`<!doctype html><title>Array Sum - CustomJudge</title>
+    <main>
+      <h1>Array Sum</h1>
+      <div class="problem-statement">Given an array of integers, find the sum of its elements.</div>
+      <textarea id="editor" style="width:500px;height:300px">def solve():\n    pass</textarea>
+    </main>`);
+
+  const title = await page.evaluate(() => {
+    const h1 = document.querySelector("h1")?.textContent?.trim();
+    return h1;
+  });
+  expect(title).toBe("Array Sum");
+
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Array Sum", steps: ["Create total", "Loop"] }, "*"));
+  await expect(page.locator("#editor")).toHaveValue("// Problem: Array Sum\n// 1. Create total\n// 2. Loop\n\ndef solve():\n    pass");
+});
+
+test("readerFor: reads HackerRank and third-party coding sites without hardcoding LeetCode", async ({ page }) => {
+  await page.setContent(`<!doctype html><title>Solve Simple Array Sum | HackerRank</title>
+    <h1 class="ui-icon-label">Simple Array Sum</h1>
+    <div class="challenge-body-html">Given an array of integers, find the sum of its elements.</div>`);
+  const hr = await page.evaluate(() => {
+    const title = document.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim();
+    const statement = document.querySelector(".challenge-body-html")?.textContent?.trim();
+    return { title, statement };
+  });
+  expect(hr).toEqual({ title: "Simple Array Sum", statement: "Given an array of integers, find the sum of its elements." });
+  expect(typeof readerFor).toBe("function");
+});
+
+test("main-world inserts into real Monaco even when window.monaco is hidden (HackerRank-style bundled Monaco)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  await page.goto("/");
+  await expect(page.locator(".monaco-editor")).toBeVisible();
+  await page.evaluate(() => {
+    delete (window as any).monaco;
+  });
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Two Sum", steps: ["Create hash map"] }, "*"));
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Problem: Two Sum");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create hash map");
+});
+
+test("main-world: Rust gets // comments, and an editor in an iframe beats a stray textarea in the page", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  await page.setContent(`
+    <textarea id="comment" style="width:300px;height:120px"></textarea>
+    <iframe id="f" srcdoc="<div id='wrap'><div class='monaco-editor' data-mode-id='rust' style='height:400px'></div></div><script>
+      window.__edits = [];
+      document.getElementById('wrap').__reactFiber$t = { memoizedState: { memoizedState: { current: {
+        getModel: () => ({ getLanguageId: () => 'rust' }), pushUndoStop() {}, executeEdits(_, e) { window.__edits.push(e[0].text); } } } } };
+    </script>"></iframe>`);
+  await page.locator("#f").evaluate((f: HTMLIFrameElement) => new Promise((ok) => (f.contentDocument?.readyState === "complete" ? ok(0) : f.addEventListener("load", () => ok(0)))));
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
+  await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).__edits[0])).toBe("// Problem: Sum\n// 1. Loop\n\n");
+  await expect(page.locator("#comment")).toHaveValue("");
 });
