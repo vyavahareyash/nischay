@@ -658,6 +658,8 @@ ${ui.greeting}`;
       state = { ...state, ...patch };
       host2.onChange(state);
     };
+    const native = () => uiFor(state.language, "native");
+    const line = (k) => ({ text: state.ui[k], say: native()[k] });
     let early = [];
     const flat = (t) => t.replace(/\s+/g, " ").trim();
     const add = (c) => {
@@ -790,7 +792,7 @@ ${ui.greeting}`;
           enqueue(text, state.language);
         });
         if (r.status === 429) {
-          add({ who: "nischay", text: state.ui.busy });
+          add({ who: "nischay", ...line("busy") });
           return null;
         }
         if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
@@ -844,10 +846,10 @@ ${ui.greeting}`;
       if (!understood) return;
       writePseudocode(understood.pseudocode);
       attempts = 0;
-      add({ who: "nischay", title: state.ui.interviewTitle, text: state.ui.nowYou, extra: { text: understood.interview, english: true } });
+      add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
     }
-    const reject = () => add({ who: "nischay", text: state.ui.whichPart });
+    const reject = () => add({ who: "nischay", ...line("whichPart") });
     async function hear(text, display) {
       add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
@@ -867,10 +869,10 @@ ${ui.greeting}`;
         turns.push(`Student (reply to restatement): ${text}`);
         return understand();
       }
-      if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
+      if (state.phase === "done") return add({ who: "nischay", ...line("done") });
       const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
       if (!s) return;
-      if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou });
+      if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
       attempts++;
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
@@ -883,7 +885,7 @@ ${ui.greeting}`;
         const r = await host2.api.transcribe(blob, state.language, seconds, state.script);
         if (r.status === 502) {
           console.warn("Transcription failed:", r.data?.error);
-          if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
+          if (!warnedFallback) add({ who: "nischay", ...line("sttFallback") });
           warnedFallback = true;
         }
         const text = r.ok ? r.data?.transcript?.trim() : "";
@@ -992,8 +994,8 @@ ${ui.greeting}`;
         if (myEpoch !== epoch) return;
         if (text) await hear(text, sarvam?.display);
         else if (denied) return add({ who: "error", text: state.ui.micDenied });
-        else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
-        else add({ who: "nischay", text: state.ui.notHeard });
+        else if (tap) return add({ who: "nischay", ...line("holdLonger") });
+        else add({ who: "nischay", ...line("notHeard") });
         if (myEpoch === epoch) resume();
       });
     }
@@ -1011,7 +1013,7 @@ ${ui.greeting}`;
       if (state.phase !== "gap" || state.busy) return;
       dropClip();
       const e = epoch;
-      hear(state.ui.askHint).then(() => e === epoch && resume());
+      hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume());
     }
     return {
       get state() {

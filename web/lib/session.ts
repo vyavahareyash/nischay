@@ -258,6 +258,9 @@ export function createSession(host: Host) {
     state = { ...state, ...patch };
     host.onChange(state);
   };
+  // A fixed line: shown in the chosen Script, spoken in native script (spec §1)
+  const native = () => uiFor(state.language, "native");
+  const line = (k: { [K in keyof Ui]: Ui[K] extends string ? K : never }[keyof Ui]) => ({ text: state.ui[k], say: native()[k] });
   let early: string[] = []; // sentences already queued while the reply was still arriving (#28)
   const flat = (t: string) => t.replace(/\s+/g, " ").trim();
   const add = (c: Card) => {
@@ -419,7 +422,7 @@ export function createSession(host: Host) {
         enqueue(text, state.language);
       });
       if (r.status === 429) {
-        add({ who: "nischay", text: state.ui.busy }); // our API is rate limited: a friendly line, not an error
+        add({ who: "nischay", ...line("busy") }); // our API is rate limited: a friendly line, not an error
         return null;
       }
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
@@ -483,11 +486,11 @@ export function createSession(host: Host) {
     writePseudocode(understood.pseudocode);
     attempts = 0;
     // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice
-    add({ who: "nischay", title: state.ui.interviewTitle, text: state.ui.nowYou, extra: { text: understood.interview, english: true } });
+    add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
     set({ phase: "repeat" });
   }
 
-  const reject = () => add({ who: "nischay", text: state.ui.whichPart });
+  const reject = () => add({ who: "nischay", ...line("whichPart") });
 
   // text: native transcript, sent to the coach. display: its Roman form, shown instead when the Script is Roman.
   async function hear(text: string, display?: string) {
@@ -510,10 +513,10 @@ export function createSession(host: Host) {
       turns.push(`Student (reply to restatement): ${text}`);
       return understand();
     }
-    if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
+    if (state.phase === "done") return add({ who: "nischay", ...line("done") });
     const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
     if (!s) return;
-    if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou }); // "okay", "what next?": not scored
+    if (!s.attempt) return add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored
     attempts++;
     const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
     // one English reply: score, strength, what to add, then the wrap-up or "try again"
@@ -530,7 +533,7 @@ export function createSession(host: Host) {
       if (r.status === 502) {
         console.warn("Transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
-        if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
+        if (!warnedFallback) add({ who: "nischay", ...line("sttFallback") });
         warnedFallback = true;
       }
       const text = r.ok ? r.data?.transcript?.trim() : "";
@@ -656,8 +659,8 @@ export function createSession(host: Host) {
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
       if (text) await hear(text, sarvam?.display);
       else if (denied) return add({ who: "error", text: state.ui.micDenied });
-      else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
-      else add({ who: "nischay", text: state.ui.notHeard });
+      else if (tap) return add({ who: "nischay", ...line("holdLonger") });
+      else add({ who: "nischay", ...line("notHeard") });
       if (myEpoch === epoch) resume(); // no-op in hold-to-talk
     });
   }
@@ -674,13 +677,13 @@ export function createSession(host: Host) {
     set(freshState(language, problem, state.handsFree, script));
   }
 
-  // Hint button: same as saying its label; only meaningful while a Gap Question is open.
+  // Hint button: same as saying its label (native to the coach, the chosen Script on screen); only meaningful while a Gap Question is open.
   // An open Hands-free mic is dropped first, so its clip can't become a second coach call.
   function askHint() {
     if (state.phase !== "gap" || state.busy) return;
     dropClip();
     const e = epoch;
-    hear(state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
+    hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
   }
 
   return {

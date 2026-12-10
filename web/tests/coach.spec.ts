@@ -262,7 +262,9 @@ test("Hint do button asks for a Hint while a Gap Question is open", async ({ pag
   await page.getByRole("button", { name: "Hint do" }).click();
 
   await expect(page.getByText(HINT.message)).toBeVisible();
-  expect(sent[1].transcript).toMatch(/\nStudent: Hint do$/);
+  // Roman Script: the "you" card shows the button's label, the coach reads it in native script
+  await expect(page.locator(".card.you").last()).toHaveText("Hint do");
+  expect(sent[1].transcript).toMatch(new RegExp(`\nStudent: ${uiFor("hinglish", "native").askHint}$`));
 });
 
 test("Sarvam transcript replaces the browser's rough preview", async ({ page }) => {
@@ -716,11 +718,13 @@ test("Hands-free: replies are spoken without a tap", async ({ page }) => {
   await expect(page.getByText("Maine yeh samjha")).toBeVisible({ timeout: 5000 });
   await expect.poll(() => spoken[0]).toEqual({ text: UNDERSTOOD.message, language: "hinglish" });
   await page.getByRole("button", { name: "Haan, sahi hai" }).click();
-  // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice
+  // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice.
+  // Roman Script: the lead-in is shown in Roman letters but spoken in native script.
+  await expect(page.getByText(uiFor("hinglish", "roman").nowYou)).toBeVisible();
   await expect
     .poll(() => spoken.slice(1))
     .toEqual([
-      { text: uiFor("hinglish", "roman").nowYou, language: "hinglish" },
+      { text: uiFor("hinglish", "native").nowYou, language: "hinglish" },
       { text: UNDERSTOOD.interview, language: "english" },
     ]);
 });
