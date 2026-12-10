@@ -455,7 +455,7 @@ test("main-world inserts into bundled Monaco (no window.monaco), Ace (no window.
   await page.setContent(`<textarea id="code" style="width:400px;height:300px">def solve():\n    pass</textarea>`);
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
-  await expect(page.locator("#code")).toHaveValue("// Problem: Sum\n// 1. Loop\n\ndef solve():\n    pass");
+  await expect(page.locator("#code")).toHaveValue("# Problem: Sum\n# 1. Loop\n\ndef solve():\n    pass");
 });
 
 test("generic site: reads problem title & statement and inserts pseudocode into page editor", async ({ page }) => {
@@ -475,7 +475,7 @@ test("generic site: reads problem title & statement and inserts pseudocode into 
 
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Array Sum", steps: ["Create total", "Loop"] }, "*"));
-  await expect(page.locator("#editor")).toHaveValue("// Problem: Array Sum\n// 1. Create total\n// 2. Loop\n\ndef solve():\n    pass");
+  await expect(page.locator("#editor")).toHaveValue("# Problem: Array Sum\n# 1. Create total\n# 2. Loop\n\ndef solve():\n    pass");
 });
 
 test("readerFor: reads HackerRank and third-party coding sites without hardcoding LeetCode", async ({ page }) => {
@@ -502,6 +502,56 @@ test("main-world inserts into real Monaco even when window.monaco is hidden (Hac
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Two Sum", steps: ["Create hash map"] }, "*"));
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Problem: Two Sum");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create hash map");
+});
+
+test("main-world uses language-specific comments (#, --, //) across HackerRank-style selectors and code (#70)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. HackerRank-style bundled Monaco without data-mode-id, using Python 3 dropdown & Python code
+  await page.setContent(`
+    <label>Language <select aria-label="Language"><option selected>Python 3</option><option>Java 15</option></select></label>
+    <div id="wrap"><div class="monaco-editor" style="height:400px"><textarea class="inputarea"></textarea></div></div>
+    <script>
+      window.__pasted = [];
+      document.querySelector("textarea.inputarea").addEventListener("paste", (e) => {
+        e.preventDefault();
+        window.__pasted.push(e.clipboardData.getData("text/plain"));
+      });
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Compare the Triplets", steps: ["Compare each element"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__pasted)).toEqual(["# Problem: Compare the Triplets\n# 1. Compare each element\n\n"]);
+
+  // 2. Python detected from starter code inside textarea when no selector/attribute exists
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def simpleArraySum(ar):\n    # Write your code here\n    pass</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Simple Array Sum", steps: ["Sum elements"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Problem: Simple Array Sum\n# 1. Sum elements\n\ndef simpleArraySum(ar):\n    # Write your code here\n    pass");
+
+  // 3. SQL (MySQL / PostgreSQL) uses -- comments
+  await page.goto("about:blank");
+  await page.setContent(`
+    <select name="language"><option selected>MySQL 8.0</option></select>
+    <textarea id="code" style="width:400px;height:300px">SELECT * FROM users;</textarea>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Query", steps: ["Filter rows"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("-- Problem: Query\n-- 1. Filter rows\n\nSELECT * FROM users;");
+
+  // 4. Rust / C++17 / Java use // comments (Rust must not match R's #)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="rust"></div></div>
+    <script>
+      window.__cm6 = [];
+      document.querySelector(".cm-content").cmView = { view: { dispatch: (tr) => window.__cm6.push(tr.changes.insert) } };
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Iterate"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm6)).toEqual(["// Problem: Sum\n// 1. Iterate\n\n"]);
 });
 
 test("main-world: Rust gets // comments, and an editor in an iframe beats a stray textarea in the page", async ({ page }) => {
