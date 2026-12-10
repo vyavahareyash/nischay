@@ -1,0 +1,1291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay — Business Plan Presentation</title>
+  <style>
+    :root {
+      --bg-cream: #F5F2EB;
+      --bg-sand: #EAE5DA;
+      --bg-card: #FFFFFF;
+      --bg-dark: #181816;
+      --bg-dark-card: #232320;
+      --ink: #181816;
+      --ink-muted: #5C5952;
+      --ink-light: #F5F2EB;
+      --ink-light-muted: #B6B1A7;
+      --accent: #D9531E;
+      --accent-soft: #FBE9E1;
+      --border: #DCD6CA;
+      --border-dark: #33322E;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: #10100E;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Interactive viewer chrome (hidden in print/PDF) */
+    .viewer-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(24, 24, 22, 0.92);
+      color: var(--ink-light);
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-dark);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+
+    .viewer-bar button {
+      background: #2C2B27;
+      color: var(--ink-light);
+      border: 1px solid #44423C;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+
+    .viewer-bar button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .viewer-bar .slide-counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-light-muted);
+      min-width: 56px;
+      text-align: center;
+    }
+
+    .deck {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 28px 16px 84px;
+    }
+
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: var(--bg-cream);
+      color: var(--ink);
+      position: relative;
+      overflow: hidden;
+      padding: 46px 56px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .slide.dark {
+      background: var(--bg-dark);
+      color: var(--ink-light);
+    }
+
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 58px;
+      line-height: 1.04;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    h2 {
+      font-size: 32px;
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      max-width: 960px;
+    }
+
+    h3 {
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .lead {
+      font-size: 17px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin-top: 8px;
+      max-width: 780px;
+    }
+
+    .dark .lead {
+      color: var(--ink-light-muted);
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      margin-top: 16px;
+    }
+
+    .dark .slide-footer {
+      color: var(--ink-light-muted);
+      border-top-color: var(--border-dark);
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .dark .pill {
+      background: rgba(217, 83, 30, 0.2);
+      color: #FF8759;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-split-45 { display: grid; grid-template-columns: 1.05fr 1.15fr; gap: 28px; align-items: center; }
+    .grid-split-55 { display: grid; grid-template-columns: 1.15fr 0.95fr; gap: 28px; align-items: center; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    .card.sand {
+      background: var(--bg-sand);
+    }
+
+    .card.featured {
+      border: 2px solid var(--accent);
+      background: #FFFBF8;
+    }
+
+    .dark .card {
+      background: var(--bg-dark-card);
+      border-color: var(--border-dark);
+      color: var(--ink-light);
+    }
+
+    .card p, .card li {
+      font-size: 13.5px;
+      line-height: 1.46;
+      color: var(--ink-muted);
+    }
+
+    .dark .card p, .dark .card li {
+      color: var(--ink-light-muted);
+    }
+
+    .card ul {
+      padding-left: 16px;
+      margin-top: 6px;
+    }
+
+    .card li + li {
+      margin-top: 4px;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(24, 24, 22, 0.07);
+    }
+
+    .dark code {
+      background: rgba(255, 255, 255, 0.11);
+      color: #F5F2EB;
+    }
+
+    .kpi-num {
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .quote-bar {
+      border-left: 4px solid var(--accent);
+      padding: 10px 16px;
+      background: var(--bg-sand);
+      border-radius: 0 8px 8px 0;
+      font-size: 15px;
+      font-style: italic;
+      color: var(--ink);
+      margin-top: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      background: var(--bg-card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 10px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.38;
+    }
+
+    th {
+      background: var(--bg-sand);
+      font-weight: 700;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .dark table {
+      background: var(--bg-dark-card);
+      border-color: var(--border-dark);
+    }
+
+    .dark th {
+      background: #2C2B27;
+      color: var(--ink-light);
+      border-bottom-color: var(--border-dark);
+    }
+
+    .dark td {
+      color: var(--ink-light-muted);
+      border-bottom-color: var(--border-dark);
+    }
+
+    .img-frame {
+      background: var(--bg-cream);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .dark .img-frame {
+      border-color: var(--border-dark);
+    }
+
+    .img-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      margin-right: 6px;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 18px;
+      background: var(--bg-sand);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      margin: 10px 0;
+      border: 1px solid var(--border);
+    }
+
+    .bmc-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      grid-template-rows: auto auto;
+      gap: 10px;
+    }
+
+    .bmc-cell {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 13px;
+    }
+
+    .bmc-cell h4 {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+
+    .bmc-cell p, .bmc-cell li {
+      font-size: 12px;
+      line-height: 1.38;
+      color: var(--ink-muted);
+    }
+
+    .bmc-cell ul {
+      padding-left: 14px;
+    }
+
+    .bmc-bottom {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    /* Interactive single-slide view mode when JS active */
+    body.presentation-mode {
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0D0D0B;
+    }
+
+    body.presentation-mode .deck {
+      padding: 0;
+      gap: 0;
+    }
+
+    body.presentation-mode .slide {
+      display: none;
+      transform-origin: center center;
+    }
+
+    body.presentation-mode .slide.active {
+      display: flex;
+    }
+
+    @media print {
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+      body, body.presentation-mode {
+        background: none !important;
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .viewer-bar {
+        display: none !important;
+      }
+      .deck {
+        display: block !important;
+        padding: 0 !important;
+        gap: 0 !important;
+      }
+      .slide, body.presentation-mode .slide {
+        display: flex !important;
+        width: 1280px !important;
+        height: 720px !important;
+        transform: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .slide:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer-bar" aria-label="Presentation Controls">
+    <button id="prevBtn" type="button">← Prev</button>
+    <span class="slide-counter" id="counter">1 / 12</span>
+    <button id="nextBtn" type="button">Next →</button>
+    <button id="modeBtn" type="button">Scroll All</button>
+    <button id="printBtn" type="button">Print / Save PDF</button>
+  </div>
+
+  <main class="deck" id="deck">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide dark active">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">BUSINESS PLAN &amp; GROWTH STRATEGY · DECEMBER 2026</div>
+          <h1>Nischay</h1>
+          <p class="lead" style="font-size:21px; color:#F5F2EB; margin-top:10px;">
+            Think in your language. Interview in English.
+          </p>
+        </div>
+        <span class="pill">VOICE COACH FOR CODING INTERVIEWS</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-split-45">
+          <div>
+            <div class="card" style="margin-bottom:14px;">
+              <h3 style="color:#FF8759;">The Mission</h3>
+              <p>Turn silent DSA practice into spoken mock interviews—letting engineers reason in Hinglish, Tamil, Telugu, Marathi, Kannada, or Bengali, and leave able to articulate clearly in interview English.</p>
+            </div>
+            <div class="grid-3" style="gap:10px;">
+              <div class="card" style="padding:14px;">
+                <div class="kpi-num" style="font-size:28px;">7</div>
+                <p style="font-size:12px;">Code-mixed language workflows</p>
+              </div>
+              <div class="card" style="padding:14px;">
+                <div class="kpi-num" style="font-size:28px;">0</div>
+                <p style="font-size:12px;">Lines of cheated code written</p>
+              </div>
+              <div class="card" style="padding:14px;">
+                <div class="kpi-num" style="font-size:28px;">₹4.5</div>
+                <p style="font-size:12px;">Current baseline per full problem</p>
+              </div>
+            </div>
+          </div>
+          <div class="img-frame">
+            <img src="../assets/business-plan/hero-bridge.jpg" alt="Nischay — Think in your language, Interview in English" />
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span style="color:#D9531E; font-weight:600;">निश्चय · நிச்சயம் · నిశ్చయం · ನಿಶ್ಚಯ · নিশ্চয়</span>
+        <span>Open-Core Chrome Extension · Hosted Vercel Backend · Slide 1 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: THE PROBLEM -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">01 · THE PROBLEM</div>
+          <h2>Students think in one language and are interviewed in another.</h2>
+        </div>
+        <span class="pill">THE COMMUNICATION GAP</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="margin-bottom:16px;">
+          <div class="card sand">
+            <h3>1. Silent Practice</h3>
+            <p>Students spend hundreds of hours typing solutions on LeetCode in complete silence—never rehearsing how to explain intuition, trade-offs, or complexity aloud.</p>
+          </div>
+          <div class="card sand">
+            <h3>2. Cognitive Overload</h3>
+            <p>When asked <em>“walk me through your approach,”</em> translating native logic into formal English while tracking code syntax causes freeze and pushes students toward rote memorization.</p>
+          </div>
+          <div class="card sand">
+            <h3>3. No Scalable Mentorship</h3>
+            <p>Tier-2 and Tier-3 placement cells cannot run individualized 1-on-1 spoken mock interviews for 500–2,000 students before campus hiring drives begin.</p>
+          </div>
+        </div>
+
+        <div class="grid-2" style="gap:18px;">
+          <div class="card">
+            <h3>Why Existing Tools Fail This Student</h3>
+            <ul>
+              <li><strong>Text chatbots</strong> force tab-switching, reward silent copy-pasting, and give away full code answers.</li>
+              <li><strong>Spoken-English apps</strong> teach casual small talk, not hashmaps, recursion, or <em>O(n)</em> time complexity.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Who Suffers Downstream</h3>
+            <ul>
+              <li><strong>Students:</strong> Pass online coding tests, then get rejected in technical screening rounds.</li>
+              <li><strong>Employers &amp; TPOs:</strong> Miss strong analytical engineers who simply lacked a private practice bridge.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="quote-bar">
+          “…know the logic behind that question, but I just can’t put that in correct English words properly at that point of time.” — Engineering student on r/Btechtards
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay Business Plan</span>
+        <span>Slide 2 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: MARKET OPPORTUNITY -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">02 · MARKET OPPORTUNITY</div>
+          <h2>100,000+ to 400,000+ placement-track engineers hit this wall every year.</h2>
+        </div>
+        <span class="pill">TAM · SAM · SOM</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="margin-bottom:20px;">
+          <div class="card">
+            <div class="kpi-num">1.2M–1.5M</div>
+            <h3>Annual Engineering Graduates</h3>
+            <p>India AICTE annual cohort, plus 1.5M+ pre-final year students and junior devs switching jobs.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num">43.65%</div>
+            <h3>Not Yet Job-Ready</h3>
+            <p><em>India Skills Report 2026</em> places graduate employability at 56.35%, driven heavily by communication &amp; readiness gaps.</p>
+          </div>
+          <div class="card">
+            <div class="kpi-num">100K–375K+</div>
+            <h3>Core Annual Addressable Wedge</h3>
+            <p>Even if 10%–25% face the vernacular-to-English articulation barrier, that is 100K+ new students yearly.</p>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width:16%;">Layer</th>
+              <th style="width:36%;">Scope</th>
+              <th style="width:48%;">Commercial Opportunity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>TAM</strong></td>
+              <td>Global ESL Software Engineers &amp; CS Students</td>
+              <td>India, Southeast Asia, LATAM, Eastern Europe, and MENA developers interviewing and collaborating in global English.</td>
+            </tr>
+            <tr>
+              <td><strong>SAM</strong></td>
+              <td>India Placement Cohorts &amp; Early-Career Devs</td>
+              <td>Engineering colleges (Tier-2/3 campuses), coding bootcamps, and self-serve LeetCode/GFG practitioners across 7+ Indian language mixes.</td>
+            </tr>
+            <tr>
+              <td><strong>SOM (Y1–Y2)</strong></td>
+              <td>Pilot → Pan-India PLG &amp; Campus Contracts</td>
+              <td><strong>H1 Pilot:</strong> 1,000 students across 5 Tier-2 colleges · <strong>H2 Target:</strong> 100,000 MAU, 5,000+ Pro subscribers, 25–50 paying campuses.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="slide-footer">
+        <span>Sources: AICTE graduate figures; India Skills Report 2026</span>
+        <span>Slide 3 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: PRODUCT & TECHNICAL ARCHITECTURE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">03 · PRODUCT &amp; TECHNICAL MOAT</div>
+          <h2>Every coding problem becomes a 4-step spoken mock interview inside LeetCode.</h2>
+        </div>
+        <span class="pill">AMBIENT IN-IDE UX</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4" style="margin-bottom:18px;">
+          <div class="card sand">
+            <h3><span class="step-badge">1</span>Speak</h3>
+            <p>Student explains raw logic in Hinglish, Tamil, Telugu, Marathi, Kannada, or Bengali—hands-free (<code>1.2s</code> silence gate) or hold-to-talk.</p>
+          </div>
+          <div class="card sand">
+            <h3><span class="step-badge">2</span>Clarify</h3>
+            <p>Coach restates logic and asks at most <strong>2 Socratic gap questions</strong> (or gives a plain-language hint if stuck).</p>
+          </div>
+          <div class="card sand">
+            <h3><span class="step-badge">3</span>Scaffold</h3>
+            <p><code>main-world.js</code> injects numbered pseudocode comments directly into LeetCode’s Monaco editor. <strong>0 lines of code written.</strong></p>
+          </div>
+          <div class="card sand">
+            <h3><span class="step-badge">4</span>Rehearse</h3>
+            <p>Student hears concise Model English, says it back aloud, and receives a <strong>0–5 score</strong> with one strength and one fix.</p>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px 20px;">
+          <h3 style="margin-bottom:10px;">Resilient Architecture &amp; 3-Tier Graceful Fallback</h3>
+          <svg viewBox="0 0 1120 135" width="100%" height="126" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Nischay 3-Tier Architecture">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9531E"/>
+              </marker>
+            </defs>
+            <rect x="4" y="18" width="210" height="96" rx="10" fill="#EAE5DA" stroke="#DCD6CA"/>
+            <text x="109" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#181816">Chrome Extension</text>
+            <text x="109" y="68" text-anchor="middle" font-size="11.5" fill="#5C5952">Shadow-DOM Panel + Monaco</text>
+            <text x="109" y="86" text-anchor="middle" font-size="11.5" fill="#5C5952">X-Nischay-Install (Zero Login)</text>
+
+            <line x1="214" y1="66" x2="262" y2="66" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+            <rect x="266" y="18" width="225" height="96" rx="10" fill="#EAE5DA" stroke="#DCD6CA"/>
+            <text x="378" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#181816">Hosted Vercel API</text>
+            <text x="378" y="68" text-anchor="middle" font-size="11.5" fill="#5C5952">/transcribe · /coach · /speak</text>
+            <text x="378" y="86" text-anchor="middle" font-size="11.5" fill="#5C5952">WAF Rate Limit + Cost Logs</text>
+
+            <line x1="491" y1="66" x2="539" y2="66" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+            <rect x="543" y="12" width="265" height="108" rx="10" fill="#181816"/>
+            <text x="675" y="38" text-anchor="middle" font-size="12.5" font-weight="700" fill="#FF8759">3-Tier Voice &amp; AI Fallback</text>
+            <text x="675" y="60" text-anchor="middle" font-size="11.5" fill="#F5F2EB">1. Sarvam saaras:v4 + Bulbul v4 Flash</text>
+            <text x="675" y="79" text-anchor="middle" font-size="11.5" fill="#B6B1A7">2. Gemini Multimodal STT / TTS</text>
+            <text x="675" y="98" text-anchor="middle" font-size="11.5" fill="#B6B1A7">3. Browser Speech (Zero Cost)</text>
+
+            <line x1="808" y1="66" x2="856" y2="66" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrow)"/>
+
+            <rect x="860" y="18" width="254" height="96" rx="10" fill="#FBE9E1" stroke="#D9531E"/>
+            <text x="987" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#181816">Student Outcome</text>
+            <text x="987" y="68" text-anchor="middle" font-size="11.5" fill="#5C5952">Pseudocode in Editor</text>
+            <text x="987" y="86" text-anchor="middle" font-size="11.5" fill="#5C5952">0–5 Score + Spoken Muscle Memory</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Reference: docs/ARCHITECTURE.md &amp; ADR 0009–0013</span>
+        <span>Slide 4 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: USPs & COMPETITIVE POSITIONING -->
+    <section class="slide dark">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">04 · USPs &amp; COMPETITIVE DEFENSIBILITY</div>
+          <h2>Ethical, vernacular, and 5× cheaper than turnkey voice agents.</h2>
+        </div>
+        <span class="pill">UNFAIR ADVANTAGES</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="margin-bottom:16px; gap:14px;">
+          <div class="card">
+            <h3 style="color:#FF8759;">Code-Mixed Vernacular Native</h3>
+            <p>Built on Sarvam Roman <code>translit</code> + <code>DSA_TERMS</code> hints across 7 language mixes—never forces students to change their accent.</p>
+          </div>
+          <div class="card">
+            <h3 style="color:#FF8759;">Zero-Cheating Guardrail</h3>
+            <p>Never emits solution code. Colleges, TPOs, and recruiters actively endorse it as genuine interview preparation.</p>
+          </div>
+          <div class="card">
+            <h3 style="color:#FF8759;">Hostel-Ready &amp; Low Cost</h3>
+            <p>1.2s silence gate + static/browser fallback keeps 10 problems at ~₹40–45 vs. ~₹210 on turnkey voice-agent suites.</p>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th style="width:22%;">Alternative</th>
+              <th style="width:39%;">Where It Breaks for Students</th>
+              <th style="width:39%;">How Nischay Wins</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong style="color:#F5F2EB;">General AI Chatbots</strong></td>
+              <td>Tab-switching, prompt fatigue, gives away full code, weak voice-first Socratic coaching inside IDEs.</td>
+              <td>Ambient LeetCode panel, Monaco pseudocode comments, voice-first 0–5 spoken rehearsal.</td>
+            </tr>
+            <tr>
+              <td><strong style="color:#F5F2EB;">Stealth Cheat Overlays</strong></td>
+              <td>Flagged by proctoring, banned by employers, builds zero real interview skill.</td>
+              <td>100% ethical practice tool; institutional buy-in from placement cells.</td>
+            </tr>
+            <tr>
+              <td><strong style="color:#F5F2EB;">Spoken-English Apps</strong></td>
+              <td>Teach casual grammar/accents, not algorithmic trade-offs or Big-O explanations.</td>
+              <td>Domain-tuned DSA vocabulary, complexity coaching, concise interview phrasing.</td>
+            </tr>
+            <tr>
+              <td><strong style="color:#F5F2EB;">Campus Human Mocks</strong></td>
+              <td>Expensive, infrequent (1–2/year), high social anxiety for shy students.</td>
+              <td>Unlimited private practice in dorms before a real interviewer watches.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay Business Plan</span>
+        <span>Slide 5 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: AUDIENCE & 5-CHANNEL GTM -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">05 · AUDIENCE &amp; GO-TO-MARKET ENGINE</div>
+          <h2>Go where students already practice—then expand bottom-up into campuses.</h2>
+        </div>
+        <span class="pill">5-CHANNEL PLG FLYWHEEL</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-split-45">
+          <div class="img-frame">
+            <img src="../assets/business-plan/plg-flywheel.jpg" alt="Nischay Growth & Revenue Flywheel" />
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="card" style="padding:12px 15px;">
+              <h3>1. Pain-Point SEO (“DSA Explanation Library”)</h3>
+              <p>Rank guides for the Top 300 LeetCode/Striver problems (<em>“How to explain Two Sum in Hinglish &amp; English”</em>) with 1-click extension CTAs.</p>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <h3>2. Regional DSA Creators + 90-Day Affiliates</h3>
+              <p>Partner with Hindi, Tamil, Telugu, Marathi &amp; Bengali YouTubers using install bounties + 25%–30% Pro revenue share.</p>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <h3>3. Emotional Short-Form Video (Reels / Shorts)</h3>
+              <p>Dramatize the real placement moment: <em>“Solved the code in 15 mins—froze on ‘walk me through it’”</em> → solved in 30s.</p>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <h3>4. Weekly Readiness Digest (Retention Loop)</h3>
+              <p>Track score progression (e.g., <em>2.2 → 4.1 across 14 problems</em>), retry grit, and mastered complexity phrases.</p>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <h3>5. Campus Land-and-Expand (Reddit → TPOs)</h3>
+              <p>Seed via <code>r/Btechtards</code>, <code>r/developersIndia</code> &amp; ambassadors; convert campus clusters into paid Placement Cell licenses.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Target Segments: Tier-2/3 CS/IT Students (B2C) · Working Switchers · Placement Cells (B2B2C)</span>
+        <span>Slide 6 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: MONETIZATION & PRICING -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">06 · MONETIZATION &amp; HOW WE SELL</div>
+          <h2>Open-Core foundation paired with Indian PPP &amp; Campus subscription tiers.</h2>
+        </div>
+        <span class="pill">HYBRID FREEMIUM + B2B2C</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-4">
+          <div class="card sand" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">OPEN SOURCE</span>
+              <h3>Community / BYOK</h3>
+              <div class="kpi-num" style="font-size:30px; margin:8px 0;">₹0</div>
+              <ul>
+                <li>MIT-licensed GitHub repo</li>
+                <li>Docker web demo + unpacked extension</li>
+                <li>Bring-your-own Gemini &amp; Sarvam keys</li>
+                <li>Drives contributor trust &amp; new languages</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:12px; font-weight:700;">Channel: GitHub &amp; Dev Clubs</p>
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">PLG WEDGE</span>
+              <h3>Free (“Practice”)</h3>
+              <div class="kpi-num" style="font-size:30px; margin:8px 0;">₹0</div>
+              <ul>
+                <li>Zero-login Chrome Web Store install</li>
+                <li>All 7 vernacular mixes + pseudocode</li>
+                <li><strong>2–3 full Sarvam-voice problems/day</strong></li>
+                <li>Automatic browser-voice fallback after cap</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:12px; font-weight:700;">COGS capped &lt;₹10–15/active user/mo</p>
+          </div>
+
+          <div class="card featured" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">CORE B2C REVENUE</span>
+              <h3>Nischay Pro</h3>
+              <div class="kpi-num" style="font-size:30px; margin:8px 0;">₹799 <span style="font-size:14px; font-weight:600; color:#5C5952;">/ 6 mo</span></div>
+              <p style="font-size:12px; margin-bottom:8px;">(or ₹249/mo · ₹1,299/yr · $9/mo global)</p>
+              <ul>
+                <li><strong>Unlimited</strong> hands-free Sarvam HD voice</li>
+                <li>Company personas (FAANG, MNC, Startup)</li>
+                <li>Full 0–5 score history &amp; weak-spot trends</li>
+                <li>System Design &amp; HR mock modes</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:12px; font-weight:700; color:#D9531E;">60%–75%+ target gross margin</p>
+          </div>
+
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">INSTITUTIONAL B2B2C</span>
+              <h3>Nischay Campus</h3>
+              <div class="kpi-num" style="font-size:28px; margin:8px 0;">₹199–350 <span style="font-size:13px; font-weight:600; color:#5C5952;">/ seat / sem</span></div>
+              <p style="font-size:12px; margin-bottom:8px;">(Min. 250 seats · ₹1.5L–₹3.5L/yr ACV)</p>
+              <ul>
+                <li>Unlimited Pro for final/pre-final batches</li>
+                <li><strong>TPO Readiness Dashboard</strong> (batch scores, retry grit—privacy-safe)</li>
+                <li>Custom placement-drive rubrics</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:12px; font-weight:700;">Year 2+ Upside: Recruiter Talent Signal</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Semester pass pricing aligns upfront cash flow with July–Dec &amp; Jan–Apr campus placement seasons</span>
+        <span>Slide 7 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: UNIT ECONOMICS & VOICE COST ENGINEERING -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">07 · UNIT ECONOMICS &amp; COST ENGINEERING</div>
+          <h2>Voice TTS is 72% of COGS—smart routing turns free scale profitable.</h2>
+        </div>
+        <span class="pill">COGS: ₹4.50 → ₹1.20–2.00</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card">
+            <h3>Baseline Cost per Hands-Free Problem (Dec 2026)</h3>
+            <p>Measured from <code>web/lib/cost.ts</code>: ~2 min student audio, ~1,500 TTS chars, ~10 <code>gemini-3.5-flash-lite</code> calls.</p>
+            <div class="bar-track" aria-label="Cost breakdown bar">
+              <div style="width:72%; background:#D9531E;" title="TTS ₹3.00"></div>
+              <div style="width:23%; background:#181816;" title="STT ₹1.00"></div>
+              <div style="width:5%; background:#8F8A7E;" title="Gemini ₹0.15"></div>
+            </div>
+            <div class="grid-3" style="gap:8px; margin-top:8px;">
+              <div><strong style="color:#D9531E;">₹3.00 (72%)</strong><p style="font-size:12px;">Sarvam Bulbul TTS</p></div>
+              <div><strong style="color:#181816;">₹1.00 (23%)</strong><p style="font-size:12px;">Sarvam Saaras STT</p></div>
+              <div><strong style="color:#5C5952;">₹0.15 (5%)</strong><p style="font-size:12px;">Gemini Flash-Lite</p></div>
+            </div>
+          </div>
+
+          <div class="card sand">
+            <h3>4 Levers Cutting COGS by 60%+</h3>
+            <ul>
+              <li><strong>Static Fixed-Line Audio:</strong> Cache greetings &amp; fixed prompts on CDN at ₹0 marginal TTS cost.</li>
+              <li><strong>Speak Key Lines Only:</strong> Voice gap questions &amp; Model Explanation (~350–600 chars) instead of every UI card.</li>
+              <li><strong>Sarvam Business Rates:</strong> Volume tier lowers STT (<code>₹0.49 → ₹0.38/min</code>) and TTS (<code>₹2.00 → ₹1.60/1k</code>).</li>
+              <li><strong>Client-Side VAD:</strong> Local speech detection stops hostel background noise from billing STT.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 20px;">
+          <h3 style="margin-bottom:8px;">Tiered Voice Routing Protects Gross Margin</h3>
+          <svg viewBox="0 0 1120 110" width="100%" height="100" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9531E"/>
+              </marker>
+            </defs>
+            <rect x="6" y="25" width="210" height="58" rx="8" fill="#EAE5DA" stroke="#DCD6CA"/>
+            <text x="111" y="50" text-anchor="middle" font-size="12.5" font-weight="700" fill="#181816">Coaching Turn Ready</text>
+            <text x="111" y="68" text-anchor="middle" font-size="11" fill="#5C5952">Check Tier + Daily Quota</text>
+
+            <line x1="216" y1="54" x2="266" y2="54" stroke="#D9531E" stroke-width="2" marker-end="url(#arrow2)"/>
+
+            <rect x="270" y="6" width="275" height="44" rx="8" fill="#FBE9E1" stroke="#D9531E"/>
+            <text x="407" y="25" text-anchor="middle" font-size="12" font-weight="700" fill="#181816">Pro / Campus or Free (≤ 2/day)</text>
+            <text x="407" y="41" text-anchor="middle" font-size="11" fill="#5C5952">Static Cache → Concise Bulbul TTS</text>
+
+            <rect x="270" y="60" width="275" height="44" rx="8" fill="#EAE5DA" stroke="#DCD6CA"/>
+            <text x="407" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#181816">Free Tier (Over Daily Cap)</text>
+            <text x="407" y="95" text-anchor="middle" font-size="11" fill="#5C5952">Text Card + Browser Voice (₹0 TTS)</text>
+
+            <line x1="545" y1="28" x2="600" y2="54" stroke="#D9531E" stroke-width="2" marker-end="url(#arrow2)"/>
+            <line x1="545" y1="82" x2="600" y2="54" stroke="#5C5952" stroke-width="2" marker-end="url(#arrow2)"/>
+
+            <rect x="604" y="18" width="510" height="72" rx="8" fill="#181816"/>
+            <text x="859" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="#FF8759">Pro Unit Economics (30 problems/mo @ ₹133/mo Semester ARPU)</text>
+            <text x="859" y="68" text-anchor="middle" font-size="12" fill="#F5F2EB">Optimized COGS: ~₹45–60/mo  →  55%–66% Gross Margin (75%+ at volume)</text>
+          </svg>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Reference: docs/COSTS.md &amp; docs/research/final-round-architecture.md</span>
+        <span>Slide 8 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: RISKS & MITIGATIONS -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">08 · CRITICAL POINTERS &amp; RISK MITIGATION</div>
+          <h2>Five execution risks identified early—with built-in architectural defenses.</h2>
+        </div>
+        <span class="pill">RISK MATRIX</span>
+      </div>
+
+      <div class="slide-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:24%;">Risk / Pointer</th>
+              <th style="width:34%;">Business Impact if Ignored</th>
+              <th style="width:42%;">Concrete Mitigation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. Uncapped Free Voice Burn</strong></td>
+              <td>Viral Reddit/YouTube spikes exhaust API credits overnight if every free user streams full TTS.</td>
+              <td>Per-install (<code>X-Nischay-Install</code>) + IP WAF rate limits, daily free voice caps, instant browser-speech fallback.</td>
+            </tr>
+            <tr>
+              <td><strong>2. Graduation Churn Cliff</strong></td>
+              <td>Students subscribe only for 2–4 months of placement prep and churn immediately once hired.</td>
+              <td>Expand into System Design, Behavioral/HR prep, and an Early-Career Daily Standup &amp; PR Walkthrough co-pilot.</td>
+            </tr>
+            <tr>
+              <td><strong>3. Script Memorization</strong></td>
+              <td>Students memorize the Model Explanation verbatim, failing dynamic follow-up probes in interviews.</td>
+              <td>Zero code output; track <strong>retry improvement</strong> &amp; <strong>shortlist lift</strong>; randomize model phrasing &amp; add follow-up Qs in Pro.</td>
+            </tr>
+            <tr>
+              <td><strong>4. Hostel Noise &amp; Accents</strong></td>
+              <td>Loudness-only VAD clips thinking pauses or bills background fan/room noise.</td>
+              <td>Keep 1.2s silence gate + Hold-to-Talk toggle; deploy client ML VAD (<code>vad-web</code>); expand domain <code>DSA_TERMS</code> hints.</td>
+            </tr>
+            <tr>
+              <td><strong>5. DOM Drift &amp; UX Nagging</strong></td>
+              <td>LeetCode layout updates break selectors; intrusive upgrade pop-ups hurt store ratings.</td>
+              <td>Isolate DOM adapters (<code>main-world.js</code>), automate Playwright E2E tests, keep panel calm &amp; strictly contextual.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay Business Plan</span>
+        <span>Slide 9 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 10: 3-HORIZON SCALING ROADMAP -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">09 · 3-HORIZON SCALING ROADMAP</div>
+          <h2>From a 5-college pilot to a career-long, global vernacular engineering co-pilot.</h2>
+        </div>
+        <span class="pill">36-MONTH TRAJECTORY</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-split-55">
+          <div class="img-frame">
+            <img src="../assets/business-plan/growth-and-economics.jpg" alt="Nischay Cost Optimization and 3-Horizon Growth" />
+          </div>
+          <div style="display:flex; flex-direction:column; gap:12px;">
+            <div class="card">
+              <h3>Horizon 1 (Months 1–6) — Pilot &amp; Cost Proof</h3>
+              <ul>
+                <li>1,000 students across 5 Tier-2 colleges; 10,000+ Chrome installs</li>
+                <li>Cut COGS from ₹4.50 → ₹1.50–2.00 via static cache &amp; key-line TTS</li>
+                <li>Add GeeksforGeeks + Striver / NeetCode sheet support</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Horizon 2 (Months 6–18) — PLG Flywheel &amp; Campus SaaS</h3>
+              <ul>
+                <li>100,000+ MAU · 5,000+ Pro · 25–50 Campus contracts (₹50L–1.5Cr ARR)</li>
+                <li>Launch Top-300 DSA Explanation SEO Hub + Creator Affiliates</li>
+                <li>Ship TPO Readiness Dashboard, System Design &amp; HR mock modes</li>
+              </ul>
+            </div>
+            <div class="card featured">
+              <h3>Horizon 3 (Months 18–36) — Career &amp; Global Expansion</h3>
+              <ul>
+                <li>500K+ users · $2M–$5M+ ARR across India &amp; global ESL hubs</li>
+                <li>Post-placement retention: Standup, Sprint Demo &amp; PR Walkthrough co-pilot</li>
+                <li>Expand code-mixes: Spanish, Bahasa, Vietnamese &amp; Arabic + English</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay Business Plan</span>
+        <span>Slide 10 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 11: BUSINESS MODEL CANVAS -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">10 · BUSINESS MODEL CANVAS</div>
+          <h2>Complete 9-Block Operating Blueprint.</h2>
+        </div>
+        <span class="pill">OPERATING MODEL</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="bmc-grid">
+          <div class="bmc-cell" style="grid-row: 1 / 3;">
+            <h4>Key Partners</h4>
+            <ul>
+              <li><strong>Sarvam AI</strong> (Indian STT/TTS)</li>
+              <li><strong>Google Gemini</strong> (Coaching LLM)</li>
+              <li>Regional DSA YouTubers</li>
+              <li>College TPOs &amp; Coding Clubs</li>
+            </ul>
+          </div>
+          <div class="bmc-cell">
+            <h4>Key Activities</h4>
+            <ul>
+              <li>Voice COGS optimization</li>
+              <li>Creator &amp; campus GTM</li>
+              <li>IDE DOM bridge maintenance</li>
+              <li>Shortlist efficacy studies</li>
+            </ul>
+          </div>
+          <div class="bmc-cell" style="grid-row: 1 / 3;">
+            <h4>Value Propositions</h4>
+            <ul>
+              <li>Think out loud in 7 vernacular mixes inside LeetCode</li>
+              <li>Pseudocode scaffold with 0 cheated code</li>
+              <li>0–5 spoken English scoring &amp; coaching</li>
+            </ul>
+          </div>
+          <div class="bmc-cell">
+            <h4>Customer Relations</h4>
+            <ul>
+              <li>Zero-login self-serve PLG</li>
+              <li>Weekly Readiness Digest</li>
+              <li>Campus ambassador jams &amp; TPO onboarding</li>
+            </ul>
+          </div>
+          <div class="bmc-cell" style="grid-row: 1 / 3;">
+            <h4>Customer Segments</h4>
+            <ul>
+              <li><strong>B2C:</strong> Tier-2/3 CS students &amp; job switchers</li>
+              <li><strong>B2B2C:</strong> Placement Cells &amp; Bootcamps</li>
+              <li><strong>Y2+:</strong> Tech Recruiters</li>
+            </ul>
+          </div>
+
+          <div class="bmc-cell" style="grid-column: 2; grid-row: 2;">
+            <h4>Key Resources</h4>
+            <p>Socratic state machine &amp; prompts; LeetCode/GFG adapters; Sarvam+Gemini pipeline; SEO &amp; campus network.</p>
+          </div>
+          <div class="bmc-cell" style="grid-column: 4; grid-row: 2;">
+            <h4>Channels</h4>
+            <p>Chrome/Edge Web Stores; Top-300 DSA SEO; Regional Creators; <code>r/Btechtards</code>; Direct TPO Sales.</p>
+          </div>
+
+          <div class="bmc-bottom">
+            <div class="bmc-cell">
+              <h4>Cost Structure</h4>
+              <p><strong>Variable COGS:</strong> Sarvam STT/TTS + Gemini tokens (~₹4.50 baseline → ~₹1.20–2.00 optimized). <strong>Fixed:</strong> Vercel hosting, engineering, affiliate bounties, campus GTM.</p>
+            </div>
+            <div class="bmc-cell">
+              <h4>Revenue Streams</h4>
+              <p><strong>Pro B2C:</strong> ₹249/mo · ₹799/6-mo Placement Pass · ₹1,299/yr · <strong>Campus B2B2C:</strong> ₹199–350/student/sem · <strong>Talent B2B (Y2+):</strong> Recruiter readiness network.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay Business Plan</span>
+        <span>Slide 11 / 12</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 12: 30-DAY PLAYBOOK & KPIs -->
+    <section class="slide dark">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">11 · 30-DAY EXECUTION &amp; NORTH STAR KPIs</div>
+          <h2>Their thinking was never the problem. Only the bridge to saying it.</h2>
+        </div>
+        <span class="pill">NEXT 30 DAYS</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="gap:22px;">
+          <div class="card">
+            <h3 style="color:#FF8759; margin-bottom:10px;">Immediate 30-Day Checklist</h3>
+            <ul>
+              <li><strong>1. Ship &amp; Instrument:</strong> Publish Chrome Web Store build with <code>ADR 0013</code> cost telemetry across first 100 student sessions.</li>
+              <li><strong>2. Cap Free Voice &amp; Cache Audio:</strong> Deploy static UI MP3s + 2–3/day free Sarvam voice cap with browser fallback.</li>
+              <li><strong>3. Launch 5-College Pilot:</strong> Onboard 1,000 students across 5 Tier-2 colleges with 1 campus ambassador each.</li>
+              <li><strong>4. Seed 20 SEO Guides + 5 Creators:</strong> Publish Top-20 problem explanation walkthroughs + sponsor Hindi/Tamil/Telugu creators.</li>
+              <li><strong>5. Build TPO Sales Deck:</strong> Package Week-4 score lift into a ₹250/student/semester institutional offer.</li>
+            </ul>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+            <div class="card">
+              <div class="kpi-num">≥ 60%</div>
+              <h3>Score Progression</h3>
+              <p>Students starting ≤2 reach ≥4 on the 0–5 rubric within 4 weeks &amp; 20 problems.</p>
+            </div>
+            <div class="card">
+              <div class="kpi-num">Retry %</div>
+              <h3>Anti-Rote Signal</h3>
+              <p>Share of low-scoring attempts followed immediately by “Try again” with score gain.</p>
+            </div>
+            <div class="card">
+              <div class="kpi-num">Shortlists</div>
+              <h3>Placement Lift</h3>
+              <p>Interview shortlist rate of Nischay pilot cohorts vs. matched non-user groups.</p>
+            </div>
+            <div class="card">
+              <div class="kpi-num">60%+ GM</div>
+              <h3>Unit Health</h3>
+              <p>3%–5% Pro conversion among 20+ problem users with ≥60% Pro gross margin.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>github.com/vyavahareyash/nischay · docs/BUSINESS_PLAN.md</span>
+        <span>Slide 12 / 12</span>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const counter = document.getElementById('counter');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const modeBtn = document.getElementById('modeBtn');
+      const printBtn = document.getElementById('printBtn');
+      let idx = 0;
+      let presentationMode = true;
+
+      function scaleActiveSlide() {
+        if (!presentationMode) {
+          slides.forEach((s) => (s.style.transform = 'none'));
+          return;
+        }
+        const scale = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 90) / 720, 1);
+        slides[idx].style.transform = `scale(${scale})`;
+      }
+
+      function render() {
+        document.body.classList.toggle('presentation-mode', presentationMode);
+        slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+        counter.textContent = `${idx + 1} / ${slides.length}`;
+        modeBtn.textContent = presentationMode ? 'Scroll All' : 'Slide Mode';
+        scaleActiveSlide();
+      }
+
+      function go(delta) {
+        idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+        if (!presentationMode) {
+          slides[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        render();
+      }
+
+      prevBtn.addEventListener('click', () => go(-1));
+      nextBtn.addEventListener('click', () => go(1));
+      modeBtn.addEventListener('click', () => {
+        presentationMode = !presentationMode;
+        render();
+      });
+      printBtn.addEventListener('click', () => window.print());
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          if (presentationMode) { e.preventDefault(); go(1); }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          if (presentationMode) { e.preventDefault(); go(-1); }
+        }
+      });
+
+      window.addEventListener('resize', scaleActiveSlide);
+      render();
+    })();
+  </script>
+</body>
+</html>
