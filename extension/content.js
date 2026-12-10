@@ -50,7 +50,7 @@
     notHeard: "I couldn't hear anything. Please come a little closer and speak a little louder.",
     micDenied: "I need mic permission. Allow it in the browser.",
     sttFallback: "Better transcription isn't working right now, so I'm using the browser's.",
-    editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
+    editorMissing: "Couldn't find a code editor on this page, so the pseudocode didn't go into it.",
     busy: "Lots of students are practising right now. Please try again in a minute.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation done. Now write the code yourself, one step at a time. Want to try another approach? You can start over any time.",
@@ -84,7 +84,7 @@
     notHeard: "Kuch sunai nahi diya. Thoda paas aake, thoda zor se bolo.",
     micDenied: "Mic permission chahiye. Browser mein allow karo.",
     sttFallback: "Behtar transcription abhi nahi chal rahi, browser wali use kar raha hoon.",
-    editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
+    editorMissing: "Code editor nahi mila, isliye pseudocode editor mein nahi gaya.",
     busy: "Abhi bahut students practice kar rahe hain. Ek minute mein phir try karo.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation ho gaya. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Kabhi bhi start over kar sakte ho.",
@@ -118,7 +118,7 @@
     notHeard: "\u0915\u0941\u091B \u0938\u0941\u0928\u093E\u0908 \u0928\u0939\u0940\u0902 \u0926\u093F\u092F\u093E. \u0925\u094B\u0921\u093C\u093E \u092A\u093E\u0938 \u0906\u0915\u0947, \u0925\u094B\u0921\u093C\u093E \u091C\u093C\u094B\u0930 \u0938\u0947 \u092C\u094B\u0932\u094B.",
     micDenied: "Mic permission \u091A\u093E\u0939\u093F\u090F. Browser \u092E\u0947\u0902 allow \u0915\u0930\u094B.",
     sttFallback: "\u092C\u0947\u0939\u0924\u0930 transcription \u0905\u092D\u0940 \u0928\u0939\u0940\u0902 \u091A\u0932 \u0930\u0939\u0940, browser \u0935\u093E\u0932\u0940 use \u0915\u0930 \u0930\u0939\u093E \u0939\u0942\u0901.",
-    editorMissing: "LeetCode \u0915\u093E editor \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E, \u0907\u0938\u0932\u093F\u090F pseudocode editor \u092E\u0947\u0902 \u0928\u0939\u0940\u0902 \u0917\u092F\u093E.",
+    editorMissing: "Code editor \u0928\u0939\u0940\u0902 \u092E\u093F\u0932\u093E, \u0907\u0938\u0932\u093F\u090F pseudocode editor \u092E\u0947\u0902 \u0928\u0939\u0940\u0902 \u0917\u092F\u093E.",
     busy: "\u0905\u092D\u0940 \u092C\u0939\u0941\u0924 students practice \u0915\u0930 \u0930\u0939\u0947 \u0939\u0948\u0902. \u090F\u0915 \u092E\u093F\u0928\u091F \u092E\u0947\u0902 \u092B\u093F\u0930 try \u0915\u0930\u094B.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation \u0939\u094B \u0917\u092F\u093E. \u0905\u092C \u090F\u0915-\u090F\u0915 step \u0915\u0930\u0915\u0947 \u0916\u0941\u0926 code \u0932\u093F\u0916\u094B. \u0928\u092F\u093E approach try \u0915\u0930\u0928\u093E \u0939\u0948? \u0915\u092D\u0940 \u092D\u0940 \u0928\u090F \u0938\u093F\u0930\u0947 \u0938\u0947 \u0936\u0941\u0930\u0942 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u094B.",
@@ -152,7 +152,7 @@
     notHeard: "\u0915\u093E\u0939\u0940 \u0910\u0915\u0942 \u0906\u0932\u0902 \u0928\u093E\u0939\u0940. \u091C\u0935\u0933 \u092F\u093E \u0906\u0923\u093F \u091C\u094B\u0930\u093E\u0924 \u092C\u094B\u0932\u093E.",
     micDenied: "Mic permission \u0939\u0935\u0902 \u0906\u0939\u0947. Browser \u092E\u0927\u094D\u092F\u0947 allow \u0915\u0930\u093E.",
     sttFallback: "\u091A\u093E\u0902\u0917\u0932\u0940 transcription \u0906\u0924\u094D\u0924\u093E \u0915\u093E\u092E \u0915\u0930\u0924 \u0928\u093E\u0939\u0940, browser \u091A\u0940 \u0935\u093E\u092A\u0930\u0924\u094B\u092F.",
-    editorMissing: "LeetCode \u091A\u093E editor \u0938\u093E\u092A\u0921\u0932\u093E \u0928\u093E\u0939\u0940, \u0924\u094D\u092F\u093E\u092E\u0941\u0933\u0947 pseudocode editor \u092E\u0927\u094D\u092F\u0947 \u0917\u0947\u0932\u093E \u0928\u093E\u0939\u0940.",
+    editorMissing: "Code editor \u0938\u093E\u092A\u0921\u0932\u093E \u0928\u093E\u0939\u0940, \u0924\u094D\u092F\u093E\u092E\u0941\u0933\u0947 pseudocode editor \u092E\u0927\u094D\u092F\u0947 \u0917\u0947\u0932\u093E \u0928\u093E\u0939\u0940.",
     busy: "\u0906\u0924\u094D\u0924\u093E \u0916\u0942\u092A students practice \u0915\u0930\u0924 \u0906\u0939\u0947\u0924. \u0915\u0943\u092A\u092F\u093E \u090F\u0915 \u092E\u093F\u0928\u093F\u091F\u093E\u0928\u0947 \u092A\u0930\u0924 try \u0915\u0930\u093E.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation \u091D\u093E\u0932\u0902. \u0906\u0924\u093E \u090F\u0915-\u090F\u0915 step \u0938\u094D\u0935\u0924\u0903 code \u0932\u093F\u0939\u093E. \u0928\u0935\u0940\u0928 approach try \u0915\u0930\u093E\u092F\u091A\u093E \u0906\u0939\u0947? \u0915\u0947\u0935\u094D\u0939\u093E\u0939\u0940 \u0928\u0935\u094D\u092F\u093E\u0928\u0947 \u0938\u0941\u0930\u0942 \u0915\u0930\u0942 \u0936\u0915\u0924\u093E.",
@@ -186,7 +186,7 @@
     notHeard: "\u0B92\u0BA3\u0BCD\u0BA3\u0BC1\u0BAE\u0BCD \u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BB2. \u0B95\u0BCA\u0B9E\u0BCD\u0B9A\u0BAE\u0BCD \u0BA8\u0BC6\u0BB0\u0BC1\u0B99\u0BCD\u0B95\u0BBF, \u0B95\u0BCA\u0B9E\u0BCD\u0B9A\u0BAE\u0BCD \u0B89\u0BB0\u0B95\u0BCD\u0B95 \u0BAA\u0BC7\u0B9A\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.",
     micDenied: "Mic permission \u0BB5\u0BC7\u0BA3\u0BC1\u0BAE\u0BCD. Browser-\u0BB2 allow \u0BAA\u0BA3\u0BCD\u0BA3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.",
     sttFallback: "Better transcription \u0B87\u0BAA\u0BCD\u0BAA\u0BCB\u0BA4\u0BC1 \u0BB5\u0BC7\u0BB2\u0BC8 \u0B9A\u0BC6\u0BAF\u0BCD\u0BAF\u0BB2, browser-\u0B90 use \u0BAA\u0BA3\u0BCD\u0BB1\u0BC7\u0BA9\u0BCD.",
-    editorMissing: "LeetCode editor \u0B95\u0BBF\u0B9F\u0BC8\u0B95\u0BCD\u0B95\u0BB2, pseudocode editor-\u0BB2 \u0BAA\u0BCB\u0B95\u0BB2.",
+    editorMissing: "Code editor \u0B95\u0BBF\u0B9F\u0BC8\u0B95\u0BCD\u0B95\u0BB2, pseudocode editor-\u0BB2 \u0BAA\u0BCB\u0B95\u0BB2.",
     busy: "\u0B87\u0BAA\u0BCD\u0BAA\u0BCB \u0BA8\u0BBF\u0BB1\u0BC8\u0BAF students practice \u0BAA\u0BA3\u0BCD\u0BB1\u0BBE\u0B99\u0BCD\u0B95. \u0BA4\u0BAF\u0BB5\u0BC1\u0B9A\u0BC6\u0BAF\u0BCD\u0BA4\u0BC1 \u0B92\u0BB0\u0BC1 \u0BA8\u0BBF\u0BAE\u0BBF\u0BB7\u0BAE\u0BCD \u0B95\u0BB4\u0BBF\u0B9A\u0BCD\u0B9A\u0BC1 \u0BAE\u0BB1\u0BC1\u0BAA\u0B9F\u0BBF try \u0BAA\u0BA3\u0BCD\u0BA3\u0BC1\u0B99\u0BCD\u0B95.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation \u0BAE\u0BC1\u0B9F\u0BBF\u0B9E\u0BCD\u0B9A\u0BA4\u0BC1. \u0B87\u0BAA\u0BCD\u0BAA\u0BCB\u0BA4\u0BC1 \u0B92\u0BB5\u0BCD\u0BB5\u0BCA\u0BB0\u0BC1 step-\u0B86 \u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BC7 code \u0B8E\u0BB4\u0BC1\u0BA4\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD. \u0BB5\u0BC7\u0BB1 approach try \u0BAA\u0BA3\u0BCD\u0BA3\u0BA3\u0BC1\u0BAE\u0BBE? \u0B8E\u0BAA\u0BCD\u0BAA\u0BCB \u0BB5\u0BC7\u0BA3\u0BC1\u0BAE\u0BCD\u0BA9\u0BBE\u0BB2\u0BC1\u0BAE\u0BCD \u0BAA\u0BC1\u0BA4\u0BC1\u0B9A\u0BBE \u0B86\u0BB0\u0BAE\u0BCD\u0BAA\u0BBF\u0B95\u0BCD\u0B95\u0BB2\u0BBE\u0BAE\u0BCD.",
@@ -220,7 +220,7 @@
     notHeard: "\u0C0F\u0C2E\u0C40 \u0C35\u0C3F\u0C28\u0C2C\u0C21\u0C32\u0C47\u0C26\u0C41. \u0C15\u0C4A\u0C02\u0C1A\u0C46\u0C02 \u0C26\u0C17\u0C4D\u0C17\u0C30\u0C17\u0C3E \u0C35\u0C1A\u0C4D\u0C1A\u0C3F, \u0C15\u0C4A\u0C02\u0C1A\u0C46\u0C02 \u0C17\u0C1F\u0C4D\u0C1F\u0C3F\u0C17\u0C3E \u0C2E\u0C3E\u0C1F\u0C4D\u0C32\u0C3E\u0C21\u0C02\u0C21\u0C3F.",
     micDenied: "Mic permission \u0C15\u0C3E\u0C35\u0C3E\u0C32\u0C3F. Browser \u0C32\u0C4B allow \u0C1A\u0C47\u0C2F\u0C02\u0C21\u0C3F.",
     sttFallback: "\u0C2E\u0C02\u0C1A\u0C3F transcription \u0C07\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C41 \u0C2A\u0C28\u0C3F \u0C1A\u0C47\u0C2F\u0C21\u0C02 \u0C32\u0C47\u0C26\u0C41, browser \u0C26\u0C3F use \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41.",
-    editorMissing: "LeetCode editor \u0C15\u0C28\u0C2A\u0C21\u0C32\u0C47\u0C26\u0C41, pseudocode editor \u0C32\u0C4B \u0C35\u0C46\u0C33\u0C4D\u0C33\u0C32\u0C47\u0C26\u0C41.",
+    editorMissing: "Code editor \u0C15\u0C28\u0C2A\u0C21\u0C32\u0C47\u0C26\u0C41, pseudocode editor \u0C32\u0C4B \u0C35\u0C46\u0C33\u0C4D\u0C33\u0C32\u0C47\u0C26\u0C41.",
     busy: "\u0C07\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C41 \u0C1A\u0C3E\u0C32\u0C3E \u0C2E\u0C02\u0C26\u0C3F students practice \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C30\u0C41. \u0C26\u0C2F\u0C1A\u0C47\u0C38\u0C3F \u0C12\u0C15 \u0C28\u0C3F\u0C2E\u0C3F\u0C37\u0C02 \u0C24\u0C30\u0C4D\u0C35\u0C3E\u0C24 \u0C2E\u0C33\u0C4D\u0C33\u0C40 try \u0C1A\u0C47\u0C2F\u0C02\u0C21\u0C3F.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation \u0C05\u0C2F\u0C3F\u0C02\u0C26\u0C3F. \u0C07\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C41 \u0C12\u0C15\u0C4D\u0C15\u0C4B step \u0C1A\u0C47\u0C38\u0C41\u0C15\u0C41\u0C02\u0C1F\u0C42 \u0C2E\u0C40\u0C30\u0C47 code \u0C30\u0C3E\u0C2F\u0C02\u0C21\u0C3F. \u0C15\u0C4A\u0C24\u0C4D\u0C24 approach try \u0C1A\u0C47\u0C2F\u0C3E\u0C32\u0C3E? \u0C0E\u0C2A\u0C4D\u0C2A\u0C41\u0C21\u0C48\u0C28\u0C3E \u0C15\u0C4A\u0C24\u0C4D\u0C24\u0C17\u0C3E \u0C2E\u0C4A\u0C26\u0C32\u0C41\u0C2A\u0C46\u0C1F\u0C4D\u0C1F\u0C35\u0C1A\u0C4D\u0C1A\u0C41.",
@@ -254,7 +254,7 @@
     notHeard: "\u0C8F\u0CA8\u0CC2 \u0C95\u0CC7\u0CB3\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2. \u0CB8\u0CCD\u0CB5\u0CB2\u0CCD\u0CAA \u0CB9\u0CA4\u0CCD\u0CA4\u0CBF\u0CB0 \u0CAC\u0C82\u0CA6\u0CC1, \u0CB8\u0CCD\u0CB5\u0CB2\u0CCD\u0CAA \u0C9C\u0CCB\u0CB0\u0CBE\u0C97\u0CBF \u0CAE\u0CBE\u0CA4\u0CBE\u0CA1\u0CBF.",
     micDenied: "Mic permission \u0CAC\u0CC7\u0C95\u0CC1. Browser \u0CA8\u0CB2\u0CCD\u0CB2\u0CBF allow \u0CAE\u0CBE\u0CA1\u0CBF.",
     sttFallback: "\u0C89\u0CA4\u0CCD\u0CA4\u0CAE transcription \u0C88\u0C97 \u0C95\u0CC6\u0CB2\u0CB8 \u0CAE\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CB2\u0CCD\u0CB2, browser \u0CA6\u0CA8\u0CCD\u0CA8\u0CC1 \u0CAC\u0CB3\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6.",
-    editorMissing: "LeetCode editor \u0CB8\u0CBF\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2, pseudocode editor \u0C97\u0CC6 \u0CB9\u0CCB\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2.",
+    editorMissing: "Code editor \u0CB8\u0CBF\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2, pseudocode editor \u0C97\u0CC6 \u0CB9\u0CCB\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2.",
     busy: "\u0C88\u0C97 \u0CA4\u0CC1\u0C82\u0CAC\u0CBE students practice \u0CAE\u0CBE\u0CA1\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CBE\u0CB0\u0CC6. \u0CA6\u0CAF\u0CB5\u0CBF\u0C9F\u0CCD\u0C9F\u0CC1 \u0C92\u0C82\u0CA6\u0CC1 \u0CA8\u0CBF\u0CAE\u0CBF\u0CB7 \u0C86\u0CA6\u0CCD\u0CAE\u0CC7\u0CB2\u0CC6 \u0CAE\u0CA4\u0CCD\u0CA4\u0CC6 try \u0CAE\u0CBE\u0CA1\u0CBF.",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation \u0CAE\u0CC1\u0C97\u0CBF\u0CAF\u0CBF\u0CA4\u0CC1. \u0C88\u0C97 \u0C92\u0C82\u0CA6\u0CCA\u0C82\u0CA6\u0CC1 step \u0CAE\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBE \u0CA8\u0CC0\u0CB5\u0CC7 code \u0CAC\u0CB0\u0CC6\u0CAF\u0CBF\u0CB0\u0CBF. \u0CB9\u0CCA\u0CB8 approach try \u0CAE\u0CBE\u0CA1\u0CAC\u0CC7\u0C95\u0CBE? \u0CAF\u0CBE\u0CB5\u0CBE\u0C97 \u0CAC\u0CC7\u0C95\u0CBE\u0CA6\u0CB0\u0CC2 \u0CB9\u0CCA\u0CB8\u0CA6\u0CBE\u0C97\u0CBF \u0CB6\u0CC1\u0CB0\u0CC1 \u0CAE\u0CBE\u0CA1\u0CAC\u0CB9\u0CC1\u0CA6\u0CC1.",
@@ -288,7 +288,7 @@
     notHeard: "\u0995\u09BF\u099B\u09C1 \u09B6\u09C1\u09A8\u09A4\u09C7 \u09AA\u09BE\u0987\u09A8\u09BF\u0964 \u098F\u0995\u099F\u09C1 \u0995\u09BE\u099B\u09C7 \u098F\u09B8\u09CB \u0986\u09B0 \u098F\u0995\u099F\u09C1 \u099C\u09CB\u09B0\u09C7 \u09AC\u09B2\u09CB\u0964",
     micDenied: "Mic permission \u09A6\u09B0\u0995\u09BE\u09B0\u0964 Browser-\u098F allow \u0995\u09B0\u09CB\u0964",
     sttFallback: "\u09AD\u09BE\u09B2\u09CB transcription \u098F\u0996\u09A8 \u0995\u09BE\u099C \u0995\u09B0\u099B\u09C7 \u09A8\u09BE, browser-\u098F\u09B0\u099F\u09BE \u09AC\u09CD\u09AF\u09AC\u09B9\u09BE\u09B0 \u0995\u09B0\u099B\u09BF\u0964",
-    editorMissing: "LeetCode editor \u09AA\u09BE\u0993\u09AF\u09BC\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF, pseudocode editor-\u098F \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF\u0964",
+    editorMissing: "Code editor \u09AA\u09BE\u0993\u09AF\u09BC\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF, pseudocode editor-\u098F \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF\u0964",
     busy: "\u098F\u0996\u09A8 \u0985\u09A8\u09C7\u0995 students practice \u0995\u09B0\u099B\u09C7\u0964 \u09A6\u09AF\u09BC\u09BE \u0995\u09B0\u09C7 \u098F\u0995 \u09AE\u09BF\u09A8\u09BF\u099F \u09AA\u09B0\u09C7 \u0986\u09AC\u09BE\u09B0 try \u0995\u09B0\u09CB\u0964",
     stages: ["Approach", "Interview English", "Code"],
     done: "Explanation \u09B6\u09C7\u09B7. \u098F\u0996\u09A8 \u098F\u0995-\u098F\u0995 step \u0995\u09B0\u09C7 \u09A8\u09BF\u099C\u09C7 code \u09B2\u09C7\u0996\u09CB\u0964 \u09A8\u09A4\u09C1\u09A8 approach try \u0995\u09B0\u09A4\u09C7 \u099A\u09BE\u0993? \u09AF\u0996\u09A8 \u0996\u09C1\u09B6\u09BF \u09A8\u09A4\u09C1\u09A8 \u0995\u09B0\u09C7 \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09A4\u09C7 \u09AA\u09BE\u09B0\u09CB\u0964",
@@ -334,7 +334,7 @@
       notHeard: "Kahi aikoo aala nahi. Jawal ya ani jorat bola.",
       micDenied: "Mic permission hava aahe. Browser madhye allow kara.",
       sttFallback: "Changli transcription aata kaam karat nahi, browser chi vaaprtoy.",
-      editorMissing: "LeetCode cha editor sapadla nahi, tyamule pseudocode editor madhye gela nahi.",
+      editorMissing: "Code editor sapadla nahi, tyamule pseudocode editor madhye gela nahi.",
       busy: "Aata khup students practice karat aahet. Krupaya ek minitane parat try kara.",
       stages: ["Approach", "Interview English", "Code"],
       done: "Explanation jhala. Aata ek-ek step swataha code liha. Navin approach try karaycha aahe? Kevhahi navyane suru karu shakta.",
@@ -368,7 +368,7 @@
       notHeard: "Onnum kekkala. Konjam nerungi, konjam urakka pesungal.",
       micDenied: "Mic permission venum. Browser-la allow pannungal.",
       sttFallback: "Better transcription ippodhu velai seyyala, browser-ai use panren.",
-      editorMissing: "LeetCode editor kidaikkala, pseudocode editor-la pogala.",
+      editorMissing: "Code editor kidaikkala, pseudocode editor-la pogala.",
       busy: "Ippo niraiya students practice panraanga. Thayavuseidhu oru nimisham kazhichu marubadi try pannunga.",
       stages: ["Approach", "Interview English", "Code"],
       done: "Explanation mudinjadhu. Ippodhu ovvoru step-aa neengale code ezhudhungal. Vera approach try pannanuma? Eppo venumnaalum pudhusa aarambikkalam.",
@@ -402,7 +402,7 @@
       notHeard: "Emee vinabadaledu. Konchem daggaraga vachchi, konchem gattiga maatladandi.",
       micDenied: "Mic permission kaavali. Browser lo allow cheyandi.",
       sttFallback: "Manchi transcription ippudu pani cheyadam ledu, browser dhi use chestunnaanu.",
-      editorMissing: "LeetCode editor kanapadaledu, pseudocode editor lo vellaledu.",
+      editorMissing: "Code editor kanapadaledu, pseudocode editor lo vellaledu.",
       busy: "Ippudu chaala mandi students practice chestunnaaru. Dayachesi oka nimisham tarvata malli try cheyandi.",
       stages: ["Approach", "Interview English", "Code"],
       done: "Explanation ayindi. Ippudu okkko step chesukuntu meere code raayandi. Kotta approach try cheyaalaa? Eppudaina kottagaa modalupettavachchu.",
@@ -436,7 +436,7 @@
       notHeard: "Eno kelalilla. Swalpa hattira bandu, swalpa jooraagi maataadi.",
       micDenied: "Mic permission beku. Browser nalli allow maadi.",
       sttFallback: "Uttama transcription eega kelasa maaduttilla, browser dannu balasuttiddene.",
-      editorMissing: "LeetCode editor sigalilla, pseudocode editor ge hogalilla.",
+      editorMissing: "Code editor sigalilla, pseudocode editor ge hogalilla.",
       busy: "Eega tumba students practice maadtiddaare. Dayavittu ondu nimisha aadmele matte try maadi.",
       stages: ["Approach", "Interview English", "Code"],
       done: "Explanation mugiyitu. Eega ondondu step maaduttaa neeve code bareyiri. Hosa approach try maadabekaa? Yaavaaga bekaadaroo hosadaagi shuru maadabahudu.",
@@ -470,7 +470,7 @@
       notHeard: "Kichhu shunte pai ni. Ektu kachhe esho ar ektu jore bolo.",
       micDenied: "Mic permission dorkar. Browser-e allow koro.",
       sttFallback: "Bhalo transcription ekhon kaj korchhe na, browser-er ta byabohar korchhi.",
-      editorMissing: "LeetCode editor paoa jayni, pseudocode editor-e jayni.",
+      editorMissing: "Code editor paoa jayni, pseudocode editor-e jayni.",
       busy: "Ekhon onek students practice korchhe. Doya kore ek minute pore abar try koro.",
       stages: ["Approach", "Interview English", "Code"],
       done: "Explanation shesh. Ekhon ek-ek step kore nije code likho. Notun approach try korte chao? Jokhon khushi notun kore shuru korte paro.",
@@ -1088,6 +1088,56 @@
     };
   }
 
+  // ../extension/src/site.ts
+  var GENERIC_STATEMENT_SELECTORS = [
+    '[data-track-load="description_content"]',
+    "[data-qd-rendered-description]",
+    "#problem-statement",
+    ".problem-statement",
+    '[class*="problem-statement" i]',
+    '[class*="problem_statement" i]',
+    '[class*="problem-description" i]',
+    '[class*="question-description" i]',
+    '[class*="problems_problem_content" i]',
+    '[class*="problem-content" i]',
+    '[class*="challenge-body" i]',
+    '[class*="statement" i]'
+  ];
+  var cleanText = (raw) => (raw ?? "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  function readerFor(hostname, doc = document) {
+    if (hostname.includes("leetcode.com"))
+      return {
+        title: () => doc.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || doc.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
+        statement: () => cleanText(
+          doc.querySelector('[data-track-load="description_content"]')?.textContent || doc.querySelector("[data-qd-rendered-description]")?.textContent
+        )
+      };
+    if (hostname.includes("hackerrank.com"))
+      return {
+        title: () => doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
+        statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent)
+      };
+    if (hostname.includes("codechef.com"))
+      return {
+        title: () => doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
+        statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent)
+      };
+    return {
+      title: () => doc.querySelector('h1[class*="problem" i], h1[class*="title" i], [class*="problem-title" i], [class*="question-title" i], main h1, article h1, h1')?.textContent?.trim() || doc.title.replace(/\s*[-|–]\s*[^-|–]+$/, "").trim() || doc.title.trim(),
+      statement: () => {
+        for (const sel of GENERIC_STATEMENT_SELECTORS) {
+          const t = cleanText(doc.querySelector(sel)?.textContent);
+          if (t) return t;
+        }
+        const container = doc.querySelector("main, article, [role='main']") || doc.body;
+        if (!container) return "";
+        const clone = container.cloneNode(true);
+        clone.querySelectorAll("nav, header, footer, aside, script, style, noscript, textarea, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, #nischay-root").forEach((n) => n.remove());
+        return cleanText(clone.textContent);
+      }
+    };
+  }
+
   // ../extension/src/content.ts
   var send = (msg) => chrome.runtime.sendMessage(msg);
   var toDataUrl = (blob) => new Promise((resolve, reject) => {
@@ -1109,23 +1159,7 @@
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
     }
   };
-  var site = (() => {
-    const hostname = window.location.hostname;
-    if (hostname.includes("leetcode.com"))
-      return {
-        title: () => document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
-        statement: () => (document.querySelector('[data-track-load="description_content"]')?.textContent || document.querySelector("[data-qd-rendered-description]")?.textContent || "").trim()
-      };
-    if (hostname.includes("hackerrank.com"))
-      return {
-        title: () => document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() || document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
-        statement: () => document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || ""
-      };
-    return {
-      title: () => document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
-      statement: () => document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || ""
-    };
-  })();
+  var site = readerFor(window.location.hostname);
   var readProblem = () => ({ title: site.title(), statement: site.statement() });
   if (!document.getElementById("nischay-root")) {
     let cardEl = function(c, s) {

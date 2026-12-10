@@ -2,6 +2,7 @@
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
 import { LANGUAGES, type Language, type Script } from "../../web/lib/languages";
 import { actionsOf, bindSpaceKey, createSession, micLabel, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
+import { readerFor } from "./site";
 
 declare const chrome: any;
 
@@ -32,35 +33,7 @@ const api: Api = {
 };
 
 // Per site: the title is cheap and read on every page change; the statement is read only when needed.
-const site = (() => {
-  const hostname = window.location.hostname;
-  if (hostname.includes("leetcode.com"))
-    return {
-      title: () =>
-        document.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
-        document.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
-      statement: () =>
-        (
-          document.querySelector('[data-track-load="description_content"]')?.textContent ||
-          document.querySelector("[data-qd-rendered-description]")?.textContent ||
-          ""
-        ).trim(),
-    };
-  if (hostname.includes("hackerrank.com"))
-    return {
-      title: () =>
-        document.querySelector(".challenge-page-label, h1.ui-icon-label")?.textContent?.trim() ||
-        document.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
-      statement: () => document.querySelector(".challenge-body-html, .challenge_problem_statement")?.textContent?.trim() || "",
-    };
-  // CodeChef: the only other site in the manifest's matches
-  return {
-    title: () =>
-      document.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
-      document.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
-    statement: () => document.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent?.trim() || "",
-  };
-})();
+const site = readerFor(window.location.hostname);
 
 // Problem text is read when the student starts explaining, or when the title changes (page load / SPA navigation).
 const readProblem = (): Problem => ({ title: site.title(), statement: site.statement() });
