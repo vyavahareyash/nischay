@@ -1,6 +1,6 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
-import { LANGUAGES, type Language } from "../../web/lib/languages";
+import { LANGUAGES, type Language, type Script } from "../../web/lib/languages";
 import { bindSpaceKey, createSession, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 
 declare const chrome: any;
@@ -23,8 +23,8 @@ const api: Api = {
     chrome.runtime.onMessage.addListener(early);
     return (send({ type: "coach", body }) as Promise<Required<Reply>>).finally(() => chrome.runtime.onMessage.removeListener(early));
   },
-  transcribe: async (audio, language, seconds) =>
-    send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds }) as Promise<Required<Reply>>,
+  transcribe: async (audio, language, seconds, script) =>
+    send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script }) as Promise<Required<Reply>>,
   speak: async (text, language) => {
     const r = await send({ type: "speak", text, language });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
@@ -131,7 +131,7 @@ root.innerHTML = `
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
-  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select>
+  <header><strong>Nischay</strong><select id="language" aria-label="Language"></select><select id="script"></select>
     <label><input type="checkbox" id="hands-free"><span></span></label>
     <button id="restart"></button><button id="min" aria-label="Minimise">–</button></header>
   <ol class="stages"></ol>
@@ -153,6 +153,9 @@ languageSelect.append(
   ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label })),
 );
 languageSelect.onchange = () => session.setLanguage(languageSelect.value as Language);
+const scriptSelect = $<HTMLSelectElement>("#script");
+scriptSelect.append(...(["native", "roman"] as const).map((value) => Object.assign(document.createElement("option"), { value })));
+scriptSelect.onchange = () => session.setScript(scriptSelect.value as Script);
 const handsFree = $<HTMLInputElement>("#hands-free");
 handsFree.onchange = () => session.setHandsFree(handsFree.checked);
 
@@ -161,14 +164,16 @@ function cardEl(c: Card, s: State) {
   el.className = `card ${c.who}`;
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
-  if (c.speak) {
-    const loading = s.voiceLoading === c.text;
-    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text, c.english));
-    b.className = "speak";
-    b.disabled = loading;
-    el.append(b);
-  }
+  if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
   return el;
+}
+
+function listen(text: string, s: State, english?: boolean) {
+  const loading = s.voiceLoading === text;
+  const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(text, english));
+  b.className = "speak";
+  b.disabled = loading;
+  return b;
 }
 
 // WhatsApp-style dots instead of live text, which rewrites itself (#40). Visual only: the status line announces it.
@@ -211,6 +216,10 @@ function render(s: State) {
     ...(s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []),
   );
   languageSelect.value = s.language;
+  scriptSelect.hidden = s.language === "english"; // English has no Script choice
+  scriptSelect.setAttribute("aria-label", s.ui.script);
+  for (const o of scriptSelect.options) o.textContent = s.ui[o.value as Script];
+  scriptSelect.value = s.script;
   handsFree.checked = s.handsFree;
   $<HTMLElement>("#hands-free + span").textContent = s.ui.handsFree;
   $<HTMLButtonElement>("#restart").textContent = s.ui.startOver;

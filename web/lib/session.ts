@@ -1,11 +1,20 @@
 // The coaching session (phases, mic, transcription, voice), framework-free so the web page and the
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
-import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui } from "./languages";
-import { SHARE_PROBLEM } from "./problem";
+import type { Understanding } from "./coach";
+import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, UI_EN, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 
-// speak: shows a Listen button. english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
-export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean; english?: boolean };
+// text: what is shown, in the chosen Script. say: native script, what is spoken (defaults to text).
+// english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
+// extra: the card's second part, needing the English voice: shown below with its own Listen button, spoken after the first.
+export type Card = {
+  who: "nischay" | "you" | "error";
+  title?: string;
+  text: string;
+  say?: string;
+  english?: boolean;
+  extra?: { text: string; english: true };
+};
 export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
 export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
@@ -58,24 +67,19 @@ export type State = {
   busy: boolean;
   voiceLoading: string | null;
   language: Language;
+  script: Script; // how text is shown: native script or Roman letters (speech is always native)
   ui: Ui; // every fixed line the Student sees: their Language Mix if it has a reviewed set, else English
   handsFree: boolean; // silence ends the turn and listening resumes on its own (ADR 0012); off: hold-to-talk
-};
-// move: ask one Gap Question, give a Hint (then restate), or restate directly. After a Restatement,
-// "confirmed"/"rejected" mean the Student's reply was only a yes/no, in whatever language.
-type Understanding = {
-  move: "question" | "hint" | "restate" | "confirmed" | "rejected";
-  message: string;
-  restatement: string;
-  pseudocode: string[];
-  interview: string;
 };
 type Reply = { ok: boolean; status: number; data: any };
 
 export type Api = {
-  coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: the reply's first spoken text, early (#28)
-  transcribe(audio: Blob, language: Language, seconds: number): Promise<Reply>;
+  coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: each finished sentence of the reply, early (#28)
+  transcribe(audio: Blob, language: Language, seconds: number, script: Script): Promise<Reply>;
   speak(text: string, language: Language): Promise<Blob | null>;
+  // The voice as it arrives (MP3, or a whole fallback reply of another type); null on failure. The web page only:
+  // the extension's panel reaches the API through messages, which carry whole files.
+  speakStream?(text: string, language: Language, signal: AbortSignal): Promise<Response | null>;
 };
 
 export type Host = {
@@ -87,8 +91,8 @@ export type Host = {
 
 export type Session = ReturnType<typeof createSession>;
 
-const freshState = (language: Language, problem?: Problem, handsFree = true): State => ({
-  cards: [greetingCard(uiFor(language), problem)],
+const freshState = (language: Language, problem?: Problem, handsFree = true, script: Script = DEFAULT_SCRIPT): State => ({
+  cards: [greetingCard(uiFor(language, script), problem)],
   phase: "explain",
   listening: false,
   talking: false,
@@ -96,7 +100,8 @@ const freshState = (language: Language, problem?: Problem, handsFree = true): St
   busy: false,
   voiceLoading: null,
   language,
-  ui: uiFor(language),
+  script,
+  ui: uiFor(language, script),
   handsFree,
 });
 export const initialState = freshState(DEFAULT_LANGUAGE);
@@ -104,8 +109,10 @@ export const initialState = freshState(DEFAULT_LANGUAGE);
 // The chosen language and Hands-free choice live in the browser only (ADR 0003, ADR 0007).
 const LANGUAGE_KEY = "nischay.language";
 const HANDS_FREE_KEY = "nischay.handsFree";
+const SCRIPT_KEY = "nischay.script";
 
 export const SILENCE_MS = 1200; // Hands-free: this much quiet after speech ends the turn (shorter pauses don't)
+export const SPECULATE_MS = 600; // Hands-free: at this much quiet the clip so far is already sent for its transcript
 const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech…
 const GAP_MS = 300; // …if no quiet stretch this long breaks it up
 
@@ -114,6 +121,7 @@ const MIN_HOLD_MS = 300; // shorter is a tap, not speech ("haan" alone takes ~30
 // Peak RMS (0–1) below this is room noise, not speech. Chrome's auto-gain puts speech around 0.05–0.3.
 const SPEECH_LEVEL = 0.015;
 export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never questioned in a loop
+export const MAX_HINTS = 2; // then the coach restates anyway, filling in unsaid steps, so a stuck Student is never hinted in a loop
 const PASS_SCORE = 4;
 const MAX_ATTEMPTS = 3; // then on to Code anyway, so the Student is never scored in a loop
 
@@ -149,10 +157,11 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     // once streaming has begun the status is 200, so a failure arrives as { error }
     return { ok: r.ok && !data?.error, status: r.status, data };
   },
-  async transcribe(audio, language, seconds) {
+  async transcribe(audio, language, seconds, script) {
     const body = new FormData();
     body.append("audio", audio);
     body.append("language", language);
+    body.append("script", script);
     body.append("seconds", String(seconds)); // the server prices speech-to-text by it (ADR 0013)
     const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
@@ -165,7 +174,49 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     });
     return r.ok ? r.blob() : null;
   },
+  async speakStream(text, language, signal) {
+    const r = await fetch(`${base}/api/speak`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language, stream: true }),
+      signal,
+    });
+    return r.ok ? r : null;
+  },
 });
+
+// Resolves on the event; rejects if the voice is stopped first.
+const once = (target: EventTarget, event: string, signal: AbortSignal) =>
+  new Promise((ok, fail) => {
+    signal.throwIfAborted();
+    target.addEventListener(event, ok, { once: true });
+    signal.addEventListener("abort", () => fail(signal.reason), { once: true });
+  });
+
+// Plays an MP3 reply through MediaSource from its first bytes (`play` gets the element's source), and returns the
+// whole file once it ends. Any other reply (Gemini's WAV), or no `play` (a prefetch), is just read whole.
+async function streamed(r: Response, signal: AbortSignal, play?: (src: string) => void): Promise<Blob> {
+  if (!play || !r.body || !r.headers.get("Content-Type")?.startsWith("audio/mpeg")) return r.blob();
+  const ms = new MediaSource();
+  const src = URL.createObjectURL(ms);
+  play(src);
+  await once(ms, "sourceopen", signal);
+  URL.revokeObjectURL(src);
+  const buffer = ms.addSourceBuffer("audio/mpeg");
+  const chunks: Uint8Array[] = [];
+  const reader = r.body.getReader();
+  try {
+    for (let c; !(c = await reader.read()).done; ) {
+      chunks.push(c.value);
+      if (ms.readyState !== "open") continue; // a decode error ended it: still download the rest for the cache
+      buffer.appendBuffer(c.value);
+      await once(buffer, "updateend", signal);
+    }
+  } finally {
+    if (ms.readyState === "open") ms.endOfStream(); // also on a failed download: what arrived plays to its end
+  }
+  return new Blob(chunks as BlobPart[], { type: "audio/mpeg" });
+}
 
 // Tracks the loudest moment of a mic stream; call the returned function to stop and read it.
 // onLevel gets the loudness every 50 ms (Hands-free turn detection).
@@ -224,15 +275,19 @@ export function createSession(host: Host) {
   // Restore saved language preference; default to English.
   let saved: string | null = null;
   let savedHandsFree: string | null = null;
+  let savedScript: string | null = null;
   try {
     saved = localStorage.getItem(LANGUAGE_KEY);
     savedHandsFree = localStorage.getItem(HANDS_FREE_KEY);
+    savedScript = localStorage.getItem(SCRIPT_KEY);
   } catch {}
+  let script = isScript(savedScript) ? savedScript : DEFAULT_SCRIPT;
   let problem = host.problem?.();
-  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false");
+  let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false", script);
   // The whole conversation about the Approach, so the coach sees its own questions and never repeats them.
   let turns: string[] = [];
   let questionsAsked = 0;
+  let hintsGiven = 0; // for the whole Approach, like Gap Questions: the coach restates after MAX_HINTS
   let attempts = 0;
   let understood: Understanding | null = null;
   let mic: { stop(): void } | null = null;
@@ -248,19 +303,26 @@ export function createSession(host: Host) {
     state = { ...state, ...patch };
     host.onChange(state);
   };
-  let early: string | null = null; // already queued while the reply was still arriving (#28)
+  // A fixed line: shown in the chosen Script, spoken in native script (spec §1)
+  const native = () => uiFor(state.language, "native");
+  const line = (k: { [K in keyof Ui]: Ui[K] extends string ? K : never }[keyof Ui]) => ({ text: state.ui[k], say: native()[k] });
+  let early: string[] = []; // sentences already queued while the reply was still arriving (#28)
+  const flat = (t: string) => t.replace(/\s+/g, " ").trim();
   const add = (c: Card) => {
     set({ cards: [...state.cards, c] });
     // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
     if (!(state.handsFree && looping && c.who === "nischay")) return;
-    let text = c.text;
-    if (early && text.startsWith(early)) {
-      text = text.slice(early.length).trim(); // a Restatement card adds the confirmation question
-      early = null;
+    let say = c.say ?? c.text;
+    if (early.length) {
+      // skip what the early voice already queued; if it doesn't match, the whole card is spoken (never drop text)
+      const queued = flat(early.join(" "));
+      if (flat(say).startsWith(queued)) say = flat(say).slice(queued.length).trim();
+      early = [];
     }
-    if (text) enqueue(text, c.english ? "english" : state.language);
-    // the early voice already ended while the reply arrived; after this run, so a Restatement card added next can speak first
-    else queueMicrotask(resume);
+    if (say) enqueue(say, c.english ? "english" : state.language);
+    if (c.extra) enqueue(c.extra.text, "english");
+    // the early voice already ended while the reply arrived; after this run, so the phase is set before listening
+    if (!say && !c.extra) queueMicrotask(resume);
   };
 
   function setLanguage(l: Language) {
@@ -269,6 +331,15 @@ export function createSession(host: Host) {
       localStorage.setItem(LANGUAGE_KEY, l);
     } catch {} // private window etc.: the choice just isn't remembered
     reset(l);
+  }
+
+  function setScript(s: Script) {
+    if (!isScript(s)) return;
+    try {
+      localStorage.setItem(SCRIPT_KEY, s);
+    } catch {}
+    script = s;
+    reset(state.language);
   }
 
   function updateProblem(p?: Problem) {
@@ -315,6 +386,9 @@ export function createSession(host: Host) {
   const voices = new Map<string, Promise<string | null>>();
   const queue: { text: string; language: Language }[] = [];
   let sayId = 0;
+  let stop = new AbortController(); // aborted on every stop, with the voices being fetched for what was stopped
+  const inFlight = new Map<string, Promise<string | null>>(); // streamed fetches a stop aborts (whole-file ones aren't aborted)
+  const canStream = !!host.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
   // One element for every reply, started inside the Student's tap (unlock): browsers let audio start only within
   // ~5 s of a tap, and later Hands-free turns have no tap at all, but an element once started by a tap stays allowed.
   const player = new Audio();
@@ -328,6 +402,11 @@ export function createSession(host: Host) {
   // Stops the voice and empties the queue.
   function hush() {
     sayId++;
+    stop.abort();
+    stop = new AbortController();
+    // the aborted fetches settle later; a Listen right now must fetch afresh, not wait on one of them
+    for (const [key, p] of inFlight) if (voices.get(key) === p) voices.delete(key);
+    inFlight.clear();
     queue.length = 0;
     if (state.speaking) set({ speaking: false });
     speechSynthesis.cancel();
@@ -344,6 +423,7 @@ export function createSession(host: Host) {
   function enqueue(text: string, language: Language) {
     queue.push({ text, language });
     if (!state.speaking) next();
+    else if (queue.length === 1) voice(queue[0]); // prefetch: a sentence arriving while one plays is ready when it ends
   }
 
   // Plays the queue in order; while it plays, Hands-free waits, so the mic never records Nischay's voice.
@@ -361,49 +441,73 @@ export function createSession(host: Host) {
     const done = () => {
       if (id === sayId) next(); // else stopped by a press, a reset or another voice
     };
-    const key = `${v.language}:${v.text}`;
-    if (!voices.has(key))
-      voices.set(
-        key,
-        host.api
-          .speak(v.text, v.language)
-          .then((b) => (b?.size ? URL.createObjectURL(b) : null))
-          .catch(() => null)
-          .then((url) => {
-            if (!url) voices.delete(key); // retry next time instead of caching a failure
-            return url;
-          }),
-      );
+    const loaded = () => state.voiceLoading === v.text && set({ voiceLoading: null });
+    const start = (src: string) => {
+      loaded();
+      player.src = src;
+      player.onended = done;
+      player.onerror = done; // a decode error ends no stream: without this Hands-free never listens again
+      // Not after a press or a reset: pausing makes play() reject, and the old text must not be spoken then
+      player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
+      if (queue[0]) voice(queue[0]); // prefetch the next line while this one plays
+    };
+    let streaming = false;
     set({ voiceLoading: v.text });
-    const url = await voices.get(key);
-    if (state.voiceLoading === v.text) set({ voiceLoading: null });
-    if (id !== sayId) return; // mic pressed or restarted while fetching
+    const url = await voice(v, (src) => id === sayId && ((streaming = true), start(src)));
+    loaded();
+    if (id !== sayId || streaming) return; // mic pressed or restarted while fetching; or already playing
     if (!url) return browserSay(v.text, v.language, done);
-    player.src = url;
-    player.onended = done;
-    // Not after a press or a reset: pausing makes play() reject, and the old text must not be spoken then
-    player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
+    start(url);
+  }
+
+  // A line's voice as a blob URL, fetched once per text and language (null: failed, not cached, so it's retried).
+  // With `play` and a streamed MP3, `play` gets a MediaSource to start at the first bytes; the whole file is cached at the end.
+  function voice(v: { text: string; language: Language }, play?: (src: string) => void): Promise<string | null> {
+    const key = `${v.language}:${v.text}`;
+    if (voices.has(key)) return voices.get(key)!;
+    const { signal } = stop;
+    const p: Promise<string | null> = (
+      canStream
+        ? host.api.speakStream!(v.text, v.language, signal).then((r) => r && streamed(r, signal, play))
+        : host.api.speak(v.text, v.language)
+    )
+      .then((b) => (b?.size ? URL.createObjectURL(b) : null))
+      .catch(() => null)
+      .then((url) => {
+        if (!url && voices.get(key) === p) voices.delete(key); // retry next time instead of caching a failure or a cut-off stream
+        if (inFlight.get(key) === p) inFlight.delete(key);
+        return url;
+      });
+    voices.set(key, p);
+    if (canStream) inFlight.set(key, p);
+    return p;
   }
 
   // ---- coaching
   async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
     set({ busy: true });
-    early = null;
+    early = [];
     try {
-      const r = await host.api.coach({ ...body, problem, language: state.language }, (text) => {
-        if (!text || !(state.handsFree && looping)) return;
-        early = text;
+      const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
+        if (!text || !(state.handsFree && looping)) return; // also after Start over or a language change: the rest is dropped
+        early.push(text);
         enqueue(text, state.language);
       });
       if (r.status === 429) {
-        add({ who: "nischay", text: state.ui.busy }); // our API is rate limited: a friendly line, not an error
+        add({ who: "nischay", ...line("busy") }); // our API is rate limited: a friendly line, not an error
         return null;
       }
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
+      // Roman Script: the Student's line was shown native at first; its Roman form arrives with the reply, off the voice path
+      const shown = r.data?.heard_display;
+      if (typeof shown === "string" && shown.trim()) {
+        const i = state.cards.findLastIndex((c) => c.who === "you");
+        if (i >= 0) set({ cards: state.cards.map((c, j) => (j === i ? { ...c, text: shown.trim() } : c)) });
+      }
       return r.data;
     } catch (e) {
-      if (early) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
-      early = null;
+      if (early.length) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
+      early = [];
       add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
       return null;
     } finally {
@@ -415,40 +519,44 @@ export function createSession(host: Host) {
   const writePseudocode = (steps: string[]) =>
     host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
 
-  async function understand() {
+  // One Nischay card per turn (spec §3). The server applies the stage gate and both caps (schema and gate); the session trusts move.
+  async function understand(heard: string) {
     const u: Understanding | null = await coach({
       step: "understand",
       transcript: turns.join("\n"),
+      heard,
       questions_asked: questionsAsked,
+      hints_given: hintsGiven,
     });
     if (!u) return;
-    if (state.phase === "confirm" && understood) {
-      if (u.move === "confirmed") return accept(); // keeps the Pseudocode the Student just agreed to
-      if (u.move === "rejected") return reject();
+    // a yes/no with nothing awaiting it: the Student keeps explaining
+    const answer = u.move === "confirmed" || u.move === "rejected";
+    if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
+    if (u.move === "confirmed") return accept(); // keeps the Pseudocode the Student just agreed to
+    if (u.move === "rejected") return reject();
+    if (!u.message?.trim()) return set({ phase: "explain" }); // never a blank card
+    // shown in the chosen Script, spoken in native script
+    const reply = (title?: string): Card => ({ who: "nischay", title, text: u.display ?? u.message, say: u.message });
+    if (u.move === "share_problem") {
+      add(reply()); // not a Gap Question: no count, no Hint button
+      return set({ phase: "explain" });
     }
-    const restatement = u.restatement?.trim() ?? "";
-    if (u.move === "question" && u.message) {
-      const shareProblem = u.message.trim() === SHARE_PROBLEM; // not a Gap Question: no count, no Hint button
-      if (shareProblem || questionsAsked < MAX_GAP_QUESTIONS) {
-        if (!shareProblem) questionsAsked++;
-        turns.push(`Nischay (question): ${u.message}`);
-        add({ who: "nischay", text: u.message });
-        return set({ phase: shareProblem ? "explain" : "gap" });
-      }
-      // past the cap: said as a Hint below
+    if (u.move === "question") {
+      questionsAsked++;
+      turns.push(`Nischay (question): ${u.message}`);
+      add(reply());
+      return set({ phase: "gap" });
     }
-    // A Hint, or a question past the cap: say it, then move on to the Restatement when one exists.
-    if ((u.move === "hint" || u.move === "question") && u.message) {
+    if (u.move === "hint") {
+      hintsGiven++;
       turns.push(`Nischay (hint): ${u.message}`);
-      add({ who: "nischay", title: state.ui.hintTitle, text: u.message });
-      // With a Restatement coming, the confirmation writes the Pseudocode: writing it here too would put two blocks in the editor
-      if (!restatement && u.pseudocode?.length) writePseudocode(u.pseudocode);
+      add(reply(state.ui.hintTitle)); // no Pseudocode: it would show the steps the Student must say
+      return set({ phase: state.phase === "gap" ? "gap" : "explain" }); // an open Gap Question keeps its Hint button
     }
-    // Nothing to confirm (or a yes/no with nothing awaiting it): the Student keeps explaining
-    if (!restatement || u.move === "confirmed" || u.move === "rejected") return set({ phase: "explain" });
+    // restate: message already ends with the confirmation question
     understood = u;
-    turns.push(`Nischay (restatement): ${u.restatement}`);
-    add({ who: "nischay", title: state.ui.restated, text: `${u.restatement}\n\n${state.ui.confirmAsk}` });
+    turns.push(`Nischay (restatement): ${u.message}`);
+    add(reply(state.ui.restated));
     set({ phase: "confirm" });
   }
 
@@ -456,57 +564,61 @@ export function createSession(host: Host) {
     if (!understood) return;
     writePseudocode(understood.pseudocode);
     attempts = 0;
-    add({ who: "nischay", title: state.ui.interviewTitle, text: understood.interview, speak: true, english: true });
-    add({ who: "nischay", text: state.ui.nowYou });
+    // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice
+    add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
     set({ phase: "repeat" });
   }
 
-  const reject = () => add({ who: "nischay", text: state.ui.whichPart });
+  const reject = () => add({ who: "nischay", ...line("whichPart") });
 
-  async function hear(text: string) {
-    add({ who: "you", text });
+  // text: native transcript, sent to the coach, which sends back its Roman form (heard_display) when the Script is Roman.
+  async function hear(text: string, display?: string) { // display: already known (the Hint button), no conversion needed
+    add({ who: "you", text: display ?? text });
     if (state.phase === "explain") {
       if (turns.length === 0) {
         problem = host.problem(); // read now: on LeetCode the student may have navigated to another Problem
         questionsAsked = 0;
+        hintsGiven = 0;
       }
       turns.push(`Student: ${text}`);
-      return understand();
+      return understand(text);
     }
     if (state.phase === "gap") {
       turns.push(`Student: ${text}`);
-      return understand();
+      return understand(text);
     }
     if (state.phase === "confirm") {
       // yes, no, or a correction, in any language: the coach decides (ADR 0007)
       turns.push(`Student (reply to restatement): ${text}`);
-      return understand();
+      return understand(text);
     }
-    if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
-    const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
+    if (state.phase === "done") return add({ who: "nischay", ...line("done") });
+    const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
     if (!s) return;
-    if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou }); // "okay", "what next?": not scored
+    if (!s.attempt) return add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored
     attempts++;
-    add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}`, english: true });
-    if (s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS) {
-      add({ who: "nischay", text: state.ui.done });
-      set({ phase: "done" });
-    }
+    const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
+    // one English reply: score, strength, what to add, then the wrap-up or "try again"
+    add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
+    if (over) set({ phase: "done" });
   }
 
-  // Sarvam transcript, or null to fall back to the browser's (no key, or Sarvam failed).
+  // Sarvam transcript (native), or null to fall back to the browser's (no key, or Sarvam failed).
   let warnedFallback = false;
-  async function transcribe(blob: Blob, seconds: number): Promise<string | null> {
+  // The call alone: no busy state, no note, so a Hands-free early clip can be sent while the Student may still talk.
+  const sttCall = (blob: Blob, seconds: number) => host.api.transcribe(blob, state.language, seconds, state.script);
+  async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string } | null> {
     set({ busy: true });
     try {
-      const r = await host.api.transcribe(blob, state.language, seconds);
+      const r = await (call ?? sttCall(blob, seconds));
       if (r.status === 502) {
         console.warn("Transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
-        if (!warnedFallback) add({ who: "nischay", text: state.ui.sttFallback });
+        if (!warnedFallback) add({ who: "nischay", ...line("sttFallback") });
         warnedFallback = true;
       }
-      return r.ok ? r.data?.transcript?.trim() || null : null;
+      const text = r.ok ? r.data?.transcript?.trim() : "";
+      return text ? { text } : null;
     } catch {
       return null;
     } finally {
@@ -533,6 +645,9 @@ export function createSession(host: Host) {
     let loudMs = 0;
     let quietSince = 0;
     let timedOut = false;
+    // Hands-free: the transcript of the clip up to SPECULATE_MS of quiet; dropped if loud audio comes back.
+    let wantEarly = false;
+    let early: Promise<Reply> | null = null;
     const onLevel = (level: number) => {
       const now = Date.now();
       if (level >= SPEECH_LEVEL) {
@@ -542,11 +657,16 @@ export function createSession(host: Host) {
           set({ talking: true });
         }
         quietSince = now;
+        wantEarly = false; // still billed and logged by the server, never used
+        early = null;
       } else if (!heardSpeech && now - quietSince >= GAP_MS) {
         loudMs = 0; // separate clicks don't add up to speech; gaps between words are shorter than this
       } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
         chime();
         mic?.stop();
+      } else if (heardSpeech && !stopped && !wantEarly && !early && now - quietSince >= SPECULATE_MS && recorder?.state === "recording") {
+        wantEarly = true;
+        recorder.requestData(); // ondataavailable sends the clip so far
       }
     };
 
@@ -576,7 +696,14 @@ export function createSession(host: Host) {
                 const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
                 const loudness = meter(stream, auto ? onLevel : undefined);
                 recorder = new MediaRecorder(stream);
-                recorder.ondataavailable = (e) => chunks.push(e.data);
+                recorder.ondataavailable = (e) => {
+                  chunks.push(e.data);
+                  if (!wantEarly || stopped) return;
+                  wantEarly = false;
+                  // its own length prices the call; every chunk from the start makes a valid webm
+                  early = sttCall(new Blob(chunks, { type: recorder!.mimeType }), (Date.now() - startedAt) / 1000);
+                  early.catch(() => {}); // a dropped call's failure isn't an unhandled rejection
+                };
                 recorder.onstop = () => {
                   const peak = loudness();
                   stream.getTracks().forEach((t) => t.stop());
@@ -623,12 +750,14 @@ export function createSession(host: Host) {
       const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied));
       // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
       const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-      const text = (worthSending ? await transcribe(rec!.blob, rec!.seconds) : null) ?? heard.trim();
+      // quiet since the early clip was sent: only quiet was added, so its transcript stands
+      const sarvam = worthSending ? await transcribe(rec!.blob, rec!.seconds, early ?? undefined) : null;
+      const text = sarvam?.text ?? heard.trim();
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
       if (text) await hear(text);
       else if (denied) return add({ who: "error", text: state.ui.micDenied });
-      else if (tap) return add({ who: "nischay", text: state.ui.holdLonger });
-      else add({ who: "nischay", text: state.ui.notHeard });
+      else if (tap) return add({ who: "nischay", ...line("holdLonger") });
+      else add({ who: "nischay", ...line("notHeard") });
       if (myEpoch === epoch) resume(); // no-op in hold-to-talk
     });
   }
@@ -638,19 +767,20 @@ export function createSession(host: Host) {
     stopLoop();
     turns = [];
     questionsAsked = 0;
+    hintsGiven = 0;
     attempts = 0;
     understood = null;
     problem = host.problem?.();
-    set(freshState(language, problem, state.handsFree));
+    set(freshState(language, problem, state.handsFree, script));
   }
 
-  // Hint button: same as saying its label; only meaningful while a Gap Question is open.
+  // Hint button: same as saying its label (native to the coach, the chosen Script on screen); only meaningful while a Gap Question is open.
   // An open Hands-free mic is dropped first, so its clip can't become a second coach call.
   function askHint() {
     if (state.phase !== "gap" || state.busy) return;
     dropClip();
     const e = epoch;
-    hear(state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
+    hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
   }
 
   return {
@@ -676,6 +806,7 @@ export function createSession(host: Host) {
     say,
     askHint,
     setLanguage,
+    setScript,
     setHandsFree,
     updateProblem,
     restart: () => reset(state.language),

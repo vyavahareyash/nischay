@@ -41,7 +41,7 @@ async function handle(msg: any, tab?: number) {
   const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId() });
   if (msg.type === "coach")
     return api.coach(msg.body, (text) => tab !== undefined && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {})); // tab closed: nothing to say
-  if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds);
+  if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script);
   if (msg.type === "speak") {
     const blob = await api.speak(msg.text, msg.language);
     return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };

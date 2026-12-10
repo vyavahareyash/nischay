@@ -131,6 +131,40 @@ await run("(f) Sarvam-30B chat, same understand prompt", async () => {
   return { out: r.ok ? `reply: ${d.choices?.[0]?.message?.content ?? JSON.stringify(d)}` : `ERROR ${r.status} ${JSON.stringify(d).slice(0, 200)}` };
 });
 
+// (g) the first { speak } line of the streamed /api/coach (needs `npm run dev`), for the transcript (a) heard.
+const base = process.env.LATENCY_BASE || "http://localhost:3000";
+const heard = stt.out.startsWith("heard: ") ? stt.out.slice(7) : "";
+const coachBody = { step: "understand", transcript: `Student: ${heard || "main ek hash map banaunga aur complement check karunga"}`, language: "hinglish", questions_asked: 0, hints_given: 0, script: "native" };
+const first = await run("(g) coach: first { speak } line", async () => {
+  await new Promise((ok) => setTimeout(ok, 4500)); // free tier: 15 requests a minute; kept out of the timing
+  const t = performance.now();
+  const r = await fetch(`${base}/api/coach`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+    body: JSON.stringify(coachBody),
+  }).catch((e) => e as Error);
+  if (r instanceof Error || !r.body) return { out: `ERROR ${r instanceof Error ? r.message : r.status}` };
+  const reader = r.body.getReader();
+  let buf = "";
+  const dec = new TextDecoder();
+  while (!buf.includes("\n")) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+  }
+  const ms = performance.now() - t;
+  reader.cancel().catch(() => {});
+  const speak = (() => { try { return JSON.parse(buf.split("\n")[0]).speak; } catch { return undefined; } })();
+  return typeof speak === "string" ? { ms, out: speak } : { out: `ERROR no speak line: ${buf.slice(0, 200)}` };
+});
+
+// (h) (a) + (g) + streamed first byte for that line's text, Hands-free, excluding the 1.2 s quiet window.
+const speakText = first.out.startsWith("ERROR") ? "" : first.out;
+const h = await time(() => (speakText ? ttsStream(speakText, "hi-IN", SPEAKER, "h-speak-stream.mp3") : Promise.resolve({ out: "ERROR no speak text" })));
+const hTotal = stt.median + first.median + h.median;
+rows.push({ item: "(h) end to end: quiet → first audio byte (Hands-free, excluding the 1.2 s window)", r: { median: hTotal, all: [stt.median, first.median, h.median], out: "(a) + (g) + stream first byte; Runs column = a, g, tts" } });
+console.log(`(h) end to end: median ${hTotal} ms (a ${stt.median} + g ${first.median} + tts ${h.median})`);
+
 // Task 6 go/no-go input: STT + coach + Hinglish-or-English TTS first byte (the slower of the two streams).
 const firstByte = Math.max(streamEn.median, ...rows.filter((x) => x.item.startsWith("(e)")).map((x) => x.r.median));
 const e2e = stt.median + turn.median + firstByte;

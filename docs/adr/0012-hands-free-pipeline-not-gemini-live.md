@@ -29,3 +29,5 @@ Hold-to-talk (Space or the mic button) stays as the alternative mode.
 - Every Nischay reply is now spoken, so voice becomes most of the cost ([ADR 0013](0013-session-cost-tracking.md), [COSTS.md](../COSTS.md)).
 - Speaking Hinglish in Roman script is new. If Bulbul reads it badly, hands-free speaks only the English lines (Model Explanation, score feedback) and shows the rest on screen.
 - Loudness-based turn detection is crude next to background noise. The demo uses earphones, and hold-to-talk is one click away.
+
+- **Update, 10 Dec 2026:** the voice is now streamed (`/api/speak` with `{ stream: true }`) and Hands-free starts transcribing early at 0.6 s of quiet; see the [voice-first spec](../superpowers/specs/2026-12-10-voice-first-coach-design.md) §6 and [LATENCY.md](../testing/LATENCY.md).

@@ -1,11 +1,24 @@
 import { coach } from "@/lib/coach";
 import { limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
+import { romanDisplay } from "@/lib/display";
 
 export const dynamic = "force-dynamic"; // env is read at runtime, not baked in at build
 
 export function GET() {
   return Response.json({ keySet: !!process.env.GEMINI_API_KEY });
+}
+
+// The reply with Roman text added: the message (unless the coach already set display from its committed lines, or it is a
+// yes/no the Session never shows) and the Student's line as heard_display.
+async function withDisplay(r: { status: number; data: any }, input: any, req: Request, heard: Promise<string | undefined>) {
+  if (r.status !== 200) return r.data;
+  const yesNo = r.data.move === "confirmed" || r.data.move === "rejected";
+  const [display, heard_display] = await Promise.all([
+    r.data.display || yesNo ? r.data.display : romanDisplay(req, input?.language, input?.script, r.data.message),
+    heard,
+  ]);
+  return { ...r.data, ...(display && { display }), ...(heard_display && { heard_display }) };
 }
 
 export async function POST(req: Request) {
@@ -15,24 +28,38 @@ export async function POST(req: Request) {
   if (!apiKey) return Response.json({ error: "GEMINI_API_KEY not set" }, { status: 503 });
   // Only clients that ask for the stream get it: extension builds from before #28 read one JSON body
   const streams = req.headers.get("accept")?.includes("application/x-ndjson");
-  let speak = (_: string) => {};
-  const early = new Promise<string>((r) => (speak = r));
-  const reply = coach(await req.json().catch(() => null), apiKey, process.env.GEMINI_MODEL || undefined, streams ? speak : undefined).then((r) => {
+  // Sentences spoken before the stream opens wait here; once it opens, each goes out as it arrives
+  const said: string[] = [];
+  let send = (s: string): void => {
+    said.push(s);
+  };
+  let started = () => {};
+  const early = new Promise<void>((r) => (started = r));
+  const onSpeak = (s: string) => {
+    send(s);
+    started();
+  };
+  const input = await req.json().catch(() => null);
+  // The Student's line in Roman, converted alongside the coach call and awaited only after the last { speak } line
+  const heard = romanDisplay(req, input?.language, input?.script, input?.heard);
+  const reply = coach(input, apiKey, process.env.GEMINI_MODEL || undefined, streams ? onSpeak : undefined).then((r) => {
     logCost("coach", req, r.cost);
     return r;
   });
   const first = await Promise.race([reply, early]);
   // Nothing to say early (an error, an Explanation Score, a yes/no): one JSON body with its real status, as before
-  if (typeof first !== "string") return Response.json(first.data, { status: first.status });
-  // Newline-delimited JSON (#28): the Session starts speaking on the first line while Gemini finishes the reply
+  if (first) return Response.json(await withDisplay(first, input, req, heard), { status: first.status });
+  // Newline-delimited JSON (#28): one { speak } line per sentence, so the Session starts speaking while Gemini finishes the reply
   const line = (o: object) => new TextEncoder().encode(JSON.stringify(o) + "\n");
   const body = new ReadableStream({
     async start(c) {
-      c.enqueue(line({ speak: first }));
+      said.forEach((s) => c.enqueue(line({ speak: s })));
+      send = (s) => c.enqueue(line({ speak: s }));
       const r = await reply;
       // a failure from here on is { error } with status 200, so log it: 5xx counts won't see it
       if (r.status !== 200) console.error(JSON.stringify({ coachStreamError: r.data?.error }));
-      c.enqueue(line(r.data));
+      // after the last { speak } line is out, so the conversion never delays the voice
+      c.enqueue(line(await withDisplay(r, input, req, heard)));
       c.close();
     },
   });

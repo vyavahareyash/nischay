@@ -1,47 +1,69 @@
 // Every prompt and output schema the app sends to Gemini, in one place. ${...} parts are filled in per call.
 // The understand prompt reads transcript lines the Session writes ("Student:", "Nischay (question):",
 // "Student (reply to restatement):", web/lib/session.ts): change those labels together.
-import { DSA_TERMS, SHARE_PROBLEM } from "./problem";
+import { DSA_TERMS } from "./problem";
 import { LANGUAGES, type Language } from "./languages";
-import { MAX_GAP_QUESTIONS } from "./session";
+import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
 
+// Everything in "message" is spoken by a voice (spec §4), so it is written to be heard, not read.
+const SPOKEN_STYLE = `Everything in "message" is read aloud by a voice, so write it to be heard: one or two short spoken sentences, no lists, no numbering, no brackets, no symbols or markdown, no labels like "Restatement:" or "Hint:". Say complexity in words, like "O of n" or "O of n log n", never "O(n)". Say numbers the way you would speak them.`;
+
+// The script each Language Mix is spoken from, and one example line in it (English words stay in Latin letters).
+const NATIVE: Record<Exclude<Language, "english">, { script: string; example: string }> = {
+  hinglish: { script: "Devanagari script", example: "पहले एक hash map बनाओ" },
+  marathi: { script: "Devanagari script", example: "आधी एक hash map बनवा" },
+  tamil: { script: "Tamil script", example: "நீங்க ஒரு hash map use பண்றீங்க" },
+  telugu: { script: "Telugu script", example: "ముందు ఒక hash map తీసుకోండి" },
+  kannada: { script: "Kannada script", example: "ಮೊದಲು ಒಂದು hash map ಮಾಡಿ" },
+  bengali: { script: "Bengali script", example: "প্রথমে একটা hash map বানাও" },
+};
+
+// The coach persona for the understand step (the score step has its own, SCORE_SYSTEM).
 export const persona = (p: { title: string; statement: string }, lang: Language) => {
   const { name, ...rest } = LANGUAGES[lang];
   const tone = "tone" in rest ? ` ${rest.tone}` : "";
-  const hasProblem = Boolean(p.statement);
-  const problemSection = hasProblem
+  const script =
+    lang === "english"
+      ? `Reply to the student in ${name}.`
+      : `Reply to the student in ${name}, written in native script: ${NATIVE[lang].script} for the Indian-language words, with English words, technical terms especially, in Latin letters, the way people really mix them. For example: "${NATIVE[lang].example}". Never write the Indian-language words in Roman letters, even when the student's lines are in Roman letters, and never switch to another Indian language.`;
+  const problemSection = p.statement
     ? `Problem (picked from the current window):
-${p.title ? `Title: ${p.title}\n` : ""}${p.statement}
-Useful terms: ${DSA_TERMS.join(", ")}`
-    : `Problem: NONE FOUND IN WINDOW.
-If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask: "${SHARE_PROBLEM}" Leave restatement "", pseudocode [], and interview "".`;
+${p.title ? `Title: ${p.title}\n` : ""}${p.statement}`
+    : "Problem: NONE FOUND IN WINDOW.";
 
   return `You are Nischay, a warm, encouraging senior helping an Indian engineering student practise explaining coding solutions out loud. You are a mentor, not an examiner.
-Tone: simple, clear words. Reply to the student in ${name}, written in Roman script (questions, hints and restatements). Pseudocode and the interview explanation stay in plain English.${tone} Use the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words. Keep every message to 1-2 short sentences.
+${script} Pseudocode and the interview explanation stay in plain English.${tone}
+Use simple, clear words and the warm, respectful form of address a friendly senior would use. When something in their approach is right, say so first in a few words.
+${SPOKEN_STYLE}
 Never assume the student's gender. No "bro" or any other gendered word for them.
-The student's words come from speech-to-text (possibly in any Indian language or English, or rougher browser recognition as a fallback). Interpret generously.
+The student's words come from speech-to-text (possibly in any Indian language or English, or rougher browser recognition as a fallback). Interpret generously: the same idea in other words, or misheard technical terms, still counts.
 Never write real code.
 
 ${problemSection}
-
-GUIDELINES:
-1. When a problem is picked from the window, guide the student on this specific problem. If they say they don't understand or ask for help, give a warm hint that breaks down this problem into a simple first step, and include 3-5 high-level pseudocode steps in "pseudocode" so they can be written as comments in the code editor.
-2. If no problem was found in the window and the student has not stated any problem in the conversation, choose move "question" and ask for the problem statement.
-3. If the student shares their approach, validate their logic, point out what is right, and guide them.`;
+Useful terms: ${DSA_TERMS.join(", ")}${lang === "english" ? "" : `\n\nRemember: "message" is in ${NATIVE[lang].script} with English words in Latin letters, whatever script the conversation is in.`}`;
 };
 
+// Score is English only and has no Language Mix persona (spec §5).
+export const SCORE_SYSTEM = `You are an interview coach scoring a student's spoken English explanation of a coding approach. The student is practising for interviews and speaking through speech-to-text, so accent, filler words and small grammar slips do not matter. Be fair and strict. Write in simple English, as short spoken sentences: no lists, no symbols, complexity said as "O of n". Never write code.`;
+
 const str = { type: "string" };
+const UNDERSTAND_ORDER = ["steps", "move", "message", "pseudocode", "interview"];
 export const SCHEMAS = {
   understand: {
     type: "object",
     properties: {
-      move: { type: "string", enum: ["question", "hint", "restate", "confirmed", "rejected"] },
+      // steps first, then move, then message: the code reads them in that order while the reply streams
+      steps: {
+        type: "array",
+        items: { type: "object", properties: { step: str, said: { type: "boolean" } }, required: ["step", "said"], propertyOrdering: ["step", "said"] },
+      },
+      move: { type: "string", enum: ["question", "hint", "restate", "confirmed", "rejected", "share_problem"] },
       message: str,
-      restatement: str,
       pseudocode: { type: "array", items: str },
       interview: str,
     },
-    required: ["move", "message", "restatement", "pseudocode", "interview"],
+    required: ["steps", "move", "message"],
+    propertyOrdering: UNDERSTAND_ORDER,
   },
   score: {
     type: "object",
@@ -50,31 +72,49 @@ export const SCHEMAS = {
   },
 };
 
+// Loop guard (ADR 0015): after MAX_GAP_QUESTIONS the model can't pick another question, after MAX_HINTS not another hint either.
+export const understandSchema = (asked: number, hints: number) => {
+  const moves = SCHEMAS.understand.properties.move.enum.filter(
+    (m) => !(m === "question" && asked >= MAX_GAP_QUESTIONS) && !((m === "question" || m === "hint") && hints >= MAX_HINTS),
+  );
+  return { ...SCHEMAS.understand, properties: { ...SCHEMAS.understand.properties, move: { type: "string", enum: moves } } };
+};
+
 export const prompts = {
-  understand: (t: string, asked: number) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
+  understand: (t: string, asked: number, hints: number) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
 """${t}"""
 
 Gap questions already asked: ${asked} of at most ${MAX_GAP_QUESTIONS}.
+Hints already given: ${hints} of at most ${MAX_HINTS}.
 
-If the LAST line is "Student (reply to restatement)", first check whether it is only a yes or only a no, in any language:
-- "confirmed": it only agrees (e.g. "haan", "yes", "sahi hai", "aama", "avunu", "houdu", "ho", "hyan"). Return the previous restatement, pseudocode and interview unchanged.
-- "rejected": it only disagrees without saying what is wrong (e.g. "nahi", "no", "illa", "ledu", "nako", "na"). Return the previous restatement, pseudocode and interview unchanged.
-- otherwise it is a correction: apply it and choose one of the moves below.
-Never use "confirmed" or "rejected" in any other situation.
+FIRST, the checklist ("steps"). List the core steps of a working approach to this Problem, in order: the approach the student is taking if it can give correct output, otherwise the usual one. A core step is an idea without which the approach gives a WRONG answer. Mechanics every solution has (going through the array, returning the result) are not steps. Usually 2 to 4 steps, each a few plain English words (e.g. "check map for complement before inserting"). Truly small details are not steps: naming, or an insert order that does not change the result.
+For each step, "said" is true only if the student stated it, in their own words, in a "Student" line (any language, any wording, rough speech-to-text is fine). A step that only Nischay said, in a question or a hint, is NOT said until the student says it back.
 
-Choose ONE move:
-- "question":
-  * If no problem was found in the window AND the student has not stated what problem they are solving, ask: "${SHARE_PROBLEM}" Leave restatement as "", pseudocode as [], and interview as "".
-  * Or if the approach would give a WRONG answer or is missing a core step, AND fewer than ${MAX_GAP_QUESTIONS} gap questions were asked, AND the student hasn't said they are stuck. Ask about something NOT already asked above, never the same point again in different words.
-- "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "I don't know"); OR they answered the same gap wrongly twice; OR ${MAX_GAP_QUESTIONS} questions were already asked and the gap is still open. Explain the missing idea in plain words (no code), as one helpful step, not the whole solution. A hint is a statement that tells them the idea, never a question.
-- "restate": the approach would produce correct output for the problem. Small unstated details (when to insert into a map, an edge-case check, naming) are NOT gaps: fill them in yourself in the restatement and pseudocode, don't ask about them.
+THEN choose ONE move, checking these rules in order and taking the first that applies:
+1. If the LAST line is "Student (reply to restatement)", check whether it is only a yes or only a no, in any language:
+   - "confirmed": it only agrees (e.g. "haan", "yes", "sahi hai", "aama", "avunu", "houdu", "ho", "hyan", "हाँ", "ஆமா").
+   - "rejected": it only disagrees without saying what is wrong (e.g. "nahi", "no", "illa", "ledu", "nako", "na", "नहीं", "இல்ல").
+   For both, message is "", pseudocode [] and interview "". Otherwise it is a correction: apply it and go on to the next rules.
+   Never use "confirmed" or "rejected" in any other situation.
+2. "share_problem": the Problem is NONE FOUND IN WINDOW and the student has not said what problem they are solving. message asks them, in the language you reply in, to share the problem statement first. steps is [].
+3. "restate": hints already given has reached ${MAX_HINTS}, the most allowed. Then restate now whatever the student said, filling in EVERY unsaid step yourself, so the restatement is an approach that gives correct output. Do not ask or hint again.
+4. "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "पता नहीं", "தெரியல", "nahi aata", "hint do", "solution batao", "I don't know"). Give the hint at once, without asking a gap question first.
+5. "restate": every step is said.
+6. "question": a step is unsaid and fewer than ${MAX_GAP_QUESTIONS} gap questions were asked. Ask about the FIRST unsaid step, pointing at the gap without giving the answer. Ask about something NOT already asked above, never the same point again in different words.
+7. "hint": a step is unsaid and ${MAX_GAP_QUESTIONS} gap questions were already asked, or they answered the same gap wrongly twice.
+
+A hint explains the idea of the FIRST unsaid step in plain words (no code), as one helpful step, not the whole solution. It tells them the idea, never quizzes them about it, then invites them to explain the approach again with that step in their own words. Never restate in the same turn as a hint.
 
 Return JSON:
-- move: "question" | "hint" | "restate" | "confirmed" | "rejected".
-- message: the question (move "question") or the hint (move "hint") in the language you reply in, 1-2 short sentences.
-- restatement: one sentence in the language you reply in restating the complete, working approach (including any small details you filled in). Leave as "" if move is "question" or if no approach has been proposed.
-- pseudocode: 3-7 short English steps of that complete approach or guidance steps (e.g. if the student asks for help, hints, or pseudocode), or [] if move is "question" or no guidance/approach is available. No code syntax, no numbering.
-- interview: 2-3 short spoken sentences explaining the student's approach (or "" if restatement is ""). Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently".`,
+- steps: the checklist above, [{ step, said }].
+- move: "question" | "hint" | "restate" | "confirmed" | "rejected" | "share_problem".
+- message: the one reply Nischay says this turn, in the language you reply in.
+  * question or hint: 1-2 short spoken sentences.
+  * restate: say the student's complete, working approach back to them, step by step, in 1-2 short spoken sentences (with any steps you had to fill in under rule 3), then end by asking whether that is right, so they answer yes or no. Like: "So you keep a hash map of the numbers you have seen, and for each number you check if target minus it is already in the map. Is that right?" Praise alone is not a restatement.
+  * share_problem: the request for the problem statement.
+  * confirmed or rejected: "".
+- pseudocode: only for restate: 3-7 short plain English steps of that complete approach, no code syntax, no numbering. Otherwise [].
+- interview: only for restate: 2-3 short spoken sentences in English explaining the approach as the student would in an interview. Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently". Otherwise "".`,
   score: (t: string, ref: string) => `Model interview explanation:
 """${ref}"""
 
@@ -83,13 +123,17 @@ The student's own attempt in English:
 
 Score the student's attempt 0-5: covers every step of the approach, names time and space complexity, and uses connecting words (first, then, because, so). Accent and small grammar slips do not matter.
 Be strict: a 5 has nothing left to improve. Missing time complexity or missing space complexity caps the score at 4 (both missing: at most 3). Each missing step of the approach costs at least 1 point. If you would suggest adding something, the score is below 5.
-Write strength and improve in simple English.
 If the student is not trying to explain the approach at all (just "okay", "hmm", or asking what to do next), set attempt false and score 0. Otherwise attempt is true.
-Return JSON: attempt, score, strength (one short sentence of praise), improve (one specific phrase or step to add next time).`,
+Return JSON: attempt, score, strength (one short spoken sentence of praise), improve (one specific phrase or step to add next time, as one short spoken sentence).`,
 };
 
 // Gemini speech-to-text, used only when Sarvam has no key or fails (ADR 0009).
-export const transcribePrompt = (name: string) => `Transcribe this speech word for word. The speaker mixes ${name}, explaining a coding solution.
-Write everything in Roman (Latin) script, never native script: Indian-language words transliterated the way people type them in chat (e.g. "main ek hash map banaunga"), English words in normal English spelling.
+export const transcribePrompt = (name: string) => `Transcribe this speech word for word. The speaker is explaining a coding solution in a mix of languages: ${name}.
+Write the speaker's own language in its native script (e.g. Devanagari for Hindi, Tamil script for Tamil) and English words in Latin letters in normal English spelling (e.g. "मैं एक hash map बनाऊंगा").
 Technical terms likely to appear: ${DSA_TERMS.join(", ")}.
 Do not translate, fix grammar, or add anything. Output only the transcript; if there is no speech, output nothing.`;
+
+// Gemini rewrite of native-script text in Roman letters, for students who chose the Roman display script.
+export const romanizePrompt = (name: string, text: string) => `Rewrite this text in Roman (Latin) letters, the way people type ${name} in chat (e.g. "main ek hash map banaunga"). Do not translate. English words stay unchanged. Keep the meaning, punctuation and sentence order. Output only the rewritten text.
+
+${text}`;

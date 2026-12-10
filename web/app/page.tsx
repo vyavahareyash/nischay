@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
-import { LANGUAGES, type Language } from "@/lib/languages";
+import { LANGUAGES, type Language, type Script } from "@/lib/languages";
 import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
@@ -56,6 +56,11 @@ export default function Home() {
     setCode(problem.starter);
   };
   const stop = () => session.current?.micUp();
+  const listen = (text: string, english?: boolean) => (
+    <button className="speak" disabled={s.voiceLoading === text} onClick={() => session.current?.say(text, english)}>
+      {s.voiceLoading === text ? s.ui.voiceLoading : s.ui.listen}
+    </button>
+  );
 
   return (
     <main className="app">
@@ -95,6 +100,20 @@ export default function Home() {
               </option>
             ))}
           </select>
+          {s.language !== "english" && (
+            <select
+              className="chip"
+              aria-label={s.ui.script}
+              value={s.script}
+              onChange={(e) => {
+                session.current?.setScript(e.target.value as Script);
+                setCode(problem.starter);
+              }}
+            >
+              <option value="native">{s.ui.native}</option>
+              <option value="roman">{s.ui.roman}</option>
+            </select>
+          )}
           <label className="chip">
             <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />{" "}
             {s.ui.handsFree}
@@ -120,10 +139,11 @@ export default function Home() {
             <div key={i} className={`card ${c.who}`}>
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
-              {c.speak && (
-                <button className="speak" disabled={s.voiceLoading === c.text} onClick={() => session.current?.say(c.text, c.english)}>
-                  {s.voiceLoading === c.text ? s.ui.voiceLoading : s.ui.listen}
-                </button>
+              {c.extra && (
+                <>
+                  <p>{c.extra.text}</p>
+                  {listen(c.extra.text, true)}
+                </>
               )}
             </div>
           ))}
