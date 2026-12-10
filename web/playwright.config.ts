@@ -10,7 +10,14 @@ export default defineConfig({
   expect: { timeout: 10_000 }, // under parallel load the dev server can take over 5 s to compile and show Monaco
   reporter: [["list"], ["html", { open: "never" }]], // CI uploads playwright-report/ when tests fail
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      // A silent fake audio output that still keeps time: on CI (no sound card) parallel browsers competed for the
+      // output, and a Web Audio context that never ran gave the fake mic a silent stream (failure snapshots: listening, nothing heard).
+      use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--disable-audio-output"] } },
+    },
+  ],
   webServer: {
     command: `npx next dev -p ${PORT}`,
     url: `http://localhost:${PORT}`,
