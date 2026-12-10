@@ -74,6 +74,23 @@ export type State = {
 };
 type Reply = { ok: boolean; status: number; data: any };
 
+// What both front ends show for a State, so the web demo and the extension panel can't drift apart.
+// run names the Session method the button calls.
+export type Action = { label: string; run: "accept" | "reject" | "askHint" };
+export const actionsOf = (s: State): Action[] =>
+  s.busy
+    ? []
+    : s.phase === "confirm"
+      ? [
+          { label: s.ui.confirmYes, run: "accept" },
+          { label: s.ui.confirmNo, run: "reject" },
+        ]
+      : s.phase === "gap"
+        ? [{ label: s.ui.askHint, run: "askHint" }]
+        : [];
+export const micLabel = (s: State) =>
+  s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
+
 export type Api = {
   coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: each finished sentence of the reply, early (#28)
   transcribe(audio: Blob, language: Language, seconds: number, script: Script): Promise<Reply>;

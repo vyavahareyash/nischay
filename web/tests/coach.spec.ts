@@ -3,7 +3,7 @@ import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../li
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
-import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
+import { MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, initialState, micLabel } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -1340,4 +1340,24 @@ test("Script: Roman shows display text, speaks native, and is remembered", async
   await expect(script).toHaveValue("native");
   await page.getByRole("combobox", { name: "Language" }).selectOption("english");
   await expect(script).toHaveCount(0); // English has no Script choice
+});
+
+test("actionsOf: Yes/No while confirming, the Hint button on a Gap Question, nothing while busy", () => {
+  const s = initialState;
+  expect(actionsOf({ ...s, phase: "confirm" })).toEqual([
+    { label: s.ui.confirmYes, run: "accept" },
+    { label: s.ui.confirmNo, run: "reject" },
+  ]);
+  expect(actionsOf({ ...s, phase: "gap" })).toEqual([{ label: s.ui.askHint, run: "askHint" }]);
+  expect(actionsOf({ ...s, phase: "confirm", busy: true })).toEqual([]);
+  expect(actionsOf({ ...s, phase: "explain" })).toEqual([]);
+});
+
+test("micLabel: listening, then speaking, then thinking, else tap or hold", () => {
+  const s = { ...initialState, handsFree: false };
+  expect(micLabel({ ...s, listening: true, speaking: true, busy: true })).toBe(s.ui.listening);
+  expect(micLabel({ ...s, speaking: true, busy: true })).toBe(s.ui.speaking);
+  expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
+  expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
+  expect(micLabel(s)).toBe(s.ui.hold);
 });

@@ -523,6 +523,11 @@ ${ui.greeting}`;
       text
     };
   }
+  var actionsOf = (s) => s.busy ? [] : s.phase === "confirm" ? [
+    { label: s.ui.confirmYes, run: "accept" },
+    { label: s.ui.confirmNo, run: "reject" }
+  ] : s.phase === "gap" ? [{ label: s.ui.askHint, run: "askHint" }] : [];
+  var micLabel = (s) => s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
   var freshState = (language, problem, handsFree2 = true, script = DEFAULT_SCRIPT) => ({
     cards: [greetingCard(uiFor(language, script), problem)],
     phase: "explain",
@@ -1343,10 +1348,7 @@ ${ui.greeting}`;
       ...s.busy ? [typingEl("nischay", s)] : []
     );
     status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
-    actions.replaceChildren(
-      ...s.phase === "confirm" && !s.busy ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)] : [],
-      ...s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []
-    );
+    actions.replaceChildren(...actionsOf(s).map((a) => button(a.label, () => session[a.run]())));
     feed.scrollTop = feed.scrollHeight;
     languageSelect.value = s.language;
     for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark;
@@ -1367,9 +1369,7 @@ ${ui.greeting}`;
     wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
     mic.replaceChildren(
       s.listening || s.speaking ? wave : svg(MIC_ICON),
-      Object.assign(document.createElement("span"), {
-        textContent: s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold
-      }),
+      Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
       Object.assign(document.createElement("kbd"), { textContent: "Space" })
     );
   }

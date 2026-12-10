@@ -1,7 +1,7 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
 import { LANGUAGES, type Language, type Script } from "../../web/lib/languages";
-import { bindSpaceKey, createSession, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
+import { actionsOf, bindSpaceKey, createSession, micLabel, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 
 declare const chrome: any;
 
@@ -280,12 +280,7 @@ function render(s: State) {
     ...(s.busy ? [typingEl("nischay", s)] : []),
   );
   status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
-  actions.replaceChildren(
-    ...(s.phase === "confirm" && !s.busy
-      ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)]
-      : []),
-    ...(s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []),
-  );
+  actions.replaceChildren(...actionsOf(s).map((a) => button(a.label, () => session[a.run]())));
   feed.scrollTop = feed.scrollHeight; // after the actions render: they shrink the feed
   languageSelect.value = s.language;
   for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark; // header chip and pill
@@ -306,9 +301,7 @@ function render(s: State) {
   wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
   mic.replaceChildren(
     s.listening || s.speaking ? wave : svg(MIC_ICON),
-    Object.assign(document.createElement("span"), {
-      textContent: s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold,
-    }),
+    Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
     Object.assign(document.createElement("kbd"), { textContent: "Space" }),
   );
 }

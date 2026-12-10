@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
 import { LANGUAGES, type Language, type Script } from "@/lib/languages";
-import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
+import { actionsOf, bindSpaceKey, createSession, fetchApi, initialState, micLabel, stageOf, type Session } from "@/lib/session";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -208,13 +208,11 @@ export default function Home() {
         </p>
 
         <div className="actions">
-          {s.phase === "confirm" && !s.busy && (
-            <>
-              <button onClick={() => session.current?.accept()}>{s.ui.confirmYes}</button>
-              <button onClick={() => session.current?.reject()}>{s.ui.confirmNo}</button>
-            </>
-          )}
-          {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>{s.ui.askHint}</button>}
+          {actionsOf(s).map((a) => (
+            <button key={a.run} onClick={() => session.current?.[a.run]()}>
+              {a.label}
+            </button>
+          ))}
         </div>
 
         <div className="bar">
@@ -239,7 +237,7 @@ export default function Home() {
             ) : (
               <Icon d={MIC} />
             )}
-            <span>{s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold}</span>
+            <span>{micLabel(s)}</span>
             <kbd>Space</kbd>
           </button>
         </div>
