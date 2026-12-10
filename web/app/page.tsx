@@ -166,8 +166,8 @@ export default function Home() {
             </label>
           )}
           <label className="switch">
-            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
-            {s.ui.handsFree}
+            <span>{s.ui.handsFree}</span>
+            <input type="checkbox" role="switch" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
           </label>
         </div>
         <ol className="stages">
