@@ -52,7 +52,8 @@ const launch = async () => {
       `--load-extension=${EXT}`,
       "--use-fake-device-for-media-stream",
       "--use-fake-ui-for-media-stream",
-      `--use-file-for-fake-audio-capture=${toneWav(path.join(tmpdir(), "nischay-tone.wav"))}`,
+      // per worker: parallel tests must not rewrite a file another Chrome is reading
+      `--use-file-for-fake-audio-capture=${toneWav(path.join(tmpdir(), `nischay-tone-${process.pid}.wav`))}`,
     ],
   });
   // Choose the Language Mix explicitly (the panel reads it from the page's localStorage), never the default.

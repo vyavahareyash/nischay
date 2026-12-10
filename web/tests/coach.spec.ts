@@ -3,31 +3,42 @@ import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../li
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
-import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
+import { MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, initialState, micLabel } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
 // Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
 // Hold-to-talk too, unless a test turns Hands-free on (openHandsFree).
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => {
+// Every spoken line gets a short fake voice unless a test mocks /api/speak itself (its route wins): the server has no
+// key in tests, and the browser-voice fallback's timing in headless Chrome made Hands-free tests flaky.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
     localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
     localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
     localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
-  }),
-);
+  });
+  await page.route("**/api/speak", (route) => route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" }));
+});
 
 // Replaces browser speech recognition: each Space hold "hears" the next queued utterance.
 // Audio recording is off unless `record` is set, so most tests exercise the browser-transcript fallback.
 // "tone" is a loud stream (counts as speech), "silence" a silent one; both feed the real MediaRecorder.
 // "burst" (600 ms tone) or a list of ms (tone, silence, tone, …, then silence) plays on the first mic open
-// only, so Hands-free listening again afterwards hears silence.
+// only, so Hands-free listening again afterwards hears silence. It starts when the page starts listening (connects
+// its loudness meter), not when it asks for the mic: on a slow CI machine that gap ate most of the burst.
 async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" | number[] = false) {
   await page.addInitScript((record) => {
     const w = window as unknown as Record<string, unknown> & { __said: string[]; __played?: boolean };
     w.__said = [];
     const pattern = record === "burst" ? [600] : Array.isArray(record) ? record : null;
+    const plays = new WeakMap<MediaStream, () => void>();
+    const connect = AudioContext.prototype.createMediaStreamSource;
+    AudioContext.prototype.createMediaStreamSource = function (stream) {
+      plays.get(stream)?.();
+      plays.delete(stream);
+      return connect.call(this, stream);
+    };
     navigator.mediaDevices.getUserMedia = record
       ? async () => {
           const ctx = new AudioContext();
@@ -39,12 +50,14 @@ async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" 
           gain.gain.value = record === "tone" ? 1 : 0;
           if (pattern && !w.__played) {
             w.__played = true;
-            let t = ctx.currentTime;
-            pattern.forEach((ms, i) => {
-              gain.gain.setValueAtTime(i % 2 ? 0 : 1, t);
-              t += ms / 1000;
+            plays.set(dest.stream, () => {
+              let t = ctx.currentTime;
+              pattern.forEach((ms, i) => {
+                gain.gain.setValueAtTime(i % 2 ? 0 : 1, t);
+                t += ms / 1000;
+              });
+              gain.gain.setValueAtTime(0, t);
             });
-            gain.gain.setValueAtTime(0, t);
           }
           osc.start();
           return dest.stream;
@@ -112,6 +125,26 @@ test("main screen works without an API key", async ({ page, request }) => {
 
   const res = await request.post("/api/coach", { data: { step: "understand", transcript: "hash map" } });
   expect(res.status()).toBe(503);
+});
+
+test("coach column: Script and Hands-free sit behind Settings; the Student's bubble carries the language mark; the Restatement lists its Pseudocode", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD]);
+  await page.goto("/");
+
+  const settings = page.getByRole("button", { name: "Settings" });
+  const handsFree = page.getByRole("checkbox", { name: "Hands-free" });
+  await expect(handsFree).toBeHidden();
+  await settings.click();
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
+  await expect(handsFree).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Script" })).toBeVisible();
+
+  await speak(page, "hash map banaunga");
+  const you = page.locator(".card.you");
+  await expect(you).toHaveText("hash map banaunga"); // the mark is drawn by CSS, not part of the text
+  await expect(you).toHaveAttribute("data-mark", LANGUAGES.hinglish.mark);
+  await expect(page.locator(".steps li")).toHaveText(UNDERSTOOD.pseudocode);
 });
 
 test("full flow: Approach → Restatement → Confirmation → Pseudocode → Attempt → Explanation Score", async ({ page }) => {
@@ -294,10 +327,8 @@ test("Sarvam transcript replaces the browser's rough preview", async ({ page }) 
 async function holdSilently(page: Page, ms: number) {
   await expect(page.locator(".mic")).toBeEnabled(); // a press while the coach is still thinking is ignored
   await page.keyboard.down("Space");
-  if (ms > 0) {
-    await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
-    await page.waitForTimeout(ms);
-  }
+  await expect(page.locator(".mic.on")).toBeVisible(); // mic actually recording
+  await page.waitForTimeout(ms);
   await page.keyboard.up("Space");
 }
 
@@ -329,7 +360,11 @@ test("quick tap: no Sarvam call, tells the Student to hold the mic", async ({ pa
   const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
   await page.goto("/");
 
-  await holdSilently(page, 0);
+  await expect(page.locator(".mic")).toBeEnabled();
+  // Down and up in the same instant: two separate key presses from the test can land over 300 ms apart on a busy machine
+  await page.evaluate(() => {
+    for (const type of ["keydown", "keyup"]) window.dispatchEvent(new KeyboardEvent(type, { code: "Space" }));
+  });
 
   await expect(page.getByText(uiFor("hinglish", "roman").holdLonger)).toBeVisible();
   expect(calls.n).toBe(0);
@@ -634,10 +669,8 @@ test("Hands-free: speech then silence sends one clip with no key press", async (
 });
 
 test("Hands-free: a short pause does not end the turn", async ({ page }) => {
-  // 1 s of lead-in quiet first (a 0 ms burst, then quiet): the pattern starts at getUserMedia, and on a slow
-  // CI runner the level meter starts ~600 ms later, which used to swallow the first burst.
   // The pause sits mid-way between SPECULATE_MS and SILENCE_MS.
-  await fakeMic(page, [0, 1000, 400, 900, 400]);
+  await fakeMic(page, [400, 900, 400]);
   const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
@@ -690,6 +723,8 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
   const sent = await mockCoach(page, [QUESTION]);
   await openHandsFree(page);
   const toggle = page.getByRole("checkbox", { name: "Hands-free" });
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
 
   await expect(toggle).toBeChecked();
   await expect(page.locator(".mic.on")).toBeVisible();
@@ -698,6 +733,7 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
   await expect(page.getByRole("button", { name: /Hold to speak/ })).toBeVisible();
 
   await page.reload();
+  await settings.click();
   await expect(toggle).not.toBeChecked();
   await page.waitForTimeout(500);
   await expect(page.locator(".mic.on")).toHaveCount(0);
@@ -1164,7 +1200,8 @@ test("Hands-free: started from the toggle, with the browser's autoplay limit, a 
     await recordTranscribes(page);
     await recordSpeaks(page, 6000);
     await page.goto("/");
-    await page.getByRole("checkbox", { name: "Hands-free" }).check(); // the only tap
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("checkbox", { name: "Hands-free" }).check(); // the last tap: the late reply comes long after it
 
     await expect.poll(() => plays, { timeout: 15_000 }).toEqual(["play:ok"]);
   } finally {
@@ -1306,11 +1343,34 @@ test("Script: Roman shows display text, speaks native, and is remembered", async
   await expect.poll(() => spoken[0]).toEqual({ text: native, language: "hinglish" });
 
   const script = page.getByRole("combobox", { name: "Script" });
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
   await expect(script).toHaveValue("roman");
   await script.selectOption("native");
   await expect(page.getByText(uiFor("hinglish", "native").greeting)).toBeVisible();
   await page.reload();
+  await settings.click();
   await expect(script).toHaveValue("native");
   await page.getByRole("combobox", { name: "Language" }).selectOption("english");
   await expect(script).toHaveCount(0); // English has no Script choice
+});
+
+test("actionsOf: Yes/No while confirming, the Hint button on a Gap Question, nothing while busy", () => {
+  const s = initialState;
+  expect(actionsOf({ ...s, phase: "confirm" })).toEqual([
+    { label: s.ui.confirmYes, run: "accept" },
+    { label: s.ui.confirmNo, run: "reject" },
+  ]);
+  expect(actionsOf({ ...s, phase: "gap" })).toEqual([{ label: s.ui.askHint, run: "askHint" }]);
+  expect(actionsOf({ ...s, phase: "confirm", busy: true })).toEqual([]);
+  expect(actionsOf({ ...s, phase: "explain" })).toEqual([]);
+});
+
+test("micLabel: listening, then speaking, then thinking, else tap or hold", () => {
+  const s = { ...initialState, handsFree: false };
+  expect(micLabel({ ...s, listening: true, speaking: true, busy: true })).toBe(s.ui.listening);
+  expect(micLabel({ ...s, speaking: true, busy: true })).toBe(s.ui.speaking);
+  expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
+  expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
+  expect(micLabel(s)).toBe(s.ui.hold);
 });
