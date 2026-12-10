@@ -1214,7 +1214,7 @@ test("Roman display never delays the voice: the line is converted by the coach, 
 });
 
 test("fixed lines carry their committed Roman display: no conversion call", async () => {
-  const r = await (await import("../lib/coach")).coach({ step: "understand", transcript: "Student: haan", language: "hinglish", script: "roman" }, "no-key");
+  const r = await (await import("../lib/coach")).coach({ step: "understand", transcript: "Student: haan", language: "hinglish", script: "roman" }, { provider: "gemini", apiKey: "no-key", model: "m" });
   expect(r.data).toMatchObject({ move: "share_problem", display: uiFor("hinglish", "roman").shareProblem });
 });
 

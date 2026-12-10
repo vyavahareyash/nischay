@@ -105,7 +105,7 @@ const model = process.env.GEMINI_MODEL || DEFAULT_MODEL;
 const turn = await run(`(b) Gemini coach turn, ${model}`, async () => {
   await new Promise((ok) => setTimeout(ok, 4500)); // free tier: 15 requests a minute; kept out of the timing
   const t = performance.now();
-  const r = await coach(body, gk, model);
+  const r = await coach(body, { provider: "gemini", apiKey: gk, model });
   return { ms: performance.now() - t, out: r.status === 200 ? JSON.stringify(r.data) : `ERROR ${r.status} ${JSON.stringify(r.data)}` };
 });
 

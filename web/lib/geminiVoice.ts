@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { DEFAULT_MODEL } from "./coach";
+import { DEFAULT_MODEL, generate, type Llm } from "./llm";
 import { geminiCost, type Cost } from "./cost";
 import { LANGUAGES, isLanguage, type Language } from "./languages";
 import { romanizePrompt, transcribePrompt } from "./prompts";
@@ -61,14 +61,13 @@ export async function speak(t: string, apiKey: string): Promise<{ status: number
   }
 }
 
-// Native script -> Roman letters (the Roman display script). Not validated here: voice.transliterate checks the result.
-export async function transliterate(text: string, language: Language, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: { text?: string; error?: string }; cost?: Cost }> {
-  let cost: Cost | undefined; // kept if reading the reply throws: the call was still billed
+// Native script -> Roman letters (the Roman display script), by whichever text model is configured (not only Gemini).
+// Not validated here: voice.transliterate checks the result.
+export async function transliterate(text: string, language: Language, llm: Llm): Promise<{ status: number; data: { text?: string; error?: string }; cost?: Cost }> {
   try {
-    const res = await new GoogleGenAI({ apiKey }).models.generateContent({ model, contents: romanizePrompt(LANGUAGES[language].name, text) });
-    cost = geminiCost(res.usageMetadata);
-    return { status: 200, data: { text: (res.text ?? "").trim() }, cost };
+    const r = await generate(llm, { prompt: romanizePrompt(LANGUAGES[language].name, text) });
+    return { status: 200, data: { text: r.text.trim() }, cost: r.cost };
   } catch (e) {
-    return { ...fail(e), cost };
+    return fail(e);
   }
 }

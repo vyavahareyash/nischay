@@ -1,5 +1,5 @@
-import { GoogleGenAI } from "@google/genai";
-import { geminiCost, type Cost } from "./cost";
+import type { Cost } from "./cost";
+import { DEFAULT_MODEL, generate, type Llm } from "./llm";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "./prompts";
@@ -37,7 +37,7 @@ export function spokenSentences(json: string): string[] | undefined {
 }
 
 // Called by the web app's /api/coach route with the server's key; the extension reaches it through that route (ADR 0011).
-export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+export { DEFAULT_MODEL };
 
 // The extension sends the LeetCode page's Problem (untrusted page text); cap it without falling back to a hardcoded problem.
 function readProblem(p: unknown) {
@@ -67,8 +67,7 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
 // onSpeak gets each finished sentence of message (spokenSentences) while the rest of the reply is still being generated.
 export async function coach(
   body: any,
-  apiKey: string,
-  model = DEFAULT_MODEL,
+  llm: Llm,
   onSpeak?: (text: string) => void,
 ): Promise<{ status: number; data: any; cost?: Cost }> {
   const step: string = body?.step;
@@ -93,29 +92,26 @@ export async function coach(
 
   let cost: Cost | undefined; // kept when the reply fails to parse: the call was still billed
   try {
-    const stream = await new GoogleGenAI({ apiKey }).models.generateContentStream({
-      model,
-      contents: step === "understand" ? prompts.understand(transcript, asked, hints) : prompts.score(transcript, reference),
-      // No thinkingConfig: gemini-3.5-flash-lite reports 0 thinking tokens by default (checked 10 Dec 2026), and thinkingBudget 0 is rejected
-      config: {
-        systemInstruction: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
-        responseMimeType: "application/json",
-        responseJsonSchema: step === "understand" ? understandSchema(asked, hints) : SCHEMAS.score,
-      },
-    });
-    let text = "";
     let spoken = 0;
     let quiet = !onSpeak;
-    for await (const chunk of stream) {
-      text += chunk.text ?? "";
-      if (chunk.usageMetadata) cost = geminiCost(chunk.usageMetadata); // the last chunk carries the totals
-      if (quiet) continue;
-      const said = spokenSentences(text);
-      if (said === undefined) continue;
-      // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
-      if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text)) quiet = true;
-      else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
-    }
+    const r = await generate(
+      llm,
+      {
+        system: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
+        prompt: step === "understand" ? prompts.understand(transcript, asked, hints) : prompts.score(transcript, reference),
+        schema: step === "understand" ? understandSchema(asked, hints) : SCHEMAS.score,
+      },
+      (text) => {
+        if (quiet) return;
+        const said = spokenSentences(text);
+        if (said === undefined) return;
+        // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
+        if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text)) quiet = true;
+        else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
+      },
+    );
+    cost = r.cost;
+    const text = r.text;
     const parsed = JSON.parse(text);
     if (step === "score") return { status: 200, data: parsed as Score, cost };
     const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional

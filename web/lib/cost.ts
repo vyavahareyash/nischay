@@ -22,12 +22,18 @@ export function geminiInr(u: Usage | undefined): number {
 }
 
 // One provider call's cost; `units` is tokens (Gemini), seconds (Sarvam STT) or characters (Sarvam voice).
-export type Cost = { provider: "gemini" | "sarvam"; units: number; inr: number };
+export type Cost = { provider: "gemini" | "sarvam" | "llm"; units: number; inr: number };
 
 export const geminiCost = (u: (Usage & { totalTokenCount?: number }) | undefined): Cost => ({
   provider: "gemini",
   units: u?.totalTokenCount ?? 0,
   inr: geminiInr(u),
+});
+// An OpenAI-compatible model's call: prices come from the env (LLM_IN_USD_PER_M, LLM_OUT_USD_PER_M), not PRICES.
+export const llmCost = (u: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number } | null | undefined, usdPerM: [number, number] = [0, 0]): Cost => ({
+  provider: "llm",
+  units: u?.total_tokens ?? 0,
+  inr: (((u?.prompt_tokens ?? 0) * usdPerM[0] + (u?.completion_tokens ?? 0) * usdPerM[1]) / 1e6) * PRICES.INR_PER_USD,
 });
 export const sttCost = (seconds: number): Cost => ({ provider: "sarvam", units: seconds, inr: sttInr(seconds) });
 export const ttsCost = (chars: number): Cost => ({ provider: "sarvam", units: chars, inr: ttsInr(chars) });

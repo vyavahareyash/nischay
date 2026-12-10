@@ -1,12 +1,13 @@
 import { coach } from "@/lib/coach";
 import { limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
+import { llmFromEnv, llmKeyHint } from "@/lib/llm";
 import { romanDisplay } from "@/lib/display";
 
 export const dynamic = "force-dynamic"; // env is read at runtime, not baked in at build
 
 export function GET() {
-  return Response.json({ keySet: !!process.env.GEMINI_API_KEY });
+  return Response.json({ keySet: !!llmFromEnv() });
 }
 
 // The reply with Roman text added: the message (unless the coach already set display from its committed lines, or it is a
@@ -24,8 +25,8 @@ async function withDisplay(r: { status: number; data: any }, input: any, req: Re
 export async function POST(req: Request) {
   const blocked = await limited(req);
   if (blocked) return blocked;
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return Response.json({ error: "GEMINI_API_KEY not set" }, { status: 503 });
+  const llm = llmFromEnv();
+  if (!llm) return Response.json({ error: llmKeyHint() }, { status: 503 });
   // Only clients that ask for the stream get it: extension builds from before #28 read one JSON body
   const streams = req.headers.get("accept")?.includes("application/x-ndjson");
   // Sentences spoken before the stream opens wait here; once it opens, each goes out as it arrives
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   const input = await req.json().catch(() => null);
   // The Student's line in Roman, converted alongside the coach call and awaited only after the last { speak } line
   const heard = romanDisplay(req, input?.language, input?.script, input?.heard);
-  const reply = coach(input, apiKey, process.env.GEMINI_MODEL || undefined, streams ? onSpeak : undefined).then((r) => {
+  const reply = coach(input, llm, streams ? onSpeak : undefined).then((r) => {
     logCost("coach", req, r.cost);
     return r;
   });
