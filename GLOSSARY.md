@@ -22,6 +22,10 @@ _Avoid_: Question, challenge, exercise
 The blend of an Indian language and English the Student speaks in, such as Hinglish or Tamil + English. The Student picks it; Nischay replies in it; Pseudocode and the Model Explanation are always English.
 _Avoid_: Vernacular, dialect, native language
 
+**Script**:
+Which letters the Student reads their Language Mix in: Native (the language's own script, the default) or Roman (Latin letters). A display choice only: speech and transcripts are always native script, and English has no Script choice.
+_Avoid_: Alphabet, transliteration mode
+
 **Approach**:
 The Student's own spoken account of how they would solve the Problem, in their Language Mix, including any later Follow-ups and Corrections.
 _Avoid_: Explanation, solution, logic, answer
