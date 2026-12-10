@@ -18,6 +18,24 @@ All voices: `bulbul:v4-flash`, speaker `simran_en_customer`.
 
 **End to end**, from the Student stopping to Nischay's first sound, (a) + (b) + the slower (e): **about 2.97 s**. The coach turn is about 70% of it.
 
+## Before voice-first (10 Dec 2026)
+
+Baseline on `feat/voice-first-coach` before any code change, same clip, median of 3 runs, `npm run latency` with `npm run dev` on `LATENCY_BASE`. Rows (g) and (h) are new.
+
+| Item | Median | Runs (ms) |
+|---|---|---|
+| (a) Sarvam STT `saaras:v4` | 491 ms | 921, 491, 411 |
+| (b) Gemini coach turn, `gemini-3.5-flash-lite` | 1,624 ms | 1624, 1499, 1649 |
+| (c) Sarvam TTS full, English | 4,187 ms | 1697, 4187, 4772 |
+| (d) Sarvam TTS full, Hinglish | 1,974 ms | 1165, 5170, 1974 |
+| (e) Sarvam TTS stream, first byte, English | 248 ms | 248, 189, 279 |
+| (e) Sarvam TTS stream, first byte, Hinglish | 201 ms | 201, 306, 183 |
+| (f) Sarvam-30B chat | n/a | `400`, model deprecated |
+| (g) coach: first `{ speak }` line | 1,392 ms | 1261, 1392, 1414 |
+| (h) end to end: quiet to first audio byte (Hands-free, excluding the 1.2 s window) | 2,233 ms | (a) 491 + (g) 1392 + stream 350 |
+
+(c) and (d) were slow and noisy on this run (Sarvam full TTS); they are not on the Hands-free path.
+
 ## Decisions
 
 - **`SPEAK_ALL = true`.** The Hinglish line in `simran_en_customer` sounds natural, so in Hands-free every Nischay reply is spoken (#25).
