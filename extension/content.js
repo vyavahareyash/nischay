@@ -1235,11 +1235,10 @@
         Object.assign(document.createElement("kbd"), { textContent: "Space" })
       );
     }, scheduleReclamp = function() {
-      if (reclampRaf) return;
-      reclampRaf = requestAnimationFrame(() => {
-        reclampRaf = 0;
+      clearTimeout(reclampTimer);
+      reclampTimer = setTimeout(() => {
         if (layout.mode === "dock" && !layout.closed) clampPartition(layout.w);
-      });
+      }, 200);
     }, applyLayout = function() {
       const dock = layout.mode === "dock" && !layout.closed;
       panel.hidden = layout.mode === "min" || !!layout.closed;
@@ -1491,10 +1490,10 @@
     const clamped = /* @__PURE__ */ new Map();
     const SKIP_CLAMP = "#nischay-root, pre, code, table, svg, .view-lines, .lines-content, .ace_content, .CodeMirror-code, .cm-content";
     const restoreClamped = () => {
-      for (const [el, s] of clamped) {
-        el.style.maxWidth = s.maxWidth;
-        el.style.right = s.right;
-        el.style.minWidth = s.minWidth;
+      for (const [el, { was, set }] of clamped) {
+        if (el.style.maxWidth === set.maxWidth) el.style.maxWidth = was.maxWidth;
+        if (el.style.right === set.right) el.style.right = was.right;
+        if (el.style.minWidth === set.minWidth) el.style.minWidth = was.minWidth;
       }
       clamped.clear();
     };
@@ -1511,24 +1510,30 @@
         document.body.style.setProperty("min-width", "0", "important");
       }
       if (!document.body) return avail;
+      const todo = [];
       for (const node of document.body.querySelectorAll("*")) {
         const el = node;
         if (!el.style || el.closest(SKIP_CLAMP)) continue;
         const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0 || r.right <= avail + 1) continue;
+        if (r.width === 0 || r.height === 0 || r.right <= avail + 1 || r.left >= avail) continue;
         const cs = getComputedStyle(el);
-        if (cs.position !== "fixed" && (cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
-        clamped.set(el, { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth });
-        if (cs.position === "fixed" && r.left <= 2 && cs.right !== "auto") {
+        const fixed = cs.position === "fixed";
+        if (!fixed && (cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
+        todo.push({ el, fixed, left: r.left, width: r.width, right: cs.right === "auto" ? NaN : parseFloat(cs.right) || 0 });
+      }
+      for (const { el, fixed, left, width, right } of todo) {
+        const was = { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth };
+        if (fixed && left <= 2 && !isNaN(right)) {
           el.style.setProperty("right", `${dockW}px`, "important");
           el.style.setProperty("max-width", `${avail}px`, "important");
           el.style.setProperty("min-width", "0", "important");
-        } else if (cs.position === "fixed" && cs.right !== "auto" && r.width < avail) {
-          el.style.setProperty("right", `${(parseFloat(cs.right) || 0) + dockW}px`, "important");
+        } else if (fixed && !isNaN(right) && width < avail) {
+          el.style.setProperty("right", `${right + dockW}px`, "important");
         } else {
-          el.style.setProperty("max-width", `${Math.max(0, avail - Math.max(0, r.left))}px`, "important");
+          el.style.setProperty("max-width", `${Math.max(0, avail - Math.max(0, left))}px`, "important");
           el.style.setProperty("min-width", "0", "important");
         }
+        clamped.set(el, { was, set: { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth } });
       }
       return avail;
     };
@@ -1544,7 +1549,7 @@
         document.body.style.minWidth = origBody.minWidth;
       }
     };
-    let reclampRaf = 0;
+    let reclampTimer;
     let lastPartitionKey = "";
     const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
     const pill = $(".pill");

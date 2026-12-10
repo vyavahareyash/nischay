@@ -516,7 +516,9 @@ test("partition layout: 100vw and position:fixed page shells stay on the left wi
             .ide-vw { width: 100vw; display: flex; }
             .pane { flex: 1; min-width: 0; }
           </style>
-          <div class="ide-fixed"><div class="ide-vw"><div class="pane" data-track-load="description_content">Given an array.</div><div class="pane" id="ed">Editor</div></div></div>`,
+          <div class="ide-fixed"><div class="ide-vw"><div class="pane" data-track-load="description_content">Given an array.</div><div class="pane" id="ed">Editor</div></div></div>
+          <div id="own" style="position:absolute;top:0;left:0;width:1300px;max-width:1350px">own</div>
+          <div id="drawer" style="position:absolute;top:0;left:1200px;width:200px">drawer</div>`,
       }),
     );
 
@@ -533,8 +535,20 @@ test("partition layout: 100vw and position:fixed page shells stay on the left wi
     await expect.poll(() => page.locator(".ide-vw").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
     await expect.poll(() => page.locator("#ed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
 
-    // Floating or closing restores the full 1440px width
+    // A drawer parked off-screen is left alone; content added later is clamped too
+    expect(await page.locator("#drawer").evaluate((el) => (el as HTMLElement).style.maxWidth)).toBe("");
+    await page.evaluate(() => {
+      const d = document.createElement("div");
+      d.id = "late";
+      d.textContent = "late";
+      d.style.cssText = "position:absolute;top:50px;left:0;width:1400px";
+      document.body.append(d);
+    });
+    await expect.poll(() => page.locator("#late").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
+
+    // Floating or closing restores the full 1440px width, and the page's own inline max-width comes back
     await root.getByRole("button", { name: "Float as card" }).click();
+    await expect.poll(() => page.locator("#own").evaluate((el) => (el as HTMLElement).style.maxWidth)).toBe("1350px");
     await expect.poll(() => page.locator(".ide-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1440);
     await expect.poll(() => page.locator(".ide-vw").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1440);
 
