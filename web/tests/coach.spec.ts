@@ -634,7 +634,7 @@ test("Hands-free: speech then silence sends one clip with no key press", async (
 });
 
 test("Hands-free: a short pause does not end the turn", async ({ page }) => {
-  await fakeMic(page, [400, 700, 400]);
+  await fakeMic(page, [400, 900, 400]); // the pause sits mid-way between SPECULATE_MS and SILENCE_MS
   const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
