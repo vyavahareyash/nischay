@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_MODEL } from "./coach";
 import { geminiCost, type Cost } from "./cost";
 import { LANGUAGES, isLanguage } from "./languages";
-import { DSA_TERMS } from "./problem";
+import { transcribePrompt } from "./prompts";
 
 // Gemini stand-ins for sarvam.ts, used when only a Gemini key is set (ADR 0009). Same signatures and replies,
 // so callers pick a provider by which key they have.
@@ -27,10 +27,7 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string,
           parts: [
             { inlineData: { mimeType: audio.type.split(";")[0] || "audio/webm", data: btoa(bin) } },
             {
-              text: `Transcribe this speech word for word. The speaker mixes ${name}, explaining a coding solution.
-Write everything in Roman (Latin) script, never native script: Indian-language words transliterated the way people type them in chat (e.g. "main ek hash map banaunga"), English words in normal English spelling.
-Technical terms likely to appear: ${DSA_TERMS.join(", ")}.
-Do not translate, fix grammar, or add anything. Output only the transcript; if there is no speech, output nothing.`,
+              text: transcribePrompt(name),
             },
           ],
         },

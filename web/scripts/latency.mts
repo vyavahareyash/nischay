@@ -5,7 +5,8 @@
 // Needs SARVAM_API_KEY and GEMINI_API_KEY (npm script reads ../.env). Plan Task 1, issue #20.
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { DEFAULT_MODEL, coach, persona } from "../lib/coach";
+import { DEFAULT_MODEL, coach } from "../lib/coach";
+import { persona } from "../lib/prompts";
 import * as sarvam from "../lib/sarvam";
 
 const RUNS = 3;
