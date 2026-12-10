@@ -1,4 +1,5 @@
-import { persona, spokenPart } from "../lib/coach";
+import { spokenPart } from "../lib/coach";
+import { persona } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
 import { MAX_GAP_QUESTIONS } from "../lib/session";
