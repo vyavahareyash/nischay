@@ -756,6 +756,7 @@ ${ui.greeting}`;
     const queue = [];
     let sayId = 0;
     let stop2 = new AbortController();
+    const inFlight = /* @__PURE__ */ new Map();
     const canStream = !!host2.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
     const player = new Audio();
     let unlocked = false;
@@ -769,6 +770,8 @@ ${ui.greeting}`;
       sayId++;
       stop2.abort();
       stop2 = new AbortController();
+      for (const [key, p] of inFlight) if (voices.get(key) === p) voices.delete(key);
+      inFlight.clear();
       queue.length = 0;
       if (state.speaking) set({ speaking: false });
       speechSynthesis.cancel();
@@ -782,6 +785,7 @@ ${ui.greeting}`;
     function enqueue(text, language) {
       queue.push({ text, language });
       if (!state.speaking) next();
+      else if (queue.length === 1) voice(queue[0]);
     }
     async function next() {
       const v = queue.shift();
@@ -817,9 +821,11 @@ ${ui.greeting}`;
       const { signal } = stop2;
       const p = (canStream ? host2.api.speakStream(v.text, v.language, signal).then((r) => r && streamed(r, signal, play)) : host2.api.speak(v.text, v.language)).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url) => {
         if (!url && voices.get(key) === p) voices.delete(key);
+        if (inFlight.get(key) === p) inFlight.delete(key);
         return url;
       });
       voices.set(key, p);
+      if (canStream) inFlight.set(key, p);
       return p;
     }
     async function coach(body) {

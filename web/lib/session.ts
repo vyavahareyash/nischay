@@ -387,6 +387,7 @@ export function createSession(host: Host) {
   const queue: { text: string; language: Language }[] = [];
   let sayId = 0;
   let stop = new AbortController(); // aborted on every stop, with the voices being fetched for what was stopped
+  const inFlight = new Map<string, Promise<string | null>>(); // streamed fetches a stop aborts (whole-file ones aren't aborted)
   const canStream = !!host.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
   // One element for every reply, started inside the Student's tap (unlock): browsers let audio start only within
   // ~5 s of a tap, and later Hands-free turns have no tap at all, but an element once started by a tap stays allowed.
@@ -403,6 +404,9 @@ export function createSession(host: Host) {
     sayId++;
     stop.abort();
     stop = new AbortController();
+    // the aborted fetches settle later; a Listen right now must fetch afresh, not wait on one of them
+    for (const [key, p] of inFlight) if (voices.get(key) === p) voices.delete(key);
+    inFlight.clear();
     queue.length = 0;
     if (state.speaking) set({ speaking: false });
     speechSynthesis.cancel();
@@ -419,6 +423,7 @@ export function createSession(host: Host) {
   function enqueue(text: string, language: Language) {
     queue.push({ text, language });
     if (!state.speaking) next();
+    else if (queue.length === 1) voice(queue[0]); // prefetch: a sentence arriving while one plays is ready when it ends
   }
 
   // Plays the queue in order; while it plays, Hands-free waits, so the mic never records Nischay's voice.
@@ -469,9 +474,11 @@ export function createSession(host: Host) {
       .catch(() => null)
       .then((url) => {
         if (!url && voices.get(key) === p) voices.delete(key); // retry next time instead of caching a failure or a cut-off stream
+        if (inFlight.get(key) === p) inFlight.delete(key);
         return url;
       });
     voices.set(key, p);
+    if (canStream) inFlight.set(key, p);
     return p;
   }
 

@@ -378,16 +378,16 @@ test("Model Explanation is spoken only on request, fetched once, replays reuse i
 // A real MP3 (1 s cut from a Sarvam reply), so MediaSource can decode it.
 const VOICE_MP3 = readFileSync(path.join(__dirname, "fixtures/voice.mp3")).toString("base64");
 
-test("streamed voice: playback starts before the whole reply is downloaded, replays are not re-fetched", async ({ page }) => {
-  await fakeMic(page);
-  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+// route.fulfill can't hold part of a body, so fetch is replaced in the page: /api/speak sends the first half of the MP3
+// at once, the rest once the test calls __release (an abort errors the body, as a real fetch would). Counts requests
+// (__speaks) and browser-voice use (__synth); `plays` collects each play() of a reply (not the unlock).
+async function streamSpeak(page: Page) {
   const plays: string[] = [];
   page.on("console", (m) => m.text().startsWith("play:") && plays.push(m.text()));
-  // route.fulfill can't hold part of a body, so fetch is replaced in the page: the first half of the MP3 at once,
-  // the rest once the test calls __release
   await page.addInitScript((mp3) => {
-    const w = window as unknown as { __speaks: number; __release: () => void };
-    w.__speaks = 0;
+    const w = window as unknown as { __speaks: number; __synth: number; __release: () => void };
+    w.__speaks = w.__synth = 0;
+    speechSynthesis.speak = () => w.__synth++;
     const bytes = Uint8Array.from(atob(mp3), (c) => c.charCodeAt(0));
     const real = window.fetch;
     window.fetch = (input, init) => {
@@ -396,8 +396,10 @@ test("streamed voice: playback starts before the whole reply is downloaded, repl
       const half = bytes.length >> 1;
       const body = new ReadableStream({
         async start(c) {
+          init?.signal?.addEventListener("abort", () => c.error(new DOMException("aborted", "AbortError")));
           c.enqueue(bytes.slice(0, half));
           await new Promise((r) => (w.__release = () => r(null)));
+          if (init?.signal?.aborted) return;
           c.enqueue(bytes.slice(half));
           c.close();
         },
@@ -407,23 +409,52 @@ test("streamed voice: playback starts before the whole reply is downloaded, repl
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () {
       const p = play.call(this);
-      if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`)); // not the unlock
+      if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`));
       return p;
     };
   }, VOICE_MP3);
-  await page.goto("/");
+  const count = () =>
+    page.evaluate(() => {
+      const w = window as unknown as { __speaks: number; __synth: number };
+      return { __speaks: w.__speaks, __synth: w.__synth };
+    });
+  return { plays, count, release: () => page.evaluate(() => (window as unknown as { __release: () => void }).__release()) };
+}
 
+async function toModelExplanation(page: Page) {
+  await page.goto("/");
   await speak(page, "hash map use karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await speak(page, "haan");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+}
+
+test("streamed voice: playback starts before the whole reply is downloaded, replays are not re-fetched", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+  const { plays, count, release } = await streamSpeak(page);
+  await toModelExplanation(page);
+
   await page.getByRole("button", { name: /Suno/ }).click();
   await expect.poll(() => plays).toEqual(["play:ok"]); // playing on the first half
-  await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await release();
   await expect(page.locator(".mic.speaking")).toHaveCount(0, { timeout: 5000 }); // the voice ended
   await page.getByRole("button", { name: /Suno/ }).click();
   await expect.poll(() => plays).toEqual(["play:ok", "play:ok"]);
-  expect(await page.evaluate(() => (window as unknown as { __speaks: number }).__speaks)).toBe(1);
+  expect((await count()).__speaks).toBe(1);
+});
+
+test("streamed voice: Listen again while the line is still streaming fetches it afresh, no browser voice", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+  const { plays, count } = await streamSpeak(page);
+  await toModelExplanation(page);
+
+  await page.getByRole("button", { name: /Suno/ }).click();
+  await expect.poll(() => plays).toEqual(["play:ok"]);
+  await page.getByRole("button", { name: /Suno/ }).click(); // the first stream is still held
+  await expect.poll(() => plays).toEqual(["play:ok", "play:ok"]);
+  expect(await count()).toEqual({ __speaks: 2, __synth: 0 });
 });
 
 test("Correction: rejecting a Restatement re-sends the Approach with the fix", async ({ page }) => {
@@ -731,9 +762,10 @@ test("Hands-free label in every UI language set", () => {
 
 // A 0.2 s soft tone as a WAV, so the browser really plays the reply and its end resumes listening.
 // Not silence: Chrome lets silent media autoplay, which would hide the autoplay limit.
-const VOICE_WAV = (() => {
-  const pcm = Buffer.alloc(3200 * 2);
-  for (let i = 0; i < 3200; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 16000) * 3000), i * 2);
+// A 440 Hz tone of `samples` at 16 kHz.
+const wav = (samples: number) => {
+  const pcm = Buffer.alloc(samples * 2);
+  for (let i = 0; i < samples; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 16000) * 3000), i * 2);
   const h = Buffer.alloc(44);
   h.write("RIFF", 0);
   h.writeUInt32LE(36 + pcm.length, 4);
@@ -748,7 +780,8 @@ const VOICE_WAV = (() => {
   h.write("data", 36);
   h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
-})();
+};
+const VOICE_WAV = wav(3200);
 
 // Records each speak request; `holdMs` delays the reply, as a slow voice would.
 async function recordSpeaks(page: Page, holdMs = 0) {
@@ -893,6 +926,24 @@ test("coach stream: sentences are queued as they arrive, and a card they fully c
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 });
   expect(spoken.map((s) => s.text)).toEqual([FIRST, "Sahi hai?"]); // whitespace differences don't make it speak twice
+});
+
+test("coach stream: a sentence that arrives while one is playing is fetched before that one ends", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const release = await streamCoach(page, [FIRST, "Sahi hai?"], { ...UNDERSTOOD, message: `${FIRST} Sahi hai?` });
+  await recordTranscribes(page);
+  const spoken: string[] = [];
+  await page.route("**/api/speak", (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    return route.fulfill({ body: wav(16000 * 4), contentType: "audio/wav" }); // 4 s each
+  });
+  await openHandsFree(page);
+
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await release(); // the second sentence arrives while the first plays
+  await expect.poll(() => spoken, { timeout: 2000 }).toEqual([FIRST, "Sahi hai?"]); // well before the first's 4 s end
+  await release();
 });
 
 test("Start over while sentences are still arriving drops the rest", async ({ page }) => {
