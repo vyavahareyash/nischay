@@ -30,7 +30,18 @@ jobs:
             echo "::error::Committed extension bundle is stale: run 'cd web && npm run build:extension' and commit."
             exit 1
           fi
-      - run: npx playwright install --with-deps chromium
+      # The browser download is cached per Playwright version; its system libraries are installed every run (apt, not cacheable here)
+      - id: pw
+        run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
       - run: npm test
       - if: failure()
         uses: actions/upload-artifact@v4

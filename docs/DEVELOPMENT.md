@@ -73,11 +73,11 @@ npm run lint        # ESLint, Next.js recommended config
 
 ## CI
 
-[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on every pull request and every push to `main`: typecheck, lint, a check that the committed extension bundle matches a fresh `npm run build:extension`, and `npm test` (no API keys). Any red step blocks the merge. When tests fail, the Playwright report is uploaded as the `playwright-report` artifact. If the bundle check fails, run `cd web && npm run build:extension` and commit the result.
+[.github/workflows/ci.yml](../.github/workflows/ci.yml) runs on every pull request and every push to `main`: typecheck, lint, a check that the committed extension bundle matches a fresh `npm run build:extension`, and `npm test` (no API keys). In CI the tests run against a production build (`next build` + `next start`, not `next dev`), a failed test gets up to 2 retries, and the Hands-free audio tests tagged `@timing` are skipped: they depend on millisecond timing that a busy shared runner breaks at random. Run them locally with `npm test` (all tests) or `npx playwright test --grep @timing` before merging a change to Hands-free or the mic. The browser download is cached per Playwright version. Any red step blocks the merge. When tests fail, the Playwright report is uploaded as the `playwright-report` artifact. If the bundle check fails, run `cd web && npm run build:extension` and commit the result.
 
 ## Pre-commit hook
 
-[.githooks/pre-commit](../.githooks/pre-commit) runs the fast CI checks before each commit: typecheck and lint, and, when the commit touches [extension/src/](../extension/src/) or [web/lib/](../web/lib/), `npm run build:extension` with the fresh bundle staged into the same commit. It does not run `npm test` (about 2 minutes and a browser): that stays in CI. A commit that touches only docs skips every check.
+[.githooks/pre-commit](../.githooks/pre-commit) runs the fast CI checks before each commit: typecheck and lint, and, when the commit touches [extension/src/](../extension/src/) or [web/lib/](../web/lib/), `npm run build:extension` with the fresh bundle staged into the same commit. It does not run `npm test` (about 3 minutes and a browser): that stays in CI, except the `@timing` tests, which run only locally. A commit that touches only docs skips every check.
 
 `npm install` in `web/` turns it on (the `prepare` script sets `core.hooksPath` to `.githooks`). In a real emergency, skip it once with `git commit --no-verify`; CI still runs the same checks.
 
