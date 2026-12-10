@@ -309,7 +309,11 @@ const checkProblem = () => {
   }
 };
 checkProblem();
-const observer = new MutationObserver(checkProblem);
+const observer = new MutationObserver((mutations) => {
+  checkProblem();
+  if (layout.mode === "dock" && !layout.closed && mutations.some((m) => !(m.target as Element)?.closest?.("#nischay-root, .view-lines, .CodeMirror-code, .ace_content")))
+    scheduleReclamp();
+});
 observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
 
 const stop = () => session.micUp();
@@ -320,12 +324,12 @@ mic.addEventListener("pointercancel", stop);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
 $<HTMLButtonElement>("#restart").onclick = session.restart;
 
-// ---- layout (#51): a floating card dragged by its header, a docked side panel that narrows the page, or a pill.
+// ---- layout (#51, #68): defaults to a docked non-overlapping right partition; can switch to a floating card or pill.
 // Saved in the page's localStorage, like the session's settings.
 // closed: nothing on the page, not even the pill, until the toolbar button; the mode is kept for then.
 type Layout = { mode: "float" | "dock" | "min"; closed?: boolean; x?: number; y?: number; w: number };
 const LAYOUT = "nischay.layout";
-const layout: Layout = { mode: "float", w: 400 };
+const layout: Layout = { mode: "dock", w: 400 };
 try {
   const saved = JSON.parse(localStorage.getItem(LAYOUT) || "{}"); // the page owns this storage: check every field
   if (["float", "dock", "min"].includes(saved.mode)) layout.mode = saved.mode;
@@ -337,7 +341,93 @@ const save = () => {
     localStorage.setItem(LAYOUT, JSON.stringify(layout));
   } catch {} // private window etc.: the layout just isn't remembered
 };
-const pageWidth = document.documentElement.style.width; // the page's own, put back when the panel undocks
+const docEl = document.documentElement;
+const origHtml = {
+  width: docEl.style.width,
+  maxWidth: docEl.style.maxWidth,
+  minWidth: docEl.style.minWidth,
+  overflowX: docEl.style.overflowX,
+};
+const origBody = document.body
+  ? { width: document.body.style.width, maxWidth: document.body.style.maxWidth, minWidth: document.body.style.minWidth }
+  : null;
+type Inline = { maxWidth: string; right: string; minWidth: string };
+const clamped = new Map<HTMLElement, { was: Inline; set: Inline }>();
+const SKIP_CLAMP = "#nischay-root, pre, code, table, svg, .view-lines, .lines-content, .ace_content, .CodeMirror-code, .cm-content";
+const restoreClamped = () => {
+  for (const [el, { was, set }] of clamped) {
+    // only undo what we wrote: the page may have set its own value since
+    if (el.style.maxWidth === set.maxWidth) el.style.maxWidth = was.maxWidth;
+    if (el.style.right === set.right) el.style.right = was.right;
+    if (el.style.minWidth === set.minWidth) el.style.minWidth = was.minWidth;
+  }
+  clamped.clear();
+};
+const clampPartition = (dockW: number) => {
+  restoreClamped();
+  const avail = Math.max(0, window.innerWidth - dockW);
+  docEl.style.setProperty("width", `calc(100% - ${dockW}px)`, "important");
+  docEl.style.setProperty("max-width", `calc(100% - ${dockW}px)`, "important");
+  docEl.style.setProperty("min-width", "0", "important");
+  docEl.style.setProperty("overflow-x", "clip", "important");
+  if (document.body) {
+    document.body.style.setProperty("width", "100%", "important");
+    document.body.style.setProperty("max-width", "100%", "important");
+    document.body.style.setProperty("min-width", "0", "important");
+  }
+  if (!document.body) return avail;
+  // Constrain 100vw and position:fixed page shells (e.g. HackerRank/LeetCode IDE views) into the left partition.
+  // Read everything first, then write: interleaving forces a layout per element.
+  const todo: { el: HTMLElement; fixed: boolean; left: number; width: number; right: number }[] = [];
+  for (const node of document.body.querySelectorAll("*")) {
+    const el = node as HTMLElement;
+    if (!el.style || el.closest(SKIP_CLAMP)) continue;
+    const r = el.getBoundingClientRect();
+    // left >= avail: parked off-screen (drawer, menu); squeezing it would leave it empty when it slides in
+    if (r.width === 0 || r.height === 0 || r.right <= avail + 1 || r.left >= avail) continue;
+    const cs = getComputedStyle(el);
+    const fixed = cs.position === "fixed";
+    if (!fixed && (cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
+    todo.push({ el, fixed, left: r.left, width: r.width, right: cs.right === "auto" ? NaN : parseFloat(cs.right) || 0 });
+  }
+  for (const { el, fixed, left, width, right } of todo) {
+    const was = { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth };
+    if (fixed && left <= 2 && !isNaN(right)) {
+      el.style.setProperty("right", `${dockW}px`, "important");
+      el.style.setProperty("max-width", `${avail}px`, "important");
+      el.style.setProperty("min-width", "0", "important");
+    } else if (fixed && !isNaN(right) && width < avail) {
+      el.style.setProperty("right", `${right + dockW}px`, "important");
+    } else {
+      el.style.setProperty("max-width", `${Math.max(0, avail - Math.max(0, left))}px`, "important");
+      el.style.setProperty("min-width", "0", "important");
+    }
+    clamped.set(el, { was, set: { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth } });
+  }
+  return avail;
+};
+const restorePartition = () => {
+  restoreClamped();
+  docEl.style.width = origHtml.width;
+  docEl.style.maxWidth = origHtml.maxWidth;
+  docEl.style.minWidth = origHtml.minWidth;
+  docEl.style.overflowX = origHtml.overflowX;
+  if (document.body && origBody) {
+    document.body.style.width = origBody.width;
+    document.body.style.maxWidth = origBody.maxWidth;
+    document.body.style.minWidth = origBody.minWidth;
+  }
+};
+let reclampTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleReclamp() {
+  // throttled, not debounced: a page that changes its DOM every <200 ms would otherwise never be re-clamped
+  if (reclampTimer) return;
+  reclampTimer = setTimeout(() => {
+    reclampTimer = undefined;
+    if (layout.mode === "dock" && !layout.closed) clampPartition(layout.w);
+  }, 200);
+}
+let lastPartitionKey = "";
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const pill = $<HTMLButtonElement>(".pill");
 const grip = $<HTMLElement>(".grip");
@@ -350,8 +440,10 @@ function applyLayout() {
   layout.w = clamp(layout.w, 320, 720);
   grip.setAttribute("aria-valuenow", String(layout.w));
   panel.style.width = dock ? `${layout.w}px` : "";
-  // shortcut: a page that sizes itself by the viewport (100vw) ignores this and sits under the panel
-  document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : pageWidth;
+  const avail = dock ? clampPartition(layout.w) : (restorePartition(), window.innerWidth);
+  const partitionKey = dock ? `dock:${avail}` : "free";
+  if (partitionKey !== lastPartitionKey && (dock || lastPartitionKey)) window.dispatchEvent(new Event("resize"));
+  lastPartitionKey = partitionKey;
   panel.style.inset = "";
   if (layout.mode === "float" && !layout.closed && layout.x != null && layout.y != null) {
     const r = panel.getBoundingClientRect();
@@ -423,7 +515,9 @@ grip.onkeydown = (e) => {
   applyLayout();
   save();
 };
-window.addEventListener("resize", applyLayout); // keeps the card on screen
+window.addEventListener("resize", (e) => {
+  if (e.isTrusted) applyLayout(); // keeps the card on screen and updates partition width; ignores our own resize ping
+});
 applyLayout();
 bindSpaceKey(session);
 render(session.state);
