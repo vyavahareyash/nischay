@@ -596,6 +596,15 @@ ${ui.greeting}`;
         body: JSON.stringify({ text, language })
       });
       return r.ok ? r.blob() : null;
+    },
+    async speakStream(text, language, signal) {
+      const r = await fetch(`${base}/api/speak`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ text, language, stream: true }),
+        signal
+      });
+      return r.ok ? r : null;
     }
   });
 

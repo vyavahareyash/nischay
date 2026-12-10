@@ -33,21 +33,27 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string)
   }
 }
 
-// On success `audio` is base64 MP3; otherwise `data` holds the error.
 // Voice code: the Language Mix's (hi-IN for Hinglish), en-IN for English cards or an unknown language (LATENCY.md).
+const tts = (path: string, t: string, language: unknown, apiKey: string) =>
+  fetch(`https://api.sarvam.ai/${path}`, {
+    method: "POST",
+    headers: { "api-subscription-key": apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: t,
+      target_language_code: isLanguage(language) ? LANGUAGES[language].stt : "en-IN",
+      model: "bulbul:v4-flash",
+      speaker: "simran_en_customer",
+      output_audio_codec: "mp3",
+    }),
+  });
+
+// Sarvam's streamed MP3: the first bytes arrive in ~0.3 s instead of the whole reply in 0.7–1.5 s (LATENCY.md).
+export const speakStream = (t: string, language: unknown, apiKey: string): Promise<Response> => tts("text-to-speech/stream", t, language, apiKey);
+
+// On success `audio` is base64 MP3; otherwise `data` holds the error.
 export async function speak(t: string, language: unknown, apiKey: string): Promise<{ status: number; data?: any; audio?: string; type?: string }> {
   try {
-    const r = await fetch("https://api.sarvam.ai/text-to-speech", {
-      method: "POST",
-      headers: { "api-subscription-key": apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        text: t,
-        target_language_code: isLanguage(language) ? LANGUAGES[language].stt : "en-IN",
-        model: "bulbul:v4-flash",
-        speaker: "simran_en_customer",
-        output_audio_codec: "mp3",
-      }),
-    });
+    const r = await tts("text-to-speech", t, language, apiKey);
     const d = await r.json().catch(() => ({}));
     const audio = d.audios?.[0];
     if (!r.ok || !audio) return { status: 502, data: { error: d?.error?.message ?? `Sarvam ${r.status}` } };

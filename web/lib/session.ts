@@ -78,6 +78,9 @@ export type Api = {
   coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: each finished sentence of the reply, early (#28)
   transcribe(audio: Blob, language: Language, seconds: number, script: Script): Promise<Reply>;
   speak(text: string, language: Language): Promise<Blob | null>;
+  // The voice as it arrives (MP3, or a whole fallback reply of another type); null on failure. The web page only:
+  // the extension's panel reaches the API through messages, which carry whole files.
+  speakStream?(text: string, language: Language, signal: AbortSignal): Promise<Response | null>;
 };
 
 export type Host = {
@@ -171,7 +174,49 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     });
     return r.ok ? r.blob() : null;
   },
+  async speakStream(text, language, signal) {
+    const r = await fetch(`${base}/api/speak`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ text, language, stream: true }),
+      signal,
+    });
+    return r.ok ? r : null;
+  },
 });
+
+// Resolves on the event; rejects if the voice is stopped first.
+const once = (target: EventTarget, event: string, signal: AbortSignal) =>
+  new Promise((ok, fail) => {
+    signal.throwIfAborted();
+    target.addEventListener(event, ok, { once: true });
+    signal.addEventListener("abort", () => fail(signal.reason), { once: true });
+  });
+
+// Plays an MP3 reply through MediaSource from its first bytes (`play` gets the element's source), and returns the
+// whole file once it ends. Any other reply (Gemini's WAV), or no `play` (a prefetch), is just read whole.
+async function streamed(r: Response, signal: AbortSignal, play?: (src: string) => void): Promise<Blob> {
+  if (!play || !r.body || !r.headers.get("Content-Type")?.startsWith("audio/mpeg")) return r.blob();
+  const ms = new MediaSource();
+  const src = URL.createObjectURL(ms);
+  play(src);
+  await once(ms, "sourceopen", signal);
+  URL.revokeObjectURL(src);
+  const buffer = ms.addSourceBuffer("audio/mpeg");
+  const chunks: Uint8Array[] = [];
+  const reader = r.body.getReader();
+  try {
+    for (let c; !(c = await reader.read()).done; ) {
+      chunks.push(c.value);
+      if (ms.readyState !== "open") continue; // a decode error ended it: still download the rest for the cache
+      buffer.appendBuffer(c.value);
+      await once(buffer, "updateend", signal);
+    }
+  } finally {
+    if (ms.readyState === "open") ms.endOfStream(); // also on a failed download: what arrived plays to its end
+  }
+  return new Blob(chunks as BlobPart[], { type: "audio/mpeg" });
+}
 
 // Tracks the loudest moment of a mic stream; call the returned function to stop and read it.
 // onLevel gets the loudness every 50 ms (Hands-free turn detection).
@@ -341,6 +386,8 @@ export function createSession(host: Host) {
   const voices = new Map<string, Promise<string | null>>();
   const queue: { text: string; language: Language }[] = [];
   let sayId = 0;
+  let stop = new AbortController(); // aborted on every stop, with the voices being fetched for what was stopped
+  const canStream = !!host.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
   // One element for every reply, started inside the Student's tap (unlock): browsers let audio start only within
   // ~5 s of a tap, and later Hands-free turns have no tap at all, but an element once started by a tap stays allowed.
   const player = new Audio();
@@ -354,6 +401,8 @@ export function createSession(host: Host) {
   // Stops the voice and empties the queue.
   function hush() {
     sayId++;
+    stop.abort();
+    stop = new AbortController();
     queue.length = 0;
     if (state.speaking) set({ speaking: false });
     speechSynthesis.cancel();
@@ -387,28 +436,43 @@ export function createSession(host: Host) {
     const done = () => {
       if (id === sayId) next(); // else stopped by a press, a reset or another voice
     };
-    const key = `${v.language}:${v.text}`;
-    if (!voices.has(key))
-      voices.set(
-        key,
-        host.api
-          .speak(v.text, v.language)
-          .then((b) => (b?.size ? URL.createObjectURL(b) : null))
-          .catch(() => null)
-          .then((url) => {
-            if (!url) voices.delete(key); // retry next time instead of caching a failure
-            return url;
-          }),
-      );
+    const loaded = () => state.voiceLoading === v.text && set({ voiceLoading: null });
+    const start = (src: string) => {
+      loaded();
+      player.src = src;
+      player.onended = done;
+      // Not after a press or a reset: pausing makes play() reject, and the old text must not be spoken then
+      player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
+      if (queue[0]) voice(queue[0]); // prefetch the next line while this one plays
+    };
+    let streaming = false;
     set({ voiceLoading: v.text });
-    const url = await voices.get(key);
-    if (state.voiceLoading === v.text) set({ voiceLoading: null });
-    if (id !== sayId) return; // mic pressed or restarted while fetching
+    const url = await voice(v, (src) => id === sayId && ((streaming = true), start(src)));
+    loaded();
+    if (id !== sayId || streaming) return; // mic pressed or restarted while fetching; or already playing
     if (!url) return browserSay(v.text, v.language, done);
-    player.src = url;
-    player.onended = done;
-    // Not after a press or a reset: pausing makes play() reject, and the old text must not be spoken then
-    player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
+    start(url);
+  }
+
+  // A line's voice as a blob URL, fetched once per text and language (null: failed, not cached, so it's retried).
+  // With `play` and a streamed MP3, `play` gets a MediaSource to start at the first bytes; the whole file is cached at the end.
+  function voice(v: { text: string; language: Language }, play?: (src: string) => void): Promise<string | null> {
+    const key = `${v.language}:${v.text}`;
+    if (voices.has(key)) return voices.get(key)!;
+    const { signal } = stop;
+    const p: Promise<string | null> = (
+      canStream
+        ? host.api.speakStream!(v.text, v.language, signal).then((r) => r && streamed(r, signal, play))
+        : host.api.speak(v.text, v.language)
+    )
+      .then((b) => (b?.size ? URL.createObjectURL(b) : null))
+      .catch(() => null)
+      .then((url) => {
+        if (!url && voices.get(key) === p) voices.delete(key); // retry next time instead of caching a failure or a cut-off stream
+        return url;
+      });
+    voices.set(key, p);
+    return p;
   }
 
   // ---- coaching

@@ -37,6 +37,16 @@ export async function speak(text: unknown, language: unknown, k: Keys): Promise<
   return k.gemini ? gemini.speak(t, k.gemini) : NO_KEY;
 }
 
+// speak, with Sarvam's MP3 as a stream the route pipes through. If Sarvam's stream fails, speak's whole reply.
+export async function speakStream(text: unknown, language: unknown, k: Keys): Promise<Awaited<ReturnType<typeof speak>> & { stream?: ReadableStream<Uint8Array> }> {
+  const t = typeof text === "string" ? text.trim() : "";
+  if (!t || t.length > MAX_CHARS) return BAD_REQUEST;
+  const r = k.sarvam ? await sarvam.speakStream(t, language, k.sarvam).catch(() => null) : null;
+  if (r?.ok && r.body) return { status: 200, stream: r.body, cost: ttsCost(t.length) };
+  if (r) console.warn("Sarvam stream failed, trying the whole reply:", r.status);
+  return speak(t, language, k);
+}
+
 // Splits text for transliteration: at sentence ends (as spokenSentences does), then at spaces, each piece at most max long.
 export function romanChunks(text: string, max = 1000): string[] {
   const out: string[] = [];

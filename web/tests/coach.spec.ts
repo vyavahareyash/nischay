@@ -5,6 +5,8 @@ import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 // Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
 // Hold-to-talk too, unless a test turns Hands-free on (openHandsFree).
@@ -373,6 +375,57 @@ test("Model Explanation is spoken only on request, fetched once, replays reuse i
   await expect.poll(() => spoken).toEqual([UNDERSTOOD.interview]);
 });
 
+// A real MP3 (1 s cut from a Sarvam reply), so MediaSource can decode it.
+const VOICE_MP3 = readFileSync(path.join(__dirname, "fixtures/voice.mp3")).toString("base64");
+
+test("streamed voice: playback starts before the whole reply is downloaded, replays are not re-fetched", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+  const plays: string[] = [];
+  page.on("console", (m) => m.text().startsWith("play:") && plays.push(m.text()));
+  // route.fulfill can't hold part of a body, so fetch is replaced in the page: the first half of the MP3 at once,
+  // the rest once the test calls __release
+  await page.addInitScript((mp3) => {
+    const w = window as unknown as { __speaks: number; __release: () => void };
+    w.__speaks = 0;
+    const bytes = Uint8Array.from(atob(mp3), (c) => c.charCodeAt(0));
+    const real = window.fetch;
+    window.fetch = (input, init) => {
+      if (!String(input).endsWith("/api/speak")) return real(input, init);
+      w.__speaks++;
+      const half = bytes.length >> 1;
+      const body = new ReadableStream({
+        async start(c) {
+          c.enqueue(bytes.slice(0, half));
+          await new Promise((r) => (w.__release = () => r(null)));
+          c.enqueue(bytes.slice(half));
+          c.close();
+        },
+      });
+      return Promise.resolve(new Response(body, { headers: { "Content-Type": "audio/mpeg" } }));
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const p = play.call(this);
+      if (this.src.startsWith("blob:")) p.then(() => console.log("play:ok"), (e: Error) => console.log(`play:${e.name}`)); // not the unlock
+      return p;
+    };
+  }, VOICE_MP3);
+  await page.goto("/");
+
+  await speak(page, "hash map use karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await speak(page, "haan");
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await page.getByRole("button", { name: /Suno/ }).click();
+  await expect.poll(() => plays).toEqual(["play:ok"]); // playing on the first half
+  await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await expect(page.locator(".mic.speaking")).toHaveCount(0, { timeout: 5000 }); // the voice ended
+  await page.getByRole("button", { name: /Suno/ }).click();
+  await expect.poll(() => plays).toEqual(["play:ok", "play:ok"]);
+  expect(await page.evaluate(() => (window as unknown as { __speaks: number }).__speaks)).toBe(1);
+});
+
 test("Correction: rejecting a Restatement re-sends the Approach with the fix", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, []);
@@ -701,7 +754,8 @@ const VOICE_WAV = (() => {
 async function recordSpeaks(page: Page, holdMs = 0) {
   const spoken: { text: string; language: string }[] = [];
   await page.route("**/api/speak", async (route) => {
-    spoken.push(route.request().postDataJSON());
+    const { text, language } = route.request().postDataJSON(); // the web page also sends stream: true
+    spoken.push({ text, language });
     if (holdMs) await new Promise((r) => setTimeout(r, holdMs));
     await route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" });
   });

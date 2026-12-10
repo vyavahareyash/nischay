@@ -585,6 +585,33 @@ ${ui.greeting}`;
   var SPEECH_LEVEL = 0.015;
   var PASS_SCORE = 4;
   var MAX_ATTEMPTS = 3;
+  var once = (target, event, signal) => new Promise((ok, fail) => {
+    signal.throwIfAborted();
+    target.addEventListener(event, ok, { once: true });
+    signal.addEventListener("abort", () => fail(signal.reason), { once: true });
+  });
+  async function streamed(r, signal, play) {
+    if (!play || !r.body || !r.headers.get("Content-Type")?.startsWith("audio/mpeg")) return r.blob();
+    const ms = new MediaSource();
+    const src = URL.createObjectURL(ms);
+    play(src);
+    await once(ms, "sourceopen", signal);
+    URL.revokeObjectURL(src);
+    const buffer = ms.addSourceBuffer("audio/mpeg");
+    const chunks = [];
+    const reader = r.body.getReader();
+    try {
+      for (let c; !(c = await reader.read()).done; ) {
+        chunks.push(c.value);
+        if (ms.readyState !== "open") continue;
+        buffer.appendBuffer(c.value);
+        await once(buffer, "updateend", signal);
+      }
+    } finally {
+      if (ms.readyState === "open") ms.endOfStream();
+    }
+    return new Blob(chunks, { type: "audio/mpeg" });
+  }
   function meter(stream, onLevel) {
     const ctx = new AudioContext();
     ctx.resume().catch(() => {
@@ -728,6 +755,8 @@ ${ui.greeting}`;
     const voices = /* @__PURE__ */ new Map();
     const queue = [];
     let sayId = 0;
+    let stop2 = new AbortController();
+    const canStream = !!host2.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
     const player = new Audio();
     let unlocked = false;
     function unlock() {
@@ -738,6 +767,8 @@ ${ui.greeting}`;
     }
     function hush() {
       sayId++;
+      stop2.abort();
+      stop2 = new AbortController();
       queue.length = 0;
       if (state.speaking) set({ speaking: false });
       speechSynthesis.cancel();
@@ -764,23 +795,32 @@ ${ui.greeting}`;
       const done = () => {
         if (id === sayId) next();
       };
-      const key = `${v.language}:${v.text}`;
-      if (!voices.has(key))
-        voices.set(
-          key,
-          host2.api.speak(v.text, v.language).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url2) => {
-            if (!url2) voices.delete(key);
-            return url2;
-          })
-        );
+      const loaded = () => state.voiceLoading === v.text && set({ voiceLoading: null });
+      const start = (src) => {
+        loaded();
+        player.src = src;
+        player.onended = done;
+        player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
+        if (queue[0]) voice(queue[0]);
+      };
+      let streaming = false;
       set({ voiceLoading: v.text });
-      const url = await voices.get(key);
-      if (state.voiceLoading === v.text) set({ voiceLoading: null });
-      if (id !== sayId) return;
+      const url = await voice(v, (src) => id === sayId && (streaming = true, start(src)));
+      loaded();
+      if (id !== sayId || streaming) return;
       if (!url) return browserSay(v.text, v.language, done);
-      player.src = url;
-      player.onended = done;
-      player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
+      start(url);
+    }
+    function voice(v, play) {
+      const key = `${v.language}:${v.text}`;
+      if (voices.has(key)) return voices.get(key);
+      const { signal } = stop2;
+      const p = (canStream ? host2.api.speakStream(v.text, v.language, signal).then((r) => r && streamed(r, signal, play)) : host2.api.speak(v.text, v.language)).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url) => {
+        if (!url && voices.get(key) === p) voices.delete(key);
+        return url;
+      });
+      voices.set(key, p);
+      return p;
     }
     async function coach(body) {
       set({ busy: true });
