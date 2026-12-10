@@ -7,20 +7,22 @@
       name: "Hindi and English mix",
       stt: "hi-IN",
       browser: "hi-IN",
-      tone: 'Address the student as "\u0924\u0941\u092E". Never use "\u0924\u0942", "\u0938\u094B\u091A" or "\u0938\u094B\u091A\u094B".'
+      you: ["\u0924\u0941\u092E", "\u0924\u0942"],
+      tone: 'Never use "\u0938\u094B\u091A" or "\u0938\u094B\u091A\u094B".'
     },
-    tamil: { mark: "\u0BA4", label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN" },
-    telugu: { mark: "\u0C24\u0C46", label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN" },
-    kannada: { mark: "\u0C95", label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN" },
+    tamil: { mark: "\u0BA4", label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN", you: ["\u0BA8\u0BC0\u0B99\u0BCD\u0B95", "\u0BA8\u0BC0"] },
+    telugu: { mark: "\u0C24\u0C46", label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN", you: ["\u0C2E\u0C40\u0C30\u0C41", "\u0C28\u0C41\u0C35\u0C4D\u0C35\u0C41"] },
+    kannada: { mark: "\u0C95", label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN", you: ["\u0CA8\u0CC0\u0CB5\u0CC1", "\u0CA8\u0CC0\u0CA8\u0CC1"] },
     marathi: {
       mark: "\u092E",
       label: "Marathi + English",
       name: "Marathi and English mix",
       stt: "mr-IN",
       browser: "mr-IN",
+      you: ["\u0924\u0941\u092E\u094D\u0939\u0940", "\u0924\u0942"],
       tone: 'Use Marathi words, never Hindi ones: "\u0906\u0923\u093F" not "\u0914\u0930", "\u0906\u0927\u0940"/"\u092A\u0939\u093F\u0932\u0947" not "\u092A\u0939\u0932\u0947", "\u0938\u093E\u0920\u0940" not "\u0915\u0947 \u0932\u093F\u090F", "\u091A/\u091A\u0940/\u091A\u0947" not "\u0915\u093E/\u0915\u0940/\u0915\u0947", "\u0906\u0939\u0947" not "\u0939\u0948", "\u0938\u093E\u0902\u0917\u093E" not "\u092C\u0924\u093E\u0913".'
     },
-    bengali: { mark: "\u09AC\u09BE", label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN" },
+    bengali: { mark: "\u09AC\u09BE", label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN", you: ["\u09A4\u09C1\u09AE\u09BF", "\u09A4\u09C1\u0987"] },
     english: { mark: "En", label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
   };
   var DEFAULT_LANGUAGE = "english";

@@ -615,7 +615,21 @@ test("the coach persona carries the Language Mix's name and tone rules", () => {
   expect(persona(p, "tamil")).toContain("Tamil and English mix");
   expect(persona(p, "marathi")).toContain('"आहे" not "है"'); // Marathi tone rules, in native script
   expect(persona(p, "tamil")).not.toContain("आहे");
-  expect(persona(p, "hinglish")).toContain('Address the student as "तुम"');
+  expect(persona(p, "hinglish")).toContain('Address the student as "तुम", with its verb forms, never "तू"');
+});
+
+test("the coach persona: the respectful 'you' in every Language Mix, no endearments", () => {
+  const p = { title: "Two Sum", statement: "Given nums…" };
+  for (const lang of Object.keys(LANGUAGES) as Language[]) {
+    const you = (LANGUAGES[lang] as { you?: readonly [string, string] }).you;
+    expect(persona(p, lang)).toContain(you ? `Address the student as "${you[0]}"` : 'Address the student as "you"');
+    expect(persona(p, lang)).toContain('"beta"'); // named as banned: the model reached for it in English
+  }
+  expect(persona(p, "marathi")).toContain('"तुम्ही", with its verb forms, never "तू"');
+});
+
+test("understand prompt: correctness only, complexity is never a step or a question", () => {
+  expect(prompts.understand("Student: combine both arrays and sort", 0, 0)).toMatch(/Time and space complexity are never steps\. Never ask about complexity/);
 });
 
 test("rate limited: one friendly card, no crash", async ({ page }) => {
