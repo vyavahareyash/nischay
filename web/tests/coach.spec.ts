@@ -114,6 +114,26 @@ test("main screen works without an API key", async ({ page, request }) => {
   expect(res.status()).toBe(503);
 });
 
+test("coach column: Script and Hands-free sit behind Settings; the Student's bubble carries the language mark; the Restatement lists its Pseudocode", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD]);
+  await page.goto("/");
+
+  const settings = page.getByRole("button", { name: "Settings" });
+  const handsFree = page.getByRole("checkbox", { name: "Hands-free" });
+  await expect(handsFree).toBeHidden();
+  await settings.click();
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
+  await expect(handsFree).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Script" })).toBeVisible();
+
+  await speak(page, "hash map banaunga");
+  const you = page.locator(".card.you");
+  await expect(you).toHaveText("hash map banaunga"); // the mark is drawn by CSS, not part of the text
+  await expect(you).toHaveAttribute("data-mark", LANGUAGES.hinglish.mark);
+  await expect(page.locator(".steps li")).toHaveText(UNDERSTOOD.pseudocode);
+});
+
 test("full flow: Approach → Restatement → Confirmation → Pseudocode → Attempt → Explanation Score", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
@@ -690,6 +710,8 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
   const sent = await mockCoach(page, [QUESTION]);
   await openHandsFree(page);
   const toggle = page.getByRole("checkbox", { name: "Hands-free" });
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
 
   await expect(toggle).toBeChecked();
   await expect(page.locator(".mic.on")).toBeVisible();
@@ -698,6 +720,7 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
   await expect(page.getByRole("button", { name: /Hold to speak/ })).toBeVisible();
 
   await page.reload();
+  await settings.click();
   await expect(toggle).not.toBeChecked();
   await page.waitForTimeout(500);
   await expect(page.locator(".mic.on")).toHaveCount(0);
@@ -1164,7 +1187,8 @@ test("Hands-free: started from the toggle, with the browser's autoplay limit, a 
     await recordTranscribes(page);
     await recordSpeaks(page, 6000);
     await page.goto("/");
-    await page.getByRole("checkbox", { name: "Hands-free" }).check(); // the only tap
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("checkbox", { name: "Hands-free" }).check(); // the last tap: the late reply comes long after it
 
     await expect.poll(() => plays, { timeout: 15_000 }).toEqual(["play:ok"]);
   } finally {
@@ -1306,10 +1330,13 @@ test("Script: Roman shows display text, speaks native, and is remembered", async
   await expect.poll(() => spoken[0]).toEqual({ text: native, language: "hinglish" });
 
   const script = page.getByRole("combobox", { name: "Script" });
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.click();
   await expect(script).toHaveValue("roman");
   await script.selectOption("native");
   await expect(page.getByText(uiFor("hinglish", "native").greeting)).toBeVisible();
   await page.reload();
+  await settings.click();
   await expect(script).toHaveValue("native");
   await page.getByRole("combobox", { name: "Language" }).selectOption("english");
   await expect(script).toHaveCount(0); // English has no Script choice

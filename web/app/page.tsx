@@ -8,9 +8,20 @@ import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Sess
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
+// Stroke icons, the panel's set (extension/src/content.ts)
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+const MIC = "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3";
+const VOLUME = "M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07";
+const SETTINGS = "M20 7h-9M14 17H5M20 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z";
+const RESTART = "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
+
 // WhatsApp-style dots: someone is speaking or thinking. Visual only: the status line below the feed announces it.
-const Typing = ({ who }: { who: "you" | "nischay" }) => (
-  <div className={`card ${who} typing`} aria-hidden="true">
+const Typing = ({ who, mark }: { who: "you" | "nischay"; mark: string }) => (
+  <div className={`card ${who} typing`} aria-hidden="true" data-mark={who === "you" ? mark : undefined}>
     <span className="dots">
       <i />
       <i />
@@ -22,6 +33,8 @@ const Typing = ({ who }: { who: "you" | "nischay" }) => (
 export default function Home() {
   const [s, setS] = useState(initialState);
   const [keySet, setKeySet] = useState(true);
+  const [settings, setSettings] = useState(false);
+  const [dark, setDark] = useState(false);
   const [code, setCode] = useState(problem.starter);
   const session = useRef<Session | null>(null);
   const feed = useRef<HTMLDivElement>(null);
@@ -44,20 +57,31 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    // Monaco has its own themes: follow the OS like the CSS does
+    const m = matchMedia("(prefers-color-scheme: dark)");
+    const follow = () => setDark(m.matches);
+    follow();
+    m.addEventListener("change", follow);
+    return () => m.removeEventListener("change", follow);
+  }, []);
+
+  useEffect(() => {
     fetch("/api/coach").then((r) => r.json()).then((d) => setKeySet(d.keySet)).catch(() => {});
   }, []);
 
   useEffect(() => {
     feed.current?.scrollTo({ top: feed.current.scrollHeight });
-  }, [s.cards, s.talking, s.busy]);
+  }, [s.cards, s.talking, s.busy, s.phase]); // phase: the action buttons shrink the feed
 
   const restart = () => {
     session.current?.restart();
     setCode(problem.starter);
   };
   const stop = () => session.current?.micUp();
+  const mark = LANGUAGES[s.language].mark;
   const listen = (text: string, english?: boolean) => (
     <button className="speak" disabled={s.voiceLoading === text} onClick={() => session.current?.say(text, english)}>
+      <Icon d={VOLUME} />
       {s.voiceLoading === text ? s.ui.voiceLoading : s.ui.listen}
     </button>
   );
@@ -78,31 +102,54 @@ export default function Home() {
           defaultLanguage="python"
           value={code}
           onChange={(v) => setCode(v ?? "")}
-          options={{ minimap: { enabled: false }, fontSize: 14, wordWrap: "on" }}
+          theme={dark ? "graphite-dark" : "light"}
+          beforeMount={(monaco) =>
+            monaco.editor.defineTheme("graphite-dark", { base: "vs-dark", inherit: true, rules: [], colors: { "editor.background": "#19191b" } })
+          }
+          options={{ minimap: { enabled: false }, fontSize: 13, wordWrap: "on" }}
         />
       </section>
 
       <section className="panel coach">
         <header>
           <strong>Nischay</strong>
-          <select
-            className="chip"
-            aria-label="Language"
-            value={s.language}
-            onChange={(e) => {
-              session.current?.setLanguage(e.target.value as Language);
-              setCode(problem.starter);
-            }}
-          >
-            {Object.entries(LANGUAGES).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l.label}
-              </option>
-            ))}
-          </select>
+          <label className="chip">
+            <span className="mark" aria-hidden="true">
+              {mark}
+            </span>
+            <select
+              aria-label="Language"
+              value={s.language}
+              onChange={(e) => {
+                session.current?.setLanguage(e.target.value as Language);
+                setCode(problem.starter);
+              }}
+            >
+              {Object.entries(LANGUAGES).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="tools">
+            <button
+              className="icon"
+              aria-label="Settings"
+              aria-expanded={settings}
+              aria-controls="settings-row"
+              onClick={() => setSettings(!settings)}
+            >
+              <Icon d={SETTINGS} />
+            </button>
+            <button className="icon" aria-label={s.ui.startOver} title={s.ui.startOver} onClick={restart}>
+              <Icon d={RESTART} />
+            </button>
+          </span>
+        </header>
+        <div className="settings" id="settings-row" hidden={!settings}>
           {s.language !== "english" && (
             <select
-              className="chip"
               aria-label={s.ui.script}
               value={s.script}
               onChange={(e) => {
@@ -114,31 +161,36 @@ export default function Home() {
               <option value="roman">{s.ui.roman}</option>
             </select>
           )}
-          <label className="chip">
-            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />{" "}
+          <label>
+            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
             {s.ui.handsFree}
           </label>
-          <button className="link" onClick={restart}>
-            {s.ui.startOver}
-          </button>
-        </header>
+        </div>
         <ol className="stages">
           {s.ui.stages.map((label, i) => {
             const at = stageOf(s.phase);
             return (
               <li key={label} className={i < at ? "past" : i === at ? "now" : ""} aria-current={i === at ? "step" : undefined}>
-                {label}
+                <span>{label}</span>
               </li>
             );
           })}
         </ol>
-        {!keySet &&<p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+        {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
 
         <div className="feed" ref={feed} aria-live="polite">
           {s.cards.map((c, i) => (
-            <div key={i} className={`card ${c.who}`}>
+            // the language mark is drawn by CSS from data-mark, so it stays out of the card's text
+            <div key={i} className={`card ${c.who}`} data-mark={c.who === "you" ? mark : undefined}>
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
+              {!!c.steps?.length && (
+                <ol className="steps">
+                  {c.steps.map((x, j) => (
+                    <li key={j}>{x}</li>
+                  ))}
+                </ol>
+              )}
               {c.extra && (
                 <>
                   <p>{c.extra.text}</p>
@@ -147,8 +199,8 @@ export default function Home() {
               )}
             </div>
           ))}
-          {s.talking && <Typing who="you" />}
-          {s.busy && <Typing who="nischay" />}
+          {s.talking && <Typing who="you" mark={mark} />}
+          {s.busy && <Typing who="nischay" mark={mark} />}
         </div>
         {/* always mounted, so screen readers announce the text changing (a region added already filled often isn't read) */}
         <p className="sr-only" role="status">
@@ -165,19 +217,32 @@ export default function Home() {
           {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>{s.ui.askHint}</button>}
         </div>
 
-        <button
-          className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
-          aria-pressed={s.listening}
-          disabled={s.busy}
-          onPointerDown={() => session.current?.micDown()}
-          onPointerUp={stop}
-          onPointerLeave={stop}
-          onPointerCancel={stop}
-          onContextMenu={(e) => e.preventDefault()}
-        >
-          {s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? "…" : s.handsFree ? s.ui.tap : s.ui.hold}
-          <small>{s.handsFree ? s.ui.tapSpace : s.ui.holdSpace}</small>
-        </button>
+        <div className="bar">
+          <button
+            className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
+            aria-pressed={s.listening}
+            disabled={s.busy}
+            onPointerDown={() => session.current?.micDown()}
+            onPointerUp={stop}
+            onPointerLeave={stop}
+            onPointerCancel={stop}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {s.listening || s.speaking ? (
+              <span className="wave" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : (
+              <Icon d={MIC} />
+            )}
+            <span>{s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold}</span>
+            <kbd>Space</kbd>
+          </button>
+        </div>
       </section>
     </main>
   );
