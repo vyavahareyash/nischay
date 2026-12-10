@@ -1,38 +1,63 @@
-# Nischay — Future Prospects & Multi-Domain Expansion
+# Nischay — Future Prospects & Multi-Disciplinary Expansion
 
-> **Beyond Coding Interviews:** Scaling Nischay’s vernacular, voice-first, anti-cheating Socratic engine from software engineering placements into **MCQs, Mathematical & Physics Equations, Logical Reasoning, Medical/Physiotherapy, UPSC, JEE, and MBA preparation**.
+> **Beyond Coding Interviews:** Nischay’s core value proposition isn’t "coding"—it is the **4-Step Cognitive Bridge**:  
+> **`Vernacular Intuition → Socratic Logic Check → Structured Artifact → Formal Delivery & Scoring`**
 
 ![Nischay Multi-Domain Expansion](assets/business-plan/multi-domain-verticals.jpg)
 
 ---
 
-## 1. Strategic Vision: From DSA Coach to Universal Concept-Mastery Co-Pilot
+## 1. Strategic Thesis: One Cognitive Bridge, Swappable Discipline Cartridges
 
-On the current branch, Nischay is laser-focused on engineering students practicing Data Structures & Algorithms (DSA) on LeetCode. However, the core problem Nischay solves is **universal across Indian and global higher education**:
+On the current branch, Nischay applies this cognitive bridge to engineering students practicing Data Structures & Algorithms (DSA) on LeetCode. Yet the exact same bottleneck repeats across India’s highest-stakes professional degrees and competitive exams: **capable students reason fluently in their mother tongue, but are evaluated in formal English—or, in clinical and agricultural fields, must also translate formal jargon back into a patient’s or farmer’s local language.**
 
-1. **Students think in their native or code-mixed language**, yet exams, clinical vivas, and interviews test precision in formal technical English or rigorous symbolic reasoning.
-2. **Existing AI tools encourage passive copying**—dumping full MCQ answers (`"The answer is C"`) or complete numerical solutions, which creates false confidence and collapses in the exam hall.
-3. **Practice screens display multiple linked questions at once** (4–5 MCQs on a quiz page, an LRDI set, or a clinical case), forcing students to break flow and copy-paste into external chatbots one question at a time.
+To expand Nischay into a multi-disciplinary platform, **we keep the 4-step loop intact** and swap out **only two components per discipline**:
+1. **The Structured Artifact** *(what replaces DSA pseudocode)*
+2. **The Scoring Rubric** *(what replaces software interview English)*
 
-Nischay’s future architecture generalizes its **Browser Context Reader + Vernacular Voice Coach + Anti-Cheating Socratic State Machine** to serve every major student domain—always prioritizing **conceptual understanding over shortcut answers**.
+```mermaid
+flowchart LR
+    V["1. Vernacular Intuition<br/>(Speak in Hinglish, Tanglish,<br/>Marathi, Telugu, Bengali + English)"] --> S["2. Socratic Logic Check<br/>(Catch missed red flags, gaps,<br/>contraindications, or flawed assumptions)"]
+    S --> A["3. Structured Artifact<br/>[SWAPPABLE CARTRIDGE]<br/>Pseudocode · SOAP Note · Audit Memo<br/>MECE Tree · Concept Chain · Advisory Card"]
+    A --> D["4. Formal Delivery & Scoring<br/>[SWAPPABLE RUBRIC]<br/>Ward-Round · Partner Pitch · Viva<br/>or Patient / Farmer Local Translation"]
+```
 
 ---
 
-## 2. Core Future Engine: Context-Aware Multi-Question MCQ & Stepwise Solver
+## 2. Complete Multi-Disciplinary Expansion Map
+
+| Discipline | Primary Use Case | What Replaces "Pseudocode" (Structured Artifact) | Scoring Rubric Focus | Example Coaching Flow |
+| :--- | :--- | :--- | :--- | :--- |
+| **Engineering (Current)** | LeetCode / DSA technical interviews | **Numbered Pseudocode** inserted above solution code | Concise interview English, steps & Big-O complexity | Student explains Two Sum in Hinglish → Nischay probes hash lookup gap → injects pseudocode → scores spoken English 0–5. |
+| **MBBS / Doctors** | Clinical viva, OSCE stations, case presentations | **SOAP Note** *(Subjective, Objective, Assessment, Plan)* or **Differential Diagnosis Tree** | Clinical precision, red-flag coverage & ward-round delivery | Student explains a chest-pain case in Hinglish → Nischay catches a missed red-flag question (e.g., radiation to jaw/arm) → outputs a clean SOAP note → drills formal ward-round presentation. |
+| **Dentists / BDS** | Chairside viva, treatment planning, oral pathology | **Clinical Diagnosis & Treatment Plan** *(Chief Complaint → Radiographic Findings → Line of Treatment)* | Diagnostic justification & contraindication safety | Student explains a root canal vs. extraction call in Tanglish → Nischay probes contraindications → converts into crisp viva-ready clinical terminology. |
+| **Ayurveda / BAMS** | *Nidana* (diagnosis) & *Chikitsa* viva, integrative case defense | **Bilingual Clinical Map** *(*Dosha/Dushya + Samprapti* mapped to modern clinical equivalents)* | Classical *Shastra* accuracy + integrative patient counseling | Student explains *Amlapitta* management in Marathi+English → Nischay checks *Pathya-Apathya* gaps → formats for both classical Sanskrit/English viva and modern patient counseling. |
+| **Physiotherapy (BPT / MPT)** | Biomechanics/electrotherapy vivas, rehab planning | **SOAP Rehab Plan** *(Assessment → Kinesiology Rationale → Short/Long-Term Goals)* | Modality contraindications & clear patient exercise cues | Student explains gait/nerve-root rehab in regional+English → Nischay checks electrotherapy safety → outputs viva defense + local-language home exercise cues. |
+| **CA Students** | Articleship interviews, Big 4 technical rounds, client advisory | **Audit / Tax Memo** *(Issue → Relevant SA / Ind AS / GST Section → Journal Entry / Opinion)* | Statutory citation accuracy & 3-statement impact clarity | Student explains Deferred Tax Liability or vouching logic in Hinglish → Nischay checks treatment across P&L, Balance Sheet & Cash Flow → polishes into crisp partner-ready English. |
+| **MBA Students** | GD-PI, consulting case interviews, guesstimates, HR rounds, CAT Quants & LRDI | **Issue Tree / MECE Breakdown**, **STAR Framework**, or **LRDI Constraint Grid** | Structured executive delivery & quantitative speed heuristics | Student talks through a market-entry case or *"Why MBA?"* in Bengali+English → Nischay flags unstructured rambling → builds a MECE bullet tree → scores structured executive delivery. |
+| **Agriculture (B.Sc. Ag / ICAR)** | ICAR/AFO/NABARD interviews, pest/soil diagnosis, KVK extension | **Agronomy Advisory Card** *(Crop/Stage → Symptom → Causal Agent → IPM/Fertilizer Dose)* | Scientific accuracy, dosage safety & farmer clarity | Student diagnoses a paddy blight case in Telugu+English → Nischay verifies dosage/safety gaps → generates a formal interview answer and a simple farmer-friendly advisory. |
+| **JEE / NEET Prep** | Conceptual clarity, MCQ error analysis, active recall, Physics/Maths equations | **Step-by-Step Concept Chain** *(Given → Law/Principle → Edge Case → Formula)* | Assumption validation, equation rigor & zero rote guessing | Student explains why they picked Option B in Organic Chemistry or Physics → Nischay spots a flawed assumption (e.g., steric hindrance vs. inductive effect) → locks in the right mental model. |
+| **UPSC Civil Services** | Prelims elimination, Mains outlining, DAF Personality Test | **Statement-Elimination Matrix** or **Mains Framework** *(Intro → PESTEL Body → Way Forward)* | Constitutional/factual balance & administrative poise | Aspirant reasons through a multi-statement Prelims MCQ or GS answer in Hinglish → Nischay probes statement traps → formats structured Mains/Interview delivery. |
+
+### Bidirectional Translation: A Unique Moat in Clinical & Agricultural Verticals
+In **MBBS, Dentistry, Ayurveda, Physiotherapy, and Agriculture**, excellence requires *two* translations:
+1. **Upward (Vernacular Intuition → Formal Technical English):** Defending a diagnosis or treatment before an examiner, senior consultant, or interview board.
+2. **Downward (Formal Jargon → Patient / Farmer Local Language):** Translating clinical protocols, *Pathya-Apathya*, home exercises, or IPM fertilizer dosages into clear, safe, everyday Hindi, Tamil, Telugu, Marathi, Kannada, or Bengali for real patients and farmers.
+
+---
+
+## 3. Core Future Engine: Context-Aware Multi-Question MCQ & Stepwise Solver
 
 ![Context-Aware Multi-Question MCQ Engine](assets/business-plan/mcq-socratic-engine.jpg)
 
-### 2.1 How the Multi-Question Context Engine Works
-When a student opens any supported practice portal, mock test review, LMS quiz, or digital worksheet displaying **4–5 (or more) MCQ questions** simultaneously:
+### 3.1 How the Multi-Question Context Engine Works
+When a student opens a practice quiz, mock test review, LMS assessment, or digital question bank showing **4–5 (or more) MCQ questions** simultaneously:
 
-1. **Automatic Screen-Level Context Capture:**
-   Nischay’s generalized `PageContextAdapter` automatically extracts all visible questions (`Q1`, `Q2`, `Q3`, `Q4`, `Q5`), their option choices (`A/B/C/D`), and any shared parent context (a Data Interpretation chart, Logical Reasoning passage, clinical patient vignette, or Physics setup) into structured internal session memory.
+1. **Automatic Screen Context Extraction (`Q1–Q5`):**
+   Nischay’s generalized `PageContextAdapter` captures all visible question stems, option choices (`A/B/C/D`), and any shared parent context (a CAT LRDI chart, clinical patient vignette, or Physics setup) into internal session memory—no copy-pasting required.
 2. **Natural Addressing by Question Number:**
-   The student never copy-pastes text. They simply speak or type in their chosen vernacular mix:
-   * *"Question 3 ka concept samjhao"*
-   * *"Q4 mein option B aur C mein confuse hoon"*
-   * *"Walk me through Q2 step by step"*
-3. **Progressive 3-Stage Socratic Scaffolding (Anti-Cheating by Design):**
+   The student asks by number in speech or text: *"Question 3 ka concept samjhao"*, *"Q4 mein option B aur C mein confuse hoon"*, or *"Help me verify my assumption on Q2."*
+3. **3-Stage Anti-Cheating Socratic Scaffolding (Never Direct Answer First):**
 
 ```mermaid
 flowchart LR
@@ -40,89 +65,36 @@ flowchart LR
     CTX --> ASK["Student Asks by Number<br/>('Explain Q3' in Hinglish / Regional / English)"]
     ASK --> S1["Stage 1: Concept Cue & Elimination Hint<br/>(Identifies principle; rules out 1–2 distractors;<br/>NEVER reveals final option)"]
     S1 --> TRY{"Student Attempts<br/>or Still Stuck?"}
-    TRY -->|"Correct Reasoning"| WIN["Confirms Logic + Reinforces Concept"]
-    TRY -->|"Still Stuck / Wrong"| S2["Stage 2: Guided Step / Formula Hint<br/>(Gives next deduction step, theorem, or shortcut)"]
+    TRY -->|"Correct Reasoning"| WIN["Confirms Logic + Locks Concept Chain"]
+    TRY -->|"Still Stuck / Wrong"| S2["Stage 2: Guided Step / Law / Formula Hint<br/>(Spots flawed assumption; gives next deduction step)"]
     S2 --> TRY2{"Solved Now?"}
     TRY2 -->|"Yes"| WIN
     TRY2 -->|"Still Stuck (Fallback)"| S3["Stage 3: Conceptual Reveal<br/>(Reveals answer ONLY with full step-by-step<br/>proof + why every other option fails)"]
 ```
 
-### 2.2 Academic Integrity Guardrails
-* **Concept-First Default:** Stage 1 never states the answer letter (`A/B/C/D`). The answer is unlocked only as a **Stage 3 fallback** when hints fail or after a genuine student attempt.
-* **Proctored-Exam Lockout:** Automatically disables coaching on live proctored examination URLs and supports **Institutional Strict-Hint Mode** (where coaching centers or colleges can lock Stage 3 during graded practice tests).
+### 3.2 Academic Integrity Guardrails
+* **Concept-First Default:** Stage 1 never reveals the answer letter (`A/B/C/D`). The answer is unlocked only as a **Stage 3 fallback** after genuine student reasoning or when hints are exhausted.
+* **Proctored-Exam Auto-Lock:** Automatically disables coaching on live proctored examination URLs and offers an institutional **Strict-Hint Mode** where colleges/coaching portals can disable Stage 3 during graded assessments.
 
 ---
 
-## 3. Domain-Specific Solution Blueprints
+## 4. Deep-Dive Solutions for STEM & Aptitude Aspirants (JEE, NEET & MBA)
 
-| Domain / Exam | Core Pain Point | Nischay Future Solution |
-| :--- | :--- | :--- |
-| **Medical (MBBS / NEET-PG / USMLE)** | Long clinical vignettes, dense pharmacology/pathology distractors, high-pressure oral vivas & OSCEs | Clinical-clue extraction on MCQs, differential-diagnosis elimination hints, vernacular-to-clinical-English viva & patient-counseling rehearsal |
-| **Physiotherapy (BPT / MPT)** | Biomechanics, kinesiology, electrotherapy contraindications, and translating rehab plans for patients | Anatomical & modality elimination hints, step-by-step rehab goal scaffolding, bilingual patient-exercise instruction practice |
-| **UPSC Civil Services** | Multi-statement Prelims elimination traps, Mains structure paralysis, regional-to-formal Personality Test prep | Statement-by-statement Prelims hint logic, voice-first Mains outlining, DAF-based spoken Interview Board simulator |
-| **JEE (Engineering Entrance)** | Jumping blindly into messy algebra in Physics/Maths without identifying the right physical law or transformation | Equation-by-equation Socratic stepper (knowns/FBD → law selection → algebraic/calculus check) without spoiling the numeric answer |
-| **MBA (CAT / XAT / GMAT)** | Slow brute-force Quant solving; linked 4–5 question LRDI sets; GDPI articulation pressure | Shortcut/ratio/alligation Quant hints, shared-set `Q1–Q5` LRDI constraint-grid coaching, B-school GDPI spoken rehearsal |
+### 4.1 JEE & NEET: Step-by-Step Concept Chain & Equation Stepper
+Instead of acting like an answer-dumping calculator, Nischay builds a **Step-by-Step Concept Chain (`Given → Law/Principle → Edge Case → Formula`)**:
+* **Physics Equations:** Guides the student from Free-Body Diagrams (FBDs) and constraint relations to choosing the right law (Conservation of Energy vs. Momentum vs. Newton’s Laws), catching sign conventions and boundary conditions one equation step at a time.
+* **Mathematics Equations:** Coaches Calculus (limits, integration substitutions, maxima-minima), Coordinate Geometry, Vectors/3D, and Algebra step by step—nudge-checking intermediate transformations instead of emitting the final numeric answer.
+* **MCQ Error Analysis (Organic Chemistry / Physics / Biology):** When a student explains *why* they picked Option B, Nischay diagnoses the exact conceptual bug (e.g., confusing steric hindrance with inductive effect) and locks in the right mental model.
 
----
-
-### 3.1 Medical Field: MBBS (NEET-PG, USMLE & Clinical Vivas)
-* **Clinical Vignette MCQ Coach:** Medical exam questions bury 2–3 diagnostic clues inside 10-line patient histories. When asked about `Q3`, Nischay highlights the pivotal lab value, age/presentation clue, or ECG finding and asks the student to rule out differential diagnoses before touching the drug/treatment choice.
-* **Viva & OSCE Oral Rehearsal:** Students reason through Pathology or Pharmacology mechanisms in Hinglish/Tamil/Telugu/etc. and practice delivering crisp, structured clinical answers in medical English.
-* **Empathetic Patient-Explanation Bridge:** Trains future doctors to translate technical terms (*e.g., hypertension management or insulin adherence*) into clear, reassuring regional-language explanations.
-
-### 3.2 Physiotherapy Field (BPT / MPT & Clinical Rehab)
-* **Kinesiology, Biomechanics & Electrotherapy MCQs:** Guides students through joint angles, muscle origin/insertion/innervation chains, gait abnormalities, and modality safety rules (*e.g., asking which nerve root or contraindication applies before picking an option*).
-* **Case-Based Rehab Planning:** Coaches students through SOAP-note reasoning (Subjective, Objective, Assessment, Plan) step by step—ensuring they understand *why* a specific mobilization or exercise progression is selected.
-* **Bilingual Patient Instruction Mode:** Physiotherapy relies heavily on clear verbal cues to patients. Students practice explaining posture corrections and home exercise regimens clearly across Indian regional languages while mastering viva terminology.
-
-### 3.3 UPSC & Civil Services Aspirants (Prelims, Mains & Interview)
-* **Prelims Statement-Pair Elimination Engine:** Modern UPSC Prelims questions use *"How many of the above statements are correct?"* formats where guessing fails. Nischay’s `Q1–Q5` MCQ engine coaches **statement-by-statement verification**—nudging the student on constitutional provisions, historical chronology, or macroeconomic cause-and-effect without giving away the final count.
-* **Mains Answer-Structuring by Voice:** Aspirants explain their raw viewpoint on GS/Ethics topics aloud in Hindi, Hinglish, or regional mixes; Nischay helps organize those points into **Introduction → Multi-Dimensional Body (PESTEL/Constitutional) → Data/Case Citation → Way Forward** without generating rote essays.
-* **Personality Test (DAF) Mock Board:** Simulates interview board questioning tailored to the aspirant’s background, scoring balance, administrative temperament, and clarity in either English or regional medium.
-
-### 3.4 JEE Aspirants (Physics & Mathematics — Stepwise Equation Solver)
-For JEE Main and Advanced, dumping the final value (`x = 5` or `a = g/3`) teaches nothing. Nischay acts as a **step-by-step equation coach**:
-
-```mermaid
-flowchart LR
-    EQ["JEE Physics / Maths Problem<br/>(Equations, FBD, Calculus, Coordinate Geometry)"] --> P1["Step 1: Setup & Variables<br/>Identify knowns, unknowns, constraints & FBD"]
-    P1 --> P2["Step 2: Law / Identity Hint<br/>Nudge conservation law, theorem, or substitution"]
-    P2 --> P3["Step 3: Algebraic / Calculus Check<br/>Student speaks or enters intermediate step;<br/>Nischay catches sign/limit/domain slips"]
-    P3 --> P4["Step 4: Concept Mastery<br/>Student finishes final step; unlocks alternate<br/>faster method if applicable"]
-```
-
-* **Physics Equations:** Guides students from **Free-Body Diagrams (FBD)** and constraint relations to choosing between Newton’s Laws, Work-Energy Theorem, or Angular Momentum Conservation—catching sign conventions and boundary conditions one equation at a time.
-* **Mathematics Equations:** Coaches Calculus (limits, integration substitutions, maxima-minima), Coordinate Geometry, Vectors/3D, and Complex Numbers step by step, hinting at the cleanest algebraic transformation instead of outputting the final integral or root.
-
-### 3.5 MBA Aspirants (CAT, XAT, GMAT — Quants, Mathematics & LRDI)
-MBA entrance exams test **speed, selection, and structured deduction** under intense time pressure:
-
-* **Quantitative Aptitude (Quants & Mathematics):**
-  * Supports Arithmetic (Percentages, Ratios, Time-Speed-Distance, Mixtures), Algebra (Quadratics, Inequalities, Functions), Geometry, and Number Systems.
-  * Instead of standard textbook algebra, Nischay’s hints prioritize **CAT-speed heuristics**: ratio scaling, allegation diagrams, modular arithmetic/unit-digit checks, and smart option elimination.
-* **Logical Reasoning & Data Interpretation (LR / DI) Multi-Question Sets:**
-  * LRDI sets are the exact textbook use case for Nischay’s **4–5 question shared-context engine**: one passage, tournament table, or stacked bar chart powers `Q1` through `Q5`.
-  * Nischay reads the entire set + all 4–5 questions together, first coaches the student to **build the right representation** (matrix, network graph, or Venn diagram) from the strongest constraint clue, and then answers/hints `Q1`, `Q2`, `Q3`, `Q4`, `Q5` on demand by question number without spoiling the grid.
-* **WAT / GDPI Preparation:** Spoken mock Personal Interviews and business-case articulation for IIM and top B-school admissions.
+### 4.2 MBA (CAT, XAT, GMAT): Quants, Mathematics, LRDI & GDPI
+* **Quantitative Aptitude (Quants & Math):** Covers Arithmetic, Algebra, Geometry, and Number Systems—nudging students away from slow brute-force equations toward **exam-speed heuristics** (ratio scaling, alligation, parity/unit-digit checks, and smart option elimination).
+* **4–5 Question LR / DI Sets:** Directly leverages Nischay’s **shared-context `Q1–Q5` engine**. One CAT LRDI puzzle or chart powers 4–5 linked MCQs; Nischay first coaches the student to construct the right **constraint grid / Venn diagram / matrix**, then hints or answers `Q1`–`Q5` by question number without spoiling the puzzle.
+* **GD-PI, Consulting Cases & HR:** Replaces pseudocode with an **Issue Tree / MECE Breakdown** or **STAR Framework**, flagging rambling in Bengali/Hinglish/regional mixes and scoring executive delivery.
 
 ---
 
-## 4. Commercial Impact: Expanded TAM, Pricing & Partnerships
+## 5. Technical Roadmap for Multi-Disciplinary Cartridges
 
-Expanding into these five verticals multiplies Nischay’s addressable base across India’s largest exam and degree cohorts:
-
-| Vertical | Primary Target Buyers (B2C + B2B2C) | Packaging & Monetization Fit |
-| :--- | :--- | :--- |
-| **JEE & NEET/MBBS** | Class 11–12 / droppers, MBBS/BPT students; Kota, Hyderabad & national coaching test portals | **Nischay Exam Pass** (₹299/mo or ₹999/6-mo seasonal pass) + Coaching Institute Test-Portal Licenses |
-| **MBA (CAT / GMAT)** | Final-year undergrads & working professionals; CAT prep platforms & B-school prep clubs | **Nischay CAT/LRDI Pro** (6-month & 12-month bundles including GDPI voice coach) |
-| **UPSC** | Prelims/Mains/Interview aspirants; Delhi/regional test-series institutes | **Nischay UPSC Companion** (Prelims elimination + Voice Mains outliner + Interview Board simulator) |
-| **Medical & Physio Colleges** | BPT/MPT/MBBS institutions seeking better clinical viva & patient-communication readiness | **Institutional Campus Licenses** (per-student semester pricing with faculty batch readiness analytics) |
-
----
-
-## 5. Technical Roadmap to Multi-Domain Support
-
-1. **Generalized `PageContextAdapter`:** Extend beyond LeetCode’s DOM to parse multi-question quiz layouts (`Q1..Q5`), shared passages/charts, and mathematical notation (KaTeX / MathML / LaTeX blocks).
-2. **Multimodal Diagram & Chart Ingestion:** Pair DOM text extraction with selective viewport/image capture so Nischay can read **DI graphs, Physics FBD diagrams, ECG strips, and anatomical figures** inside JEE, MBA, and Medical portals.
-3. **Domain Prompt & Rubric Registry:** Modularize `web/lib/prompts.ts` into domain cartridges (`coding-dsa`, `mcq-socratic`, `stem-equation-stepper`, `lrdi-set-coach`, `clinical-viva`, `upsc-prelims`), each enforcing **Concept Hint → Guided Step → Conceptual Reveal** and zero direct cheating.
-4. **White-Label Partner SDK / Portal Embed:** Allow coaching institutes and test-series portals to embed Nischay’s hint-first co-pilot natively inside their mock-test review screens.
+1. **Modular Cartridge Schema (`DomainCartridge`):** Refactor `web/lib/prompts.ts` so every discipline plugs in `{ artifactSchema, socraticRules, rubricSchema, domainKeyterms }` while reusing the exact same voice, VAD, rate-limiting, and cost-logging pipeline.
+2. **Generalized `PageContextAdapter`:** Extend beyond LeetCode’s Monaco DOM to parse multi-question quiz pages (`Q1–Q5`), shared passages/tables, and KaTeX/MathML equations, plus selective viewport capture for DI graphs, ECGs, radiographs, and Physics FBDs.
+3. **Institutional & Coaching-Portal SDK:** Enable medical colleges, CA/UPSC test series, JEE/NEET coaching portals, and agricultural universities to deploy Nischay’s hint-first cognitive bridge across their existing practice portals.

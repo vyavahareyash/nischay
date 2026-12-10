@@ -218,13 +218,13 @@ flowchart LR
     H2 --> H3["Horizon 3 (Months 18–36)<br/>CAREER & GLOBAL EXPANSION<br/>• 500k+ Users · $2M–$5M+ ARR<br/>• Multi-Domain MCQ & Equation Engine<br/>  (MBBS, Physio, UPSC, JEE, MBA)<br/>• Early-Career Standup & PR Co-Pilot<br/>• Global Vernaculars + Talent Network"]
 ```
 
-### 10.1 Future Prospects: Multi-Domain Expansion Beyond Coding
-Beyond engineering DSA interviews, Nischay’s future roadmap generalizes its vernacular voice coaching and non-cheating Socratic engine into a **Context-Aware Multi-Question MCQ & Stepwise Equation Solver** (capturing 4–5 visible MCQs `Q1–Q5` on screen and coaching via *Concept Hint → Guided Step → Conceptual Reveal Fallback*):
-* **Medical (MBBS) & Physiotherapy (BPT/MPT):** Clinical vignette elimination hints, viva/OSCE oral rehearsal, biomechanics/modality reasoning, and regional patient-explanation coaching.
-* **UPSC Civil Services:** Prelims statement-pair elimination hints, voice-first Mains outlining, and Personality Test mock boards.
-* **JEE (Physics & Maths) & MBA (CAT Quants & LRDI):** Equation-by-equation Physics/Maths coaching without numeric dumps, exam-speed Quant heuristics, and shared-set `Q1–Q5` LRDI constraint-grid coaching.
+### 10.1 Future Prospects: Multi-Disciplinary Expansion Beyond Coding
+Nischay’s core engine isn’t limited to software engineering—it is a universal **4-Step Cognitive Bridge** (`Vernacular Intuition → Socratic Logic Check → Structured Artifact → Formal Delivery & Scoring`). By swapping only the **Structured Artifact** (what replaces pseudocode) and **Scoring Rubric** (what replaces interview English), Nischay scales across **9 major student & professional verticals**, powered by a **Context-Aware Multi-Question MCQ Engine (`Q1–Q5`)** and **Stepwise Equation Solver**:
+* **Clinical & Bio-Sciences (with Bidirectional Patient/Farmer Translation):** **MBBS** (*SOAP Note / Differential Tree*), **Dentists / BDS** (*Clinical Diagnosis & Treatment Plan*), **Ayurveda / BAMS** (*Bilingual Dosha/Samprapti Clinical Map*), **Physiotherapy** (*SOAP Rehab Plan*), and **Agriculture / B.Sc. Ag / ICAR** (*Agronomy Advisory Card* for both interview boards and farmer advisories).
+* **Finance, Management & Civil Services:** **CA Students** (*Audit / Tax Memo* citing SA / Ind AS / GST across P&L, Balance Sheet & Cash Flow), **MBA Aspirants** (*MECE Issue Tree / STAR Framework* + CAT Quants heuristics & 4–5 Q shared-context LRDI sets), and **UPSC** (*Prelims Statement-Elimination Matrix*, Voice Mains Outliner & DAF Interview Board).
+* **JEE & NEET Prep:** **Step-by-Step Concept Chain** (`Given → Law/Principle → Edge Case → Formula`) for MCQ error analysis and Physics/Mathematics equation stepping without spoiling numeric answers.
 
-See the full architecture and domain specification in [FUTURE_PROSPECTS.md](FUTURE_PROSPECTS.md).
+See the full multi-disciplinary map and architecture in [FUTURE_PROSPECTS.md](FUTURE_PROSPECTS.md).
 
 ---
 
