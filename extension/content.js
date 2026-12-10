@@ -486,44 +486,9 @@
 
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
-  function cleanStatement(raw) {
-    if (!raw) return "";
-    const cut = raw.split(/\b(?:Example\s*1|Examples|Constraints)\b/i)[0].trim();
-    if (cut) {
-      return cut.length > 500 ? cut.slice(0, 500).trim() + "\u2026" : cut;
-    }
-    return raw.length > 500 ? raw.slice(0, 500).trim() + "\u2026" : raw.trim();
-  }
   function greetingCard(ui, problem) {
-    if (!problem || !problem.title && !problem.statement) {
-      return { who: "nischay", text: ui.greeting };
-    }
-    const title = problem.title.trim();
-    const statement = cleanStatement(problem.statement);
-    let text = "";
-    if (title && statement) {
-      text = `Problem: ${title}
-
-"${statement}"
-
-${ui.greeting}`;
-    } else if (title) {
-      text = `Problem: ${title}
-
-${ui.greeting}`;
-    } else if (statement) {
-      text = `Problem Statement:
-"${statement}"
-
-${ui.greeting}`;
-    } else {
-      text = ui.greeting;
-    }
-    return {
-      who: "nischay",
-      title: title ? `Problem: ${title}` : void 0,
-      text
-    };
+    const title = problem?.title?.trim();
+    return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
   }
   var actionsOf = (s) => s.busy ? [] : s.phase === "confirm" ? [
     { label: s.ui.confirmYes, run: "accept" },
@@ -607,18 +572,6 @@ ${ui.greeting}`;
       ctx.close();
       return running ? peak : Infinity;
     };
-  }
-  function chime() {
-    try {
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator();
-      osc.frequency.value = 660;
-      osc.connect(ctx.destination);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.08);
-      setTimeout(() => ctx.close(), 200);
-    } catch {
-    }
   }
   function browserSay(text, language, onEnd) {
     const u = new SpeechSynthesisUtterance(text);
@@ -968,7 +921,6 @@ ${ui.greeting}`;
         } else if (!heardSpeech && now - quietSince >= GAP_MS) {
           loudMs = 0;
         } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
-          chime();
           mic2?.stop();
         } else if (heardSpeech && !stopped && !wantEarly && !early2 && now - quietSince >= SPECULATE_MS && recorder?.state === "recording") {
           wantEarly = true;

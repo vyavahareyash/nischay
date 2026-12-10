@@ -21,39 +21,9 @@ export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
 export type Problem = { title: string; statement: string };
 
-export function cleanStatement(raw: string): string {
-  if (!raw) return "";
-  const cut = raw.split(/\b(?:Example\s*1|Examples|Constraints)\b/i)[0].trim();
-  if (cut) {
-    return cut.length > 500 ? cut.slice(0, 500).trim() + "…" : cut;
-  }
-  return raw.length > 500 ? raw.slice(0, 500).trim() + "…" : raw.trim();
-}
-
 export function greetingCard(ui: Ui, problem?: Problem): Card {
-  if (!problem || (!problem.title && !problem.statement)) {
-    return { who: "nischay", text: ui.greeting };
-  }
-
-  const title = problem.title.trim();
-  const statement = cleanStatement(problem.statement);
-
-  let text = "";
-  if (title && statement) {
-    text = `Problem: ${title}\n\n"${statement}"\n\n${ui.greeting}`;
-  } else if (title) {
-    text = `Problem: ${title}\n\n${ui.greeting}`;
-  } else if (statement) {
-    text = `Problem Statement:\n"${statement}"\n\n${ui.greeting}`;
-  } else {
-    text = ui.greeting;
-  }
-
-  return {
-    who: "nischay",
-    title: title ? `Problem: ${title}` : undefined,
-    text,
-  };
+  const title = problem?.title?.trim();
+  return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
 }
 
 // voiceLoading: the text whose voice is being fetched, so its card shows a loading button

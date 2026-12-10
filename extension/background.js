@@ -458,44 +458,9 @@
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
   // lib/session.ts
-  function cleanStatement(raw) {
-    if (!raw) return "";
-    const cut = raw.split(/\b(?:Example\s*1|Examples|Constraints)\b/i)[0].trim();
-    if (cut) {
-      return cut.length > 500 ? cut.slice(0, 500).trim() + "\u2026" : cut;
-    }
-    return raw.length > 500 ? raw.slice(0, 500).trim() + "\u2026" : raw.trim();
-  }
   function greetingCard(ui, problem) {
-    if (!problem || !problem.title && !problem.statement) {
-      return { who: "nischay", text: ui.greeting };
-    }
-    const title = problem.title.trim();
-    const statement = cleanStatement(problem.statement);
-    let text = "";
-    if (title && statement) {
-      text = `Problem: ${title}
-
-"${statement}"
-
-${ui.greeting}`;
-    } else if (title) {
-      text = `Problem: ${title}
-
-${ui.greeting}`;
-    } else if (statement) {
-      text = `Problem Statement:
-"${statement}"
-
-${ui.greeting}`;
-    } else {
-      text = ui.greeting;
-    }
-    return {
-      who: "nischay",
-      title: title ? `Problem: ${title}` : void 0,
-      text
-    };
+    const title = problem?.title?.trim();
+    return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
   }
   var freshState = (language, problem, handsFree = true, script = DEFAULT_SCRIPT) => ({
     cards: [greetingCard(uiFor(language, script), problem)],

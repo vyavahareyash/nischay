@@ -1,4 +1,5 @@
 import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
+import { uiFor } from "../lib/languages";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -120,6 +121,9 @@ test("extension on a LeetCode page: relays to our API with the install header, n
     const page = await ctx.newPage();
     await page.goto("https://leetcode.com/problems/two-sum/");
     const panel = page.locator("#nischay-root");
+    const greeting = panel.locator(".card.nischay").first();
+    await expect(greeting.locator("h3")).toHaveText("Problem: 1. Two Sum");
+    await expect(greeting.locator("p")).toHaveText(uiFor("hinglish", "roman").greeting);
     await holdSpace(page);
 
     await expect(panel.locator(".card.you")).toHaveText("main ek hash map banaunga");
@@ -177,6 +181,9 @@ test("extension: a Hint writes no Pseudocode; confirming writes one block of one
     const page = await ctx.newPage();
     await page.goto("https://leetcode.com/problems/two-sum/");
     const panel = page.locator("#nischay-root");
+    const greeting = panel.locator(".card.nischay").first();
+    await expect(greeting.locator("h3")).toHaveText("Problem: 1. Two Sum");
+    await expect(greeting.locator("p")).toHaveText(uiFor("hinglish", "roman").greeting);
     await holdSpace(page);
 
     await expect(panel.locator(".card.nischay", { hasText: hint.message })).toContainText("Hint");
