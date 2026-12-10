@@ -158,7 +158,7 @@ root.innerHTML = `
   .wave i:nth-child(4) { animation-delay: .45s; } .wave i:nth-child(5) { animation-delay: .6s; }
   @keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
   @media (prefers-reduced-motion: reduce) { .dots i, .wave i { animation: none; opacity: .7; } }
-  header { cursor: grab; user-select: none; }
+  header { cursor: grab; user-select: none; touch-action: none; }
   .panel.dock { inset: 0 0 0 auto; max-height: none; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
   .dock header { cursor: default; }
   .dock #dock, .dock #min, .panel:not(.dock) #float, .panel:not(.dock) .grip { display: none; }
@@ -351,8 +351,16 @@ type Layout = { mode: "float" | "dock" | "min"; x?: number; y?: number; w: numbe
 const LAYOUT = "nischay.layout";
 const layout: Layout = { mode: "float", w: 400 };
 try {
-  Object.assign(layout, JSON.parse(localStorage.getItem(LAYOUT) || "{}"));
-} catch {} // the page owns this storage: a bad value just means the default layout
+  const saved = JSON.parse(localStorage.getItem(LAYOUT) || "{}"); // the page owns this storage: check every field
+  if (["float", "dock", "min"].includes(saved.mode)) layout.mode = saved.mode;
+  for (const k of ["x", "y", "w"] as const) if (Number.isFinite(saved[k])) layout[k] = saved[k];
+} catch {} // a bad value just means the default layout
+const save = () => {
+  try {
+    localStorage.setItem(LAYOUT, JSON.stringify(layout));
+  } catch {} // private window etc.: the layout just isn't remembered
+};
+const pageWidth = document.documentElement.style.width; // the page's own, put back when the panel undocks
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 const pill = $<HTMLButtonElement>(".pill");
 const grip = $<HTMLElement>(".grip");
@@ -362,11 +370,11 @@ function applyLayout() {
   panel.hidden = layout.mode === "min";
   pill.hidden = !panel.hidden;
   panel.classList.toggle("dock", dock);
-  layout.w = clamp(Number(layout.w) || 400, 320, 720);
+  layout.w = clamp(layout.w, 320, 720);
   grip.setAttribute("aria-valuenow", String(layout.w));
   panel.style.width = dock ? `${layout.w}px` : "";
   // shortcut: a page that sizes itself by the viewport (100vw) ignores this and sits under the panel
-  document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : "";
+  document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : pageWidth;
   panel.style.inset = "";
   if (layout.mode === "float" && layout.x != null && layout.y != null) {
     const r = panel.getBoundingClientRect();
@@ -374,13 +382,15 @@ function applyLayout() {
     layout.y = clamp(layout.y, 0, window.innerHeight - r.height);
     panel.style.inset = `${layout.y}px auto auto ${layout.x}px`;
   }
-  localStorage.setItem(LAYOUT, JSON.stringify(layout));
 }
 
 const setMode = (mode: Layout["mode"]) => {
   layout.mode = mode;
   if (mode === "min") session.pause(); // minimised: no Hands-free mic in the background
   applyLayout();
+  save();
+  // keep keyboard focus with the control that brings the panel back
+  (mode === "min" ? pill : $<HTMLButtonElement>(mode === "dock" ? "#float" : "#dock")).focus();
 };
 $<HTMLButtonElement>("#dock").onclick = () => setMode("dock");
 $<HTMLButtonElement>("#float").onclick = () => setMode("float");
@@ -388,13 +398,19 @@ $<HTMLButtonElement>("#min").onclick = () => setMode("min");
 pill.onclick = () => setMode("float");
 
 // Pointer drags, captured so a fast move can't leave the element behind
-function drag(el: HTMLElement, start: (e: PointerEvent) => boolean, move: (e: PointerEvent) => void) {
+function drag(el: HTMLElement, canStart: (e: PointerEvent) => boolean, move: (e: PointerEvent) => void) {
   el.addEventListener("pointerdown", (e) => {
-    if (!start(e)) return;
+    if (e.button !== 0 || !canStart(e)) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
-    el.onpointermove = (m) => (move(m), applyLayout());
-    el.onpointerup = el.onpointercancel = () => (el.onpointermove = null);
+    el.onpointermove = (m) => {
+      move(m);
+      applyLayout();
+    };
+    el.onpointerup = el.onpointercancel = () => {
+      el.onpointermove = null;
+      save();
+    };
   });
 }
 let grab = { x: 0, y: 0 };
@@ -411,7 +427,11 @@ drag(
 drag(grip, () => true, (m) => (layout.w = document.documentElement.clientWidth - m.clientX));
 grip.onkeydown = (e) => {
   const step = ({ ArrowLeft: 16, ArrowRight: -16 } as Record<string, number>)[e.key];
-  if (step) (e.preventDefault(), (layout.w += step), applyLayout());
+  if (!step) return;
+  e.preventDefault();
+  layout.w += step;
+  applyLayout();
+  save();
 };
 window.addEventListener("resize", applyLayout); // keeps the card on screen
 applyLayout();

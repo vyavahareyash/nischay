@@ -216,8 +216,15 @@ test("extension panel docks to the right, narrows the page, resizes 320–720px 
     await page.mouse.up();
     await expect.poll(async () => (await panel.boundingBox())!.width).toBe(720);
     expect(await htmlWidth()).toBe(720);
+    const g2 = (await grip.boundingBox())!;
+    await page.mouse.move(g2.x + 2, g2.y + g2.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(1400, 400); // past the 320px limit
+    await page.mouse.up();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(320);
     await grip.focus();
-    await page.keyboard.press("ArrowRight"); // narrower, from the keyboard too
+    for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowLeft"); // wider from the keyboard too, up to the limit
+    await page.keyboard.press("ArrowRight");
     await expect.poll(async () => (await panel.boundingBox())!.width).toBe(704);
 
     await page.reload();

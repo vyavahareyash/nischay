@@ -1257,7 +1257,7 @@ ${ui.greeting}`;
   .wave i:nth-child(4) { animation-delay: .45s; } .wave i:nth-child(5) { animation-delay: .6s; }
   @keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
   @media (prefers-reduced-motion: reduce) { .dots i, .wave i { animation: none; opacity: .7; } }
-  header { cursor: grab; user-select: none; }
+  header { cursor: grab; user-select: none; touch-action: none; }
   .panel.dock { inset: 0 0 0 auto; max-height: none; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
   .dock header { cursor: default; }
   .dock #dock, .dock #min, .panel:not(.dock) #float, .panel:not(.dock) .grip { display: none; }
@@ -1430,9 +1430,18 @@ ${ui.greeting}`;
   var LAYOUT = "nischay.layout";
   var layout = { mode: "float", w: 400 };
   try {
-    Object.assign(layout, JSON.parse(localStorage.getItem(LAYOUT) || "{}"));
+    const saved = JSON.parse(localStorage.getItem(LAYOUT) || "{}");
+    if (["float", "dock", "min"].includes(saved.mode)) layout.mode = saved.mode;
+    for (const k of ["x", "y", "w"]) if (Number.isFinite(saved[k])) layout[k] = saved[k];
   } catch {
   }
+  var save = () => {
+    try {
+      localStorage.setItem(LAYOUT, JSON.stringify(layout));
+    } catch {
+    }
+  };
+  var pageWidth = document.documentElement.style.width;
   var clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
   var pill = $(".pill");
   var grip = $(".grip");
@@ -1441,10 +1450,10 @@ ${ui.greeting}`;
     panel.hidden = layout.mode === "min";
     pill.hidden = !panel.hidden;
     panel.classList.toggle("dock", dock);
-    layout.w = clamp(Number(layout.w) || 400, 320, 720);
+    layout.w = clamp(layout.w, 320, 720);
     grip.setAttribute("aria-valuenow", String(layout.w));
     panel.style.width = dock ? `${layout.w}px` : "";
-    document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : "";
+    document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : pageWidth;
     panel.style.inset = "";
     if (layout.mode === "float" && layout.x != null && layout.y != null) {
       const r = panel.getBoundingClientRect();
@@ -1452,24 +1461,31 @@ ${ui.greeting}`;
       layout.y = clamp(layout.y, 0, window.innerHeight - r.height);
       panel.style.inset = `${layout.y}px auto auto ${layout.x}px`;
     }
-    localStorage.setItem(LAYOUT, JSON.stringify(layout));
   }
   var setMode = (mode) => {
     layout.mode = mode;
     if (mode === "min") session.pause();
     applyLayout();
+    save();
+    (mode === "min" ? pill : $(mode === "dock" ? "#float" : "#dock")).focus();
   };
   $("#dock").onclick = () => setMode("dock");
   $("#float").onclick = () => setMode("float");
   $("#min").onclick = () => setMode("min");
   pill.onclick = () => setMode("float");
-  function drag(el, start, move) {
+  function drag(el, canStart, move) {
     el.addEventListener("pointerdown", (e) => {
-      if (!start(e)) return;
+      if (e.button !== 0 || !canStart(e)) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
-      el.onpointermove = (m) => (move(m), applyLayout());
-      el.onpointerup = el.onpointercancel = () => el.onpointermove = null;
+      el.onpointermove = (m) => {
+        move(m);
+        applyLayout();
+      };
+      el.onpointerup = el.onpointercancel = () => {
+        el.onpointermove = null;
+        save();
+      };
     });
   }
   var grab = { x: 0, y: 0 };
@@ -1486,7 +1502,11 @@ ${ui.greeting}`;
   drag(grip, () => true, (m) => layout.w = document.documentElement.clientWidth - m.clientX);
   grip.onkeydown = (e) => {
     const step = { ArrowLeft: 16, ArrowRight: -16 }[e.key];
-    if (step) e.preventDefault(), layout.w += step, applyLayout();
+    if (!step) return;
+    e.preventDefault();
+    layout.w += step;
+    applyLayout();
+    save();
   };
   window.addEventListener("resize", applyLayout);
   applyLayout();
