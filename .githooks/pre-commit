@@ -13,5 +13,5 @@ npm run lint
 # The extension bundles its sources and the shared code in web/lib: rebuild and stage the bundle
 if echo "$staged" | grep -qE '^(extension/src/|web/lib/)'; then
   npm run build:extension
-  git add ../extension/background.js ../extension/content.js
+  git add ../extension/background.js ../extension/content.js ../extension/popup.js
 fi

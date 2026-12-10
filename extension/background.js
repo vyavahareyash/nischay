@@ -535,6 +535,24 @@
     }
   });
 
+  // ../extension/src/urls.ts
+  function isProblemUrl(url) {
+    if (!url) return false;
+    let u;
+    try {
+      u = new URL(url);
+    } catch {
+      return false;
+    }
+    if (u.protocol !== "https:") return false;
+    if (u.hostname === "leetcode.com") return u.pathname.startsWith("/problems/");
+    if (u.hostname === "hackerrank.com" || u.hostname.endsWith(".hackerrank.com"))
+      return /^\/challenges\//.test(u.pathname) || /^\/contests\/[^/]+\/challenges\//.test(u.pathname);
+    if (u.hostname === "codechef.com" || u.hostname.endsWith(".codechef.com"))
+      return /^\/problems\//.test(u.pathname) || /^\/[^/]+\/problems\//.test(u.pathname);
+    return false;
+  }
+
   // ../extension/src/background.ts
   var idPromise;
   var installId = () => idPromise ??= (async () => {
@@ -550,9 +568,23 @@
       chrome.storage.session.clear();
     }
   });
-  chrome.action.onClicked.addListener((tab) => {
-    if (tab.id !== void 0) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {
+  chrome.tabs.onUpdated.addListener((tabId, info) => {
+    if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {
     });
+  });
+  chrome.action.onClicked.addListener(async (tab) => {
+    if (tab.id === void 0) return;
+    try {
+      await chrome.tabs.sendMessage(tab.id, { type: "toggle" });
+    } catch {
+      if (!isProblemUrl(tab.url)) return;
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["main-world.js"], world: "MAIN" }).catch(() => {
+      });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {
+      });
+      await chrome.tabs.sendMessage(tab.id, { type: "open" }).catch(() => {
+      });
+    }
   });
   var toDataUrl = async (blob) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -561,6 +593,12 @@
     return `data:${blob.type || "audio/mpeg"};base64,${btoa(s)}`;
   };
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+    if (msg?.type === "ready") {
+      if (sender.tab?.id !== void 0) chrome.action.setPopup({ tabId: sender.tab.id, popup: "" }).catch(() => {
+      });
+      reply({ ok: true });
+      return false;
+    }
     handle(msg, sender.tab?.id).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
     return true;
   });

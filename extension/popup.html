@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nischay</title>
+<style>
+  :root {
+    --bg: #fff; --raised: #f4f4f5; --line: rgba(23,23,23,.1); --t1: #171717; --t2: #525252; --acc: #c2410c;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #19191b; --raised: #232325; --line: rgba(237,237,237,.1); --t1: #ededed; --t2: #a1a1a6; --acc: #ee7a46; }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    width: 320px; padding: 16px; background: var(--bg); color: var(--t1);
+    font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  h1 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+  p { color: var(--t2); font-size: 13px; line-height: 19px; margin-bottom: 14px; }
+  .links { display: flex; flex-direction: column; gap: 8px; }
+  a {
+    display: flex; align-items: center; justify-content: space-between; padding: 9px 12px;
+    border-radius: 8px; border: 1px solid var(--line); background: var(--raised);
+    color: var(--t1); text-decoration: none; font-size: 13px; font-weight: 500;
+  }
+  a:hover { border-color: var(--acc); }
+  a.primary { background: var(--acc); border-color: var(--acc); color: #fff; }
+  .hint { margin-top: 12px; margin-bottom: 0; font-size: 12px; color: var(--t2); }
+</style>
+</head>
+<body hidden>
+  <h1>Nischay</h1>
+  <p>Open a coding problem on LeetCode, HackerRank, or CodeChef to launch the voice coach panel.</p>
+  <nav class="links">
+    <a class="primary" href="https://leetcode.com/problemset/" target="_blank" rel="noreferrer">LeetCode Problems <span>↗</span></a>
+    <a href="https://www.hackerrank.com/domains/algorithms" target="_blank" rel="noreferrer">HackerRank Algorithms <span>↗</span></a>
+    <a href="https://www.codechef.com/practice" target="_blank" rel="noreferrer">CodeChef Practice <span>↗</span></a>
+    <a href="https://nischay-sage.vercel.app" target="_blank" rel="noreferrer">Try Web Demo <span>↗</span></a>
+  </nav>
+  <p class="hint">Already on a problem page? Refresh the tab if the panel doesn’t appear.</p>
+  <script src="popup.js"></script>
+</body>
+</html>

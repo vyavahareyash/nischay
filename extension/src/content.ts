@@ -65,6 +65,7 @@ const site = (() => {
 // Problem text is read when the student starts explaining, or when the title changes (page load / SPA navigation).
 const readProblem = (): Problem => ({ title: site.title(), statement: site.statement() });
 
+if (!document.getElementById("nischay-root")) {
 // ---- panel (shadow DOM so LeetCode's CSS can't reach it)
 const host = document.createElement("div");
 host.id = "nischay-root";
@@ -410,6 +411,7 @@ const setClosed = (closed: boolean) => {
 $<HTMLButtonElement>("#close").onclick = () => setClosed(true);
 chrome.runtime.onMessage.addListener((m: any) => {
   if (m?.type === "toggle") setClosed(!layout.closed);
+  if (m?.type === "open") setClosed(false);
 });
 
 // Pointer drags, captured so a fast move can't leave the element behind
@@ -452,3 +454,5 @@ window.addEventListener("resize", applyLayout); // keeps the card on screen
 applyLayout();
 bindSpaceKey(session);
 render(session.state);
+send({ type: "ready" }).catch(() => {});
+}

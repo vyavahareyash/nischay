@@ -1,5 +1,6 @@
 import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
 import { uiFor } from "../lib/languages";
+import { isProblemUrl } from "../../extension/src/urls";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -321,6 +322,71 @@ test("extension card drags by its header, stays on screen, and minimises to a pi
     await root.getByRole("button", { name: "Open Nischay" }).click();
     await expect(root.getByRole("button", { name: "Open Nischay" })).toBeHidden();
     await expect.poll(async () => (await panel.boundingBox())!).toMatchObject({ x: 0, y: 0, width: 360 });
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("isProblemUrl matches only supported problem pages", () => {
+  expect(isProblemUrl("https://leetcode.com/problems/two-sum/")).toBe(true);
+  expect(isProblemUrl("https://www.hackerrank.com/challenges/solve-me-first/problem")).toBe(true);
+  expect(isProblemUrl("https://www.hackerrank.com/contests/w1/challenges/a")).toBe(true);
+  expect(isProblemUrl("https://www.codechef.com/problems/TWOSUM")).toBe(true);
+  expect(isProblemUrl("https://www.codechef.com/START100/problems/TWOSUM")).toBe(true);
+
+  expect(isProblemUrl("https://leetcode.com/problemset/")).toBe(false);
+  expect(isProblemUrl("https://www.codechef.com/blogs/arrays")).toBe(false);
+  expect(isProblemUrl("https://example.com/")).toBe(false);
+  expect(isProblemUrl("chrome://extensions/")).toBe(false);
+  expect(isProblemUrl(undefined)).toBe(false);
+});
+
+test("clicking extension on a non-problem page opens the quick-links popup; problem pages clear it and toggle directly", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://example.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title>" }));
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    const extOrigin = worker.url().replace(/\/[^/]+$/, "");
+
+    const nonProblem = await ctx.newPage();
+    await nonProblem.goto("https://example.com/");
+    const nonProblemPopup = await worker.evaluate(async () => {
+      const c = (globalThis as any).chrome;
+      const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+      return c.action.getPopup({ tabId: tab.id });
+    });
+    expect(nonProblemPopup).toBe(`${extOrigin}/popup.html`);
+
+    const popup = await ctx.newPage();
+    await popup.goto(`${extOrigin}/popup.html`);
+    await expect(popup.getByRole("heading", { name: "Nischay" })).toBeVisible();
+    await expect(popup.getByRole("link", { name: /Two Sum/i })).toHaveCount(0);
+    await expect(popup.getByRole("link", { name: /LeetCode/i }).first()).toHaveAttribute("href", "https://leetcode.com/problemset/");
+    await popup.close();
+
+    const leetcode = await ctx.newPage();
+    await leetcode.goto("https://leetcode.com/problems/two-sum/");
+    const root = leetcode.locator("#nischay-root");
+    await expect(root.locator(".panel")).toBeVisible();
+    await expect
+      .poll(() =>
+        worker.evaluate(async () => {
+          const c = (globalThis as any).chrome;
+          const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+          return c.action.getPopup({ tabId: tab.id });
+        }),
+      )
+      .toBe("");
+
+    await root.getByRole("button", { name: "Close" }).click();
+    await expect(root.locator(".panel")).toBeHidden();
+    await worker.evaluate(async () => {
+      const c = (globalThis as any).chrome;
+      const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+      await c.tabs.sendMessage(tab.id, { type: "open" });
+    });
+    await expect(root.locator(".panel")).toBeVisible();
   } finally {
     await ctx.close();
   }

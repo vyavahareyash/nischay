@@ -2,6 +2,7 @@
 // Content scripts are bound by LeetCode's CORS rules, so the calls go through this worker. Each carries a
 // random install ID so the API can rate limit per install. Audio crosses the message channel as data URLs.
 import { fetchApi } from "../../web/lib/session";
+import { isProblemUrl } from "./urls";
 
 declare const chrome: any;
 declare const API_BASE: string; // set at build time (build:extension --define)
@@ -25,10 +26,22 @@ chrome.runtime.onInstalled.addListener((d: { reason: string }) => {
   }
 });
 
-// The toolbar button opens or closes the panel. A page without the panel (not a problem page) has no
-// listener: the message fails and nothing happens.
-chrome.action.onClicked.addListener((tab: { id?: number }) => {
-  if (tab.id !== undefined) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {});
+// Reset to the quick-links popup whenever a tab navigates; problem tabs clear it on mount ("ready")
+// so clicking the toolbar button toggles the panel directly with no popup flash.
+chrome.tabs.onUpdated.addListener((tabId: number, info: { status?: string }) => {
+  if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {});
+});
+
+chrome.action.onClicked.addListener(async (tab: { id?: number; url?: string }) => {
+  if (tab.id === undefined) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: "toggle" });
+  } catch {
+    if (!isProblemUrl(tab.url)) return;
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["main-world.js"], world: "MAIN" }).catch(() => {});
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {});
+    await chrome.tabs.sendMessage(tab.id, { type: "open" }).catch(() => {});
+  }
 });
 
 const toDataUrl = async (blob: Blob) => {
@@ -39,6 +52,11 @@ const toDataUrl = async (blob: Blob) => {
 };
 
 chrome.runtime.onMessage.addListener((msg: any, sender: { tab?: { id: number } }, reply: (r: object) => void) => {
+  if (msg?.type === "ready") {
+    if (sender.tab?.id !== undefined) chrome.action.setPopup({ tabId: sender.tab.id, popup: "" }).catch(() => {});
+    reply({ ok: true });
+    return false;
+  }
   handle(msg, sender.tab?.id).then(reply, (e) => reply({ ok: false, status: 0, data: { error: String(e) } }));
   return true; // reply asynchronously
 });

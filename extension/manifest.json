@@ -3,10 +3,10 @@
   "name": "Nischay",
   "version": "0.1.0",
   "description": "Explain your LeetCode approach out loud in your language; Nischay writes it as pseudocode and coaches your interview English.",
-  "permissions": ["storage"],
+  "permissions": ["storage", "activeTab", "scripting"],
   "host_permissions": ["https://nischay-sage.vercel.app/*"],
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "action": { "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "action": { "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }, "default_popup": "popup.html" },
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {

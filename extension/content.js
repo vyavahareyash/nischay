@@ -495,7 +495,7 @@
     { label: s.ui.confirmNo, run: "reject" }
   ] : s.phase === "gap" ? [{ label: s.ui.askHint, run: "askHint" }] : [];
   var micLabel = (s) => s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
-  var freshState = (language, problem, handsFree2 = true, script = DEFAULT_SCRIPT) => ({
+  var freshState = (language, problem, handsFree = true, script = DEFAULT_SCRIPT) => ({
     cards: [greetingCard(uiFor(language, script), problem)],
     phase: "explain",
     listening: false,
@@ -506,7 +506,7 @@
     language,
     script,
     ui: uiFor(language, script),
-    handsFree: handsFree2,
+    handsFree,
     active: false
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
@@ -585,7 +585,7 @@
     };
     speechSynthesis.speak(u);
   }
-  function createSession(host2) {
+  function createSession(host) {
     let saved = null;
     let savedHandsFree = null;
     let savedScript = null;
@@ -596,14 +596,14 @@
     } catch {
     }
     let script = isScript(savedScript) ? savedScript : DEFAULT_SCRIPT;
-    let problem = host2.problem?.();
+    let problem = host.problem?.();
     let state = freshState(isLanguage(saved) ? saved : DEFAULT_LANGUAGE, problem, savedHandsFree !== "false", script);
     let turns = [];
     let questionsAsked = 0;
     let hintsGiven = 0;
     let attempts = 0;
     let understood = null;
-    let mic2 = null;
+    let mic = null;
     let epoch = 0;
     let looping = false;
     const loop = (on) => {
@@ -614,7 +614,7 @@
     let disposed = false;
     const set = (patch) => {
       state = { ...state, ...patch };
-      host2.onChange(state);
+      host.onChange(state);
     };
     const native = () => uiFor(state.language, "native");
     const line = (k) => ({ text: state.ui[k], say: native()[k] });
@@ -673,7 +673,7 @@
     }
     function dropClip() {
       epoch++;
-      mic2?.stop();
+      mic?.stop();
     }
     function stopLoop() {
       loop(false);
@@ -683,7 +683,7 @@
     function pauseLoop() {
       loop(false);
       hush();
-      if (mic2) dropClip();
+      if (mic) dropClip();
     }
     function resume() {
       if (disposed || !looping || !state.handsFree || state.busy || state.speaking) return;
@@ -693,9 +693,9 @@
     const voices = /* @__PURE__ */ new Map();
     const queue = [];
     let sayId = 0;
-    let stop2 = new AbortController();
+    let stop = new AbortController();
     const inFlight = /* @__PURE__ */ new Map();
-    const canStream = !!host2.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
+    const canStream = !!host.api.speakStream && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported("audio/mpeg");
     const player = new Audio();
     let unlocked = false;
     function unlock() {
@@ -706,8 +706,8 @@
     }
     function hush() {
       sayId++;
-      stop2.abort();
-      stop2 = new AbortController();
+      stop.abort();
+      stop = new AbortController();
       for (const [key, p] of inFlight) if (voices.get(key) === p) voices.delete(key);
       inFlight.clear();
       queue.length = 0;
@@ -731,7 +731,7 @@
         set({ speaking: false });
         return resume();
       }
-      if (mic2) dropClip();
+      if (mic) dropClip();
       set({ speaking: true });
       const id = sayId;
       const done = () => {
@@ -757,8 +757,8 @@
     function voice(v, play) {
       const key = `${v.language}:${v.text}`;
       if (voices.has(key)) return voices.get(key);
-      const { signal } = stop2;
-      const p = (canStream ? host2.api.speakStream(v.text, v.language, signal).then((r) => r && streamed(r, signal, play)) : host2.api.speak(v.text, v.language)).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url) => {
+      const { signal } = stop;
+      const p = (canStream ? host.api.speakStream(v.text, v.language, signal).then((r) => r && streamed(r, signal, play)) : host.api.speak(v.text, v.language)).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url) => {
         if (!url && voices.get(key) === p) voices.delete(key);
         if (inFlight.get(key) === p) inFlight.delete(key);
         return url;
@@ -771,7 +771,7 @@
       set({ busy: true });
       early = [];
       try {
-        const r = await host2.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
+        const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
           if (!text || !(state.handsFree && looping)) return;
           early.push(text);
           enqueue(text, state.language);
@@ -796,7 +796,7 @@
         set({ busy: false });
       }
     }
-    const writePseudocode = (steps) => host2.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
+    const writePseudocode = (steps) => host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
     async function understand(heard) {
       const u = await coach({
         step: "understand",
@@ -845,7 +845,7 @@
       add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
         if (turns.length === 0) {
-          problem = host2.problem();
+          problem = host.problem();
           questionsAsked = 0;
           hintsGiven = 0;
         }
@@ -870,7 +870,7 @@
       if (over) set({ phase: "done" });
     }
     let warnedFallback = false;
-    const sttCall = (blob, seconds) => host2.api.transcribe(blob, state.language, seconds, state.script);
+    const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script);
     async function transcribe(blob, seconds, call) {
       set({ busy: true });
       try {
@@ -889,7 +889,7 @@
       }
     }
     function record(auto) {
-      if (mic2 || state.busy) return;
+      if (mic || state.busy) return;
       const myEpoch = epoch;
       const w = window;
       const SR = w.SpeechRecognition || w.webkitSpeechRecognition;
@@ -921,7 +921,7 @@
         } else if (!heardSpeech && now - quietSince >= GAP_MS) {
           loudMs = 0;
         } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
-          mic2?.stop();
+          mic?.stop();
         } else if (heardSpeech && !stopped && !wantEarly && !early2 && now - quietSince >= SPECULATE_MS && recorder?.state === "recording") {
           wantEarly = true;
           recorder.requestData();
@@ -975,9 +975,9 @@
       }) : Promise.resolve(null);
       const limit = setTimeout(() => {
         timedOut = true;
-        mic2?.stop();
+        mic?.stop();
       }, MAX_UTTERANCE_MS);
-      mic2 = {
+      mic = {
         stop() {
           if (stopped) return;
           stopped = true;
@@ -988,7 +988,7 @@
       };
       if (!canRecord) set({ listening: true, talking: !auto });
       Promise.all([speechDone, audio]).then(async ([, rec]) => {
-        mic2 = null;
+        mic = null;
         set({ listening: false, talking: false });
         if (myEpoch !== epoch) return;
         if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
@@ -1018,7 +1018,7 @@
       hintsGiven = 0;
       attempts = 0;
       understood = null;
-      problem = host2.problem?.();
+      problem = host.problem?.();
       set(freshState(language, problem, state.handsFree, script));
     }
     function askHint() {
@@ -1036,21 +1036,21 @@
       // so a tap never just moves the loop on to its next step.
       micDown: () => {
         unlock();
-        if (state.handsFree && looping && (mic2 || state.speaking || state.busy)) return pauseLoop();
+        if (state.handsFree && looping && (mic || state.speaking || state.busy)) return pauseLoop();
         if (state.handsFree) {
           hush();
           emptyRounds = 0;
           loop(true);
           return record(true);
         }
-        if (mic2 || state.busy) return;
+        if (mic || state.busy) return;
         hush();
         record(false);
       },
       pause: stopLoop,
       // the panel was minimised: Hands-free waits for the next press
       micUp: () => {
-        if (!state.handsFree) mic2?.stop();
+        if (!state.handsFree) mic?.stop();
       },
       accept,
       reject,
@@ -1068,17 +1068,17 @@
       }
     };
   }
-  function bindSpaceKey(session2, target = window) {
+  function bindSpaceKey(session, target = window) {
     const typing = (e) => e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, select, [contenteditable], .monaco-editor"));
     const down = (e) => {
       if (e.code !== "Space" || typing(e)) return;
       e.preventDefault();
-      if (!e.repeat) session2.micDown();
+      if (!e.repeat) session.micDown();
     };
     const up = (e) => {
       if (e.code !== "Space" || typing(e)) return;
       e.preventDefault();
-      session2.micUp();
+      session.micUp();
     };
     target.addEventListener("keydown", down);
     target.addEventListener("keyup", up);
@@ -1127,12 +1127,115 @@
     };
   })();
   var readProblem = () => ({ title: site.title(), statement: site.statement() });
-  var host = document.createElement("div");
-  host.id = "nischay-root";
-  document.documentElement.append(host);
-  var root = host.attachShadow({ mode: "open" });
-  var DARK = "--bg:#19191b;--raised:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.16);--t1:#ededed;--t2:#a1a1a6;--t3:#85858b;--acc-text:#ee7a46;--prim:#ededed;--on-prim:#141415;--err:#3a1d1d;--shadow:0 16px 40px rgba(0,0,0,.5)";
-  root.innerHTML = `
+  if (!document.getElementById("nischay-root")) {
+    let cardEl = function(c, s) {
+      const el = document.createElement("div");
+      el.className = `card ${c.who}`;
+      if (c.who === "you") el.dataset.mark = LANGUAGES[s.language].mark;
+      if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
+      el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+      if (c.steps?.length) {
+        const ol = Object.assign(document.createElement("ol"), { className: "steps" });
+        ol.append(...c.steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
+        el.append(ol);
+      }
+      if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
+      return el;
+    }, listen = function(text, s, english) {
+      const loading = s.voiceLoading === text;
+      const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(text, english));
+      b.className = "speak";
+      b.prepend(svg(VOLUME_ICON));
+      b.disabled = loading;
+      return b;
+    }, typingEl = function(who, s) {
+      const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
+      el.setAttribute("aria-hidden", "true");
+      if (who === "you") el.dataset.mark = LANGUAGES[s.language].mark;
+      const dots = Object.assign(document.createElement("span"), { className: "dots" });
+      dots.append(...[0, 1, 2].map(() => document.createElement("i")));
+      el.append(dots);
+      return el;
+    }, button = function(label, onClick) {
+      return Object.assign(document.createElement("button"), { textContent: label, onclick: onClick });
+    }, render = function(s) {
+      const at = stageOf(s.phase);
+      $(".stages").replaceChildren(
+        ...s.ui.stages.map((label, i) => {
+          const li = Object.assign(document.createElement("li"), { className: i < at ? "past" : i === at ? "now" : "" });
+          li.append(Object.assign(document.createElement("span"), { textContent: label }));
+          if (i === at) li.setAttribute("aria-current", "step");
+          return li;
+        })
+      );
+      feed.replaceChildren(
+        ...s.cards.map((c) => cardEl(c, s)),
+        ...s.talking ? [typingEl("you", s)] : [],
+        ...s.busy ? [typingEl("nischay", s)] : []
+      );
+      status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
+      actions.replaceChildren(...actionsOf(s).map((a) => button(a.label, () => session[a.run]())));
+      feed.scrollTop = feed.scrollHeight;
+      languageSelect.value = s.language;
+      for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark;
+      $("#script-field").hidden = s.language === "english";
+      $("#script-field > span").textContent = s.ui.script;
+      scriptSelect.setAttribute("aria-label", s.ui.script);
+      for (const o of scriptSelect.options) o.textContent = s.ui[o.value];
+      scriptSelect.value = s.script;
+      handsFree.checked = s.handsFree;
+      $("#hands-free-label").textContent = s.ui.handsFree;
+      $("#restart").setAttribute("aria-label", s.ui.startOver);
+      $("#restart").title = s.ui.startOver;
+      mic.classList.toggle("on", s.listening);
+      mic.classList.toggle("speaking", s.speaking && !s.listening);
+      mic.setAttribute("aria-pressed", String(s.handsFree ? s.active : s.listening));
+      mic.disabled = s.busy && !s.active;
+      const wave = Object.assign(document.createElement("span"), { className: "wave" });
+      wave.setAttribute("aria-hidden", "true");
+      wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
+      mic.replaceChildren(
+        s.handsFree && s.active ? svg(PAUSE_ICON) : s.listening || s.speaking ? wave : svg(MIC_ICON),
+        Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
+        Object.assign(document.createElement("kbd"), { textContent: "Space" })
+      );
+    }, applyLayout = function() {
+      const dock = layout.mode === "dock" && !layout.closed;
+      panel.hidden = layout.mode === "min" || !!layout.closed;
+      pill.hidden = layout.mode !== "min" || !!layout.closed;
+      panel.classList.toggle("dock", dock);
+      layout.w = clamp(layout.w, 320, 720);
+      grip.setAttribute("aria-valuenow", String(layout.w));
+      panel.style.width = dock ? `${layout.w}px` : "";
+      document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : pageWidth;
+      panel.style.inset = "";
+      if (layout.mode === "float" && !layout.closed && layout.x != null && layout.y != null) {
+        const r = panel.getBoundingClientRect();
+        layout.x = clamp(layout.x, 0, document.documentElement.clientWidth - r.width);
+        layout.y = clamp(layout.y, 0, window.innerHeight - r.height);
+        panel.style.inset = `${layout.y}px auto auto ${layout.x}px`;
+      }
+    }, drag = function(el, canStart, move) {
+      el.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || !canStart(e)) return;
+        e.preventDefault();
+        el.setPointerCapture(e.pointerId);
+        el.onpointermove = (m) => {
+          move(m);
+          applyLayout();
+        };
+        el.onpointerup = el.onpointercancel = () => {
+          el.onpointermove = null;
+          save();
+        };
+      });
+    };
+    const host = document.createElement("div");
+    host.id = "nischay-root";
+    document.documentElement.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const DARK = "--bg:#19191b;--raised:#232325;--line:rgba(237,237,237,.08);--line2:rgba(237,237,237,.16);--t1:#ededed;--t2:#a1a1a6;--t3:#85858b;--acc-text:#ee7a46;--prim:#ededed;--on-prim:#141415;--err:#3a1d1d;--shadow:0 16px 40px rgba(0,0,0,.5)";
+    root.innerHTML = `
 <style>
   :host { all: initial; --bg:#fff; --raised:#f4f4f5; --line:rgba(23,23,23,.08); --line2:rgba(23,23,23,.16); --t1:#171717; --t2:#525252;
     --t3:#737373; --acc:#c2410c; --acc-text:#c2410c; --prim:#171717; --on-prim:#fff; --err:#fdecec;
@@ -1256,235 +1359,131 @@
   <div class="bar"><button class="mic" aria-pressed="false"></button></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
-  var $ = (sel) => root.querySelector(sel);
-  var panel = $(".panel");
-  var feed = $(".feed");
-  var status = $("[role=status]");
-  var actions = $(".actions");
-  var mic = $(".mic");
-  var svg = (paths) => {
-    const t = document.createElement("template");
-    t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
-    return t.content.firstChild;
-  };
-  var MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
-  var PAUSE_ICON = '<path d="M9 5v14M15 5v14"/>';
-  var VOLUME_ICON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
-  var languageSelect = $("#language");
-  languageSelect.append(
-    ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label }))
-  );
-  languageSelect.onchange = () => session.setLanguage(languageSelect.value);
-  var scriptSelect = $("#script");
-  scriptSelect.append(...["native", "roman"].map((value) => Object.assign(document.createElement("option"), { value })));
-  scriptSelect.onchange = () => session.setScript(scriptSelect.value);
-  var handsFree = $("#hands-free");
-  handsFree.onchange = () => session.setHandsFree(handsFree.checked);
-  var settingsButton = $("#settings");
-  settingsButton.onclick = () => {
-    const row = $("#settings-row");
-    row.hidden = !row.hidden;
-    settingsButton.setAttribute("aria-expanded", String(!row.hidden));
-  };
-  function cardEl(c, s) {
-    const el = document.createElement("div");
-    el.className = `card ${c.who}`;
-    if (c.who === "you") el.dataset.mark = LANGUAGES[s.language].mark;
-    if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
-    el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
-    if (c.steps?.length) {
-      const ol = Object.assign(document.createElement("ol"), { className: "steps" });
-      ol.append(...c.steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
-      el.append(ol);
-    }
-    if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
-    return el;
-  }
-  function listen(text, s, english) {
-    const loading = s.voiceLoading === text;
-    const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(text, english));
-    b.className = "speak";
-    b.prepend(svg(VOLUME_ICON));
-    b.disabled = loading;
-    return b;
-  }
-  function typingEl(who, s) {
-    const el = Object.assign(document.createElement("div"), { className: `card ${who} typing` });
-    el.setAttribute("aria-hidden", "true");
-    if (who === "you") el.dataset.mark = LANGUAGES[s.language].mark;
-    const dots = Object.assign(document.createElement("span"), { className: "dots" });
-    dots.append(...[0, 1, 2].map(() => document.createElement("i")));
-    el.append(dots);
-    return el;
-  }
-  function button(label, onClick) {
-    return Object.assign(document.createElement("button"), { textContent: label, onclick: onClick });
-  }
-  function render(s) {
-    const at = stageOf(s.phase);
-    $(".stages").replaceChildren(
-      ...s.ui.stages.map((label, i) => {
-        const li = Object.assign(document.createElement("li"), { className: i < at ? "past" : i === at ? "now" : "" });
-        li.append(Object.assign(document.createElement("span"), { textContent: label }));
-        if (i === at) li.setAttribute("aria-current", "step");
-        return li;
-      })
+    const $ = (sel) => root.querySelector(sel);
+    const panel = $(".panel");
+    const feed = $(".feed");
+    const status = $("[role=status]");
+    const actions = $(".actions");
+    const mic = $(".mic");
+    const svg = (paths) => {
+      const t = document.createElement("template");
+      t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
+      return t.content.firstChild;
+    };
+    const MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
+    const PAUSE_ICON = '<path d="M9 5v14M15 5v14"/>';
+    const VOLUME_ICON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
+    const languageSelect = $("#language");
+    languageSelect.append(
+      ...Object.entries(LANGUAGES).map(([k, l]) => Object.assign(document.createElement("option"), { value: k, textContent: l.label }))
     );
-    feed.replaceChildren(
-      ...s.cards.map((c) => cardEl(c, s)),
-      ...s.talking ? [typingEl("you", s)] : [],
-      ...s.busy ? [typingEl("nischay", s)] : []
-    );
-    status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
-    actions.replaceChildren(...actionsOf(s).map((a) => button(a.label, () => session[a.run]())));
-    feed.scrollTop = feed.scrollHeight;
-    languageSelect.value = s.language;
-    for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark;
-    $("#script-field").hidden = s.language === "english";
-    $("#script-field > span").textContent = s.ui.script;
-    scriptSelect.setAttribute("aria-label", s.ui.script);
-    for (const o of scriptSelect.options) o.textContent = s.ui[o.value];
-    scriptSelect.value = s.script;
-    handsFree.checked = s.handsFree;
-    $("#hands-free-label").textContent = s.ui.handsFree;
-    $("#restart").setAttribute("aria-label", s.ui.startOver);
-    $("#restart").title = s.ui.startOver;
-    mic.classList.toggle("on", s.listening);
-    mic.classList.toggle("speaking", s.speaking && !s.listening);
-    mic.setAttribute("aria-pressed", String(s.handsFree ? s.active : s.listening));
-    mic.disabled = s.busy && !s.active;
-    const wave = Object.assign(document.createElement("span"), { className: "wave" });
-    wave.setAttribute("aria-hidden", "true");
-    wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
-    mic.replaceChildren(
-      s.handsFree && s.active ? svg(PAUSE_ICON) : s.listening || s.speaking ? wave : svg(MIC_ICON),
-      Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
-      Object.assign(document.createElement("kbd"), { textContent: "Space" })
-    );
-  }
-  var session = createSession({
-    api,
-    problem: readProblem,
-    writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
-    onChange: render
-  });
-  window.addEventListener("message", (e) => {
-    if (e.source === window && e.data?.nischay === "pseudocode-failed")
-      session.note({ who: "error", text: session.state.ui.editorMissing });
-  });
-  var lastTitle = "";
-  var checkProblem = () => {
-    const title = site.title();
-    if (title && title !== lastTitle) {
-      lastTitle = title;
-      session.updateProblem(readProblem());
-    }
-  };
-  checkProblem();
-  var observer = new MutationObserver(checkProblem);
-  observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
-  var stop = () => session.micUp();
-  mic.addEventListener("pointerdown", () => session.micDown());
-  mic.addEventListener("pointerup", stop);
-  mic.addEventListener("pointerleave", stop);
-  mic.addEventListener("pointercancel", stop);
-  mic.addEventListener("contextmenu", (e) => e.preventDefault());
-  $("#restart").onclick = session.restart;
-  var LAYOUT = "nischay.layout";
-  var layout = { mode: "float", w: 400 };
-  try {
-    const saved = JSON.parse(localStorage.getItem(LAYOUT) || "{}");
-    if (["float", "dock", "min"].includes(saved.mode)) layout.mode = saved.mode;
-    layout.closed = saved.closed === true;
-    for (const k of ["x", "y", "w"]) if (Number.isFinite(saved[k])) layout[k] = saved[k];
-  } catch {
-  }
-  var save = () => {
+    languageSelect.onchange = () => session.setLanguage(languageSelect.value);
+    const scriptSelect = $("#script");
+    scriptSelect.append(...["native", "roman"].map((value) => Object.assign(document.createElement("option"), { value })));
+    scriptSelect.onchange = () => session.setScript(scriptSelect.value);
+    const handsFree = $("#hands-free");
+    handsFree.onchange = () => session.setHandsFree(handsFree.checked);
+    const settingsButton = $("#settings");
+    settingsButton.onclick = () => {
+      const row = $("#settings-row");
+      row.hidden = !row.hidden;
+      settingsButton.setAttribute("aria-expanded", String(!row.hidden));
+    };
+    const session = createSession({
+      api,
+      problem: readProblem,
+      writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
+      onChange: render
+    });
+    window.addEventListener("message", (e) => {
+      if (e.source === window && e.data?.nischay === "pseudocode-failed")
+        session.note({ who: "error", text: session.state.ui.editorMissing });
+    });
+    let lastTitle = "";
+    const checkProblem = () => {
+      const title = site.title();
+      if (title && title !== lastTitle) {
+        lastTitle = title;
+        session.updateProblem(readProblem());
+      }
+    };
+    checkProblem();
+    const observer = new MutationObserver(checkProblem);
+    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    const stop = () => session.micUp();
+    mic.addEventListener("pointerdown", () => session.micDown());
+    mic.addEventListener("pointerup", stop);
+    mic.addEventListener("pointerleave", stop);
+    mic.addEventListener("pointercancel", stop);
+    mic.addEventListener("contextmenu", (e) => e.preventDefault());
+    $("#restart").onclick = session.restart;
+    const LAYOUT = "nischay.layout";
+    const layout = { mode: "float", w: 400 };
     try {
-      localStorage.setItem(LAYOUT, JSON.stringify(layout));
+      const saved = JSON.parse(localStorage.getItem(LAYOUT) || "{}");
+      if (["float", "dock", "min"].includes(saved.mode)) layout.mode = saved.mode;
+      layout.closed = saved.closed === true;
+      for (const k of ["x", "y", "w"]) if (Number.isFinite(saved[k])) layout[k] = saved[k];
     } catch {
     }
-  };
-  var pageWidth = document.documentElement.style.width;
-  var clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-  var pill = $(".pill");
-  var grip = $(".grip");
-  function applyLayout() {
-    const dock = layout.mode === "dock" && !layout.closed;
-    panel.hidden = layout.mode === "min" || !!layout.closed;
-    pill.hidden = layout.mode !== "min" || !!layout.closed;
-    panel.classList.toggle("dock", dock);
-    layout.w = clamp(layout.w, 320, 720);
-    grip.setAttribute("aria-valuenow", String(layout.w));
-    panel.style.width = dock ? `${layout.w}px` : "";
-    document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : pageWidth;
-    panel.style.inset = "";
-    if (layout.mode === "float" && !layout.closed && layout.x != null && layout.y != null) {
-      const r = panel.getBoundingClientRect();
-      layout.x = clamp(layout.x, 0, document.documentElement.clientWidth - r.width);
-      layout.y = clamp(layout.y, 0, window.innerHeight - r.height);
-      panel.style.inset = `${layout.y}px auto auto ${layout.x}px`;
-    }
-  }
-  var setMode = (mode) => {
-    layout.mode = mode;
-    if (mode === "min") session.pause();
-    applyLayout();
-    save();
-    (mode === "min" ? pill : $(mode === "dock" ? "#float" : "#dock")).focus();
-  };
-  $("#dock").onclick = () => setMode("dock");
-  $("#float").onclick = () => setMode("float");
-  $("#min").onclick = () => setMode("min");
-  pill.onclick = () => setMode("float");
-  var setClosed = (closed) => {
-    layout.closed = closed;
-    if (closed) session.pause();
-    applyLayout();
-    save();
-    if (!closed) (layout.mode === "min" ? pill : mic).focus();
-  };
-  $("#close").onclick = () => setClosed(true);
-  chrome.runtime.onMessage.addListener((m) => {
-    if (m?.type === "toggle") setClosed(!layout.closed);
-  });
-  function drag(el, canStart, move) {
-    el.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || !canStart(e)) return;
+    const save = () => {
+      try {
+        localStorage.setItem(LAYOUT, JSON.stringify(layout));
+      } catch {
+      }
+    };
+    const pageWidth = document.documentElement.style.width;
+    const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    const pill = $(".pill");
+    const grip = $(".grip");
+    const setMode = (mode) => {
+      layout.mode = mode;
+      if (mode === "min") session.pause();
+      applyLayout();
+      save();
+      (mode === "min" ? pill : $(mode === "dock" ? "#float" : "#dock")).focus();
+    };
+    $("#dock").onclick = () => setMode("dock");
+    $("#float").onclick = () => setMode("float");
+    $("#min").onclick = () => setMode("min");
+    pill.onclick = () => setMode("float");
+    const setClosed = (closed) => {
+      layout.closed = closed;
+      if (closed) session.pause();
+      applyLayout();
+      save();
+      if (!closed) (layout.mode === "min" ? pill : mic).focus();
+    };
+    $("#close").onclick = () => setClosed(true);
+    chrome.runtime.onMessage.addListener((m) => {
+      if (m?.type === "toggle") setClosed(!layout.closed);
+      if (m?.type === "open") setClosed(false);
+    });
+    let grab = { x: 0, y: 0 };
+    drag(
+      $("header"),
+      (e) => {
+        if (layout.mode !== "float" || e.target.closest("button, select, label")) return false;
+        const r = panel.getBoundingClientRect();
+        grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+        return true;
+      },
+      (m) => (layout.x = m.clientX - grab.x, layout.y = m.clientY - grab.y)
+    );
+    drag(grip, () => true, (m) => layout.w = document.documentElement.clientWidth - m.clientX);
+    grip.onkeydown = (e) => {
+      const step = { ArrowLeft: 16, ArrowRight: -16 }[e.key];
+      if (!step) return;
       e.preventDefault();
-      el.setPointerCapture(e.pointerId);
-      el.onpointermove = (m) => {
-        move(m);
-        applyLayout();
-      };
-      el.onpointerup = el.onpointercancel = () => {
-        el.onpointermove = null;
-        save();
-      };
+      layout.w += step;
+      applyLayout();
+      save();
+    };
+    window.addEventListener("resize", applyLayout);
+    applyLayout();
+    bindSpaceKey(session);
+    render(session.state);
+    send({ type: "ready" }).catch(() => {
     });
   }
-  var grab = { x: 0, y: 0 };
-  drag(
-    $("header"),
-    (e) => {
-      if (layout.mode !== "float" || e.target.closest("button, select, label")) return false;
-      const r = panel.getBoundingClientRect();
-      grab = { x: e.clientX - r.left, y: e.clientY - r.top };
-      return true;
-    },
-    (m) => (layout.x = m.clientX - grab.x, layout.y = m.clientY - grab.y)
-  );
-  drag(grip, () => true, (m) => layout.w = document.documentElement.clientWidth - m.clientX);
-  grip.onkeydown = (e) => {
-    const step = { ArrowLeft: 16, ArrowRight: -16 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    layout.w += step;
-    applyLayout();
-    save();
-  };
-  window.addEventListener("resize", applyLayout);
-  applyLayout();
-  bindSpaceKey(session);
-  render(session.state);
 })();

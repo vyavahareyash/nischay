@@ -6,6 +6,9 @@ const COMMENT = { python: "#", python3: "#", ruby: "#", r: "#", shell: "#", sql:
 const commentBlock = (c, title, steps) =>
   (title ? `${c} Problem: ${title}\n` : "") + steps.map((s, i) => `${c} ${i + 1}. ${s}`).join("\n") + "\n\n";
 
+if (!window.__nischayMainWorld) {
+window.__nischayMainWorld = true;
+
 window.addEventListener("message", (e) => {
   if (e.source !== window || e.data?.nischay !== "pseudocode") return;
 
@@ -54,3 +57,4 @@ window.addEventListener("message", (e) => {
 
   window.postMessage({ nischay: "pseudocode-failed" }, "*");
 });
+}
