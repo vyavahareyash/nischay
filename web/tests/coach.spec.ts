@@ -1,5 +1,5 @@
 import { gate, spokenSentences, type Understanding } from "../lib/coach";
-import { SCORE_SYSTEM, persona, prompts } from "../lib/prompts";
+import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
@@ -798,6 +798,15 @@ test("prompts: score has its own English system prompt; understand no longer fil
   expect(prompts.understand("Student: x", 0, 0)).not.toContain("fill them in yourself");
   expect(prompts.understand("Student: x", 0, 2)).toContain("Hints already given: 2");
   expect(persona({ title: "", statement: "" }, "tamil")).toContain("native script");
+});
+
+test("loop guard: after the last Hint the schema only allows a restatement (or yes/no, share_problem)", () => {
+  const moves = understandSchema(MAX_HINTS).properties.move.enum;
+  expect(moves).not.toContain("question");
+  expect(moves).not.toContain("hint");
+  expect(moves).toContain("restate");
+  expect(understandSchema(0)).toEqual(SCHEMAS.understand);
+  expect(SCHEMAS.understand.properties.move.enum).toContain("hint"); // the shared schema is untouched
 });
 
 // Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later

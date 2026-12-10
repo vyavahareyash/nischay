@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { geminiCost, type Cost } from "./cost";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
-import { SCHEMAS, SCORE_SYSTEM, persona, prompts } from "./prompts";
+import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "./prompts";
 
 // The understand reply (ADR 0015). message is the one spoken reply; pseudocode and interview are filled only on "restate".
 export type Step = { step: string; said: boolean };
@@ -96,7 +96,7 @@ export async function coach(
       config: {
         systemInstruction: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
         responseMimeType: "application/json",
-        responseJsonSchema: SCHEMAS[step],
+        responseJsonSchema: step === "understand" ? understandSchema(hints) : SCHEMAS.score,
       },
     });
     let text = "";

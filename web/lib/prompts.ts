@@ -72,6 +72,15 @@ export const SCHEMAS = {
   },
 };
 
+// Loop guard (ADR 0015): once MAX_HINTS were given, the model can't pick another question or hint.
+export const understandSchema = (hints: number) =>
+  hints < MAX_HINTS
+    ? SCHEMAS.understand
+    : {
+        ...SCHEMAS.understand,
+        properties: { ...SCHEMAS.understand.properties, move: { type: "string", enum: ["restate", "confirmed", "rejected", "share_problem"] } },
+      };
+
 export const prompts = {
   understand: (t: string, asked: number, hints: number) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:
 """${t}"""
