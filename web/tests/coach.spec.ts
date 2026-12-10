@@ -3,7 +3,7 @@ import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../li
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
-import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, initialState, micLabel } from "../lib/session";
+import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, greetingCard, initialState, micLabel } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -1447,4 +1447,48 @@ test("micLabel: listening, then speaking, then thinking, else tap or hold", () =
   expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
   expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
   expect(micLabel(s)).toBe(s.ui.hold);
+});
+
+test("greetingCard: shows only the Problem name once, without the statement", async ({ page }) => {
+  const ui = uiFor("hinglish", "roman");
+  expect(greetingCard(ui, { title: "1. Two Sum", statement: "Given an array of integers nums..." })).toEqual({
+    who: "nischay",
+    title: "Problem: 1. Two Sum",
+    text: ui.greeting,
+  });
+  expect(greetingCard(ui, { title: "", statement: "Given an array of integers nums..." })).toEqual({
+    who: "nischay",
+    title: undefined,
+    text: ui.greeting,
+  });
+  expect(greetingCard(ui)).toEqual({ who: "nischay", text: ui.greeting });
+
+  await page.goto("/");
+  const card = page.locator(".feed .card.nischay").first();
+  await expect(card.locator("h3")).toHaveText("Problem: Two Sum");
+  await expect(card.locator("p")).toHaveText(ui.greeting);
+});
+
+test("Hands-free: no sound plays when the mic closes on silence", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  await page.route("**/api/transcribe", (route) => route.fulfill({ json: { transcript: "main ek hash map banaunga" } }));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __speakerOscillators: number };
+    w.__speakerOscillators = 0;
+    const orig = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const osc = orig.call(this);
+      const origConnect = osc.connect.bind(osc);
+      osc.connect = ((dest: AudioNode, ...rest: number[]) => {
+        if (dest instanceof AudioDestinationNode) w.__speakerOscillators++;
+        return origConnect(dest, ...(rest as []));
+      }) as typeof osc.connect;
+      return osc;
+    };
+  });
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 5000 });
+  expect(await page.evaluate(() => (window as unknown as { __speakerOscillators: number }).__speakerOscillators)).toBe(0);
 });
