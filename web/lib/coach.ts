@@ -78,7 +78,7 @@ const REJECT_CORE = new Set([
   "no", "nope", "nah", "wrong", "incorrect", "nahi", "galat", "nako", "naahi", "illa", "ledu", "kadu",
   "नहीं", "नाही", "गलत", "இல்ல", "இல்லை", "లేదు", "ಇಲ್ಲ", "না",
 ]);
-const REJECT_WORDS = new Set([...REJECT_CORE, "not", "thats", "that", "its", "it", "is", "this", "na", "hai", "है"]);
+const REJECT_WORDS = new Set([...REJECT_CORE, "thats", "that", "its", "it", "is", "this", "hai", "है"]);
 const REJECT_PHRASES = new Set([
   "not right", "not correct", "thats not right", "that is not right", "its not right", "it is not right",
   "thats not correct", "that is not correct", "its not correct", "it is not correct", "no not right", "no not correct",
@@ -91,12 +91,15 @@ export function classifyRestatementReply(transcript: string): "confirmed" | "rej
   const m = /^Student \(reply to restatement\):\s*(.+)$/i.exec(last);
   if (!m) return null;
   const norm = m[1].normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-  if (!norm) return null;
+  if (!norm || m[1].includes("?")) return null; // a question back ("Is that right?") is not an answer
   if (REJECT_PHRASES.has(norm)) return "rejected";
   const words = norm.split(" ");
-  if (words.length > 5) return null;
+  if (words.length > 5 || words[0] === "is") return null; // "is it correct" with no "?" from speech-to-text is still a question
   if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return "confirmed";
-  if (words.every((w) => REJECT_WORDS.has(w)) && words.some((w) => REJECT_CORE.has(w))) return "rejected";
+  // two different reject words in one clause ("galat nahi") can be a double negative: let the LLM decide.
+  // "Nahi, galat hai" (two clauses) is a plain rejection.
+  const doubleNegative = m[1].split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);
+  if (words.every((w) => REJECT_WORDS.has(w)) && words.some((w) => REJECT_CORE.has(w)) && !doubleNegative) return "rejected";
   return null;
 }
 

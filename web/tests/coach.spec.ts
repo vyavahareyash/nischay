@@ -1513,13 +1513,25 @@ test("voice confirmation phrases confirm restatements without repeating restate 
     expect(r).toEqual({ status: 200, data: { steps: [], move: "rejected", message: "", pseudocode: [], interview: "" } });
   }
 
-  // Real corrections still go to the LLM (not shortcut as confirmed/rejected)
-  for (const phrase of ["No, store index instead of value", "Yes, except return -1 if not found"]) {
-    const r = await coach(
-      { step: "understand", problem: prob, transcript: `Student: hash map\nNischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): ${phrase}` },
-      noKey,
-    );
-    expect(r.status).toBe(502);
+  // Real corrections, double negatives and questions go to the LLM (a stubbed provider, never the network)
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls++;
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  try {
+    const phrases = ["No, store index instead of value", "Yes, except return -1 if not found", "That's not wrong", "Galat nahi hai", "Nahi galat", "Is that right?", "is it correct"];
+    for (const phrase of phrases) {
+      const r = await coach(
+        { step: "understand", problem: prob, transcript: `Student: hash map\nNischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): ${phrase}` },
+        noKey,
+      );
+      expect(r.status).toBe(502);
+    }
+    expect(calls).toBe(phrases.length);
+  } finally {
+    globalThis.fetch = realFetch;
   }
 });
 
