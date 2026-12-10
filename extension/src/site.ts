@@ -20,8 +20,11 @@ const cleanText = (raw?: string | null) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
+// The domain itself or a subdomain; includes() would also match leetcode.com.evil.tld
+const on = (hostname: string, domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
+
 export function readerFor(hostname: string, doc: Document = document) {
-  if (hostname.includes("leetcode.com"))
+  if (on(hostname, "leetcode.com"))
     return {
       title: () =>
         doc.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() ||
@@ -32,14 +35,14 @@ export function readerFor(hostname: string, doc: Document = document) {
             doc.querySelector("[data-qd-rendered-description]")?.textContent,
         ),
     };
-  if (hostname.includes("hackerrank.com"))
+  if (on(hostname, "hackerrank.com"))
     return {
       title: () =>
         doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() ||
         doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
       statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent),
     };
-  if (hostname.includes("codechef.com"))
+  if (on(hostname, "codechef.com"))
     return {
       title: () =>
         doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||

@@ -535,21 +535,6 @@
     }
   });
 
-  // ../extension/src/urls.ts
-  function isInjectableUrl(url) {
-    if (!url) return false;
-    let u;
-    try {
-      u = new URL(url);
-    } catch {
-      return false;
-    }
-    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
-    if (u.hostname === "chromewebstore.google.com") return false;
-    if (u.hostname === "chrome.google.com" && u.pathname.startsWith("/webstore")) return false;
-    return true;
-  }
-
   // ../extension/src/background.ts
   var idPromise;
   var installId = () => idPromise ??= (async () => {
@@ -569,19 +554,9 @@
     if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {
     });
   });
-  chrome.action.onClicked.addListener(async (tab) => {
-    if (tab.id === void 0) return;
-    try {
-      await chrome.tabs.sendMessage(tab.id, { type: "toggle" });
-    } catch {
-      if (!isInjectableUrl(tab.url)) return;
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["main-world.js"], world: "MAIN" }).catch(() => {
-      });
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {
-      });
-      await chrome.tabs.sendMessage(tab.id, { type: "open" }).catch(() => {
-      });
-    }
+  chrome.action.onClicked.addListener((tab) => {
+    if (tab.id !== void 0) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {
+    });
   });
   var toDataUrl = async (blob) => {
     const bytes = new Uint8Array(await blob.arrayBuffer());

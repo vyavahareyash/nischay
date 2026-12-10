@@ -2,7 +2,6 @@
 // Content scripts are bound by LeetCode's CORS rules, so the calls go through this worker. Each carries a
 // random install ID so the API can rate limit per install. Audio crosses the message channel as data URLs.
 import { fetchApi } from "../../web/lib/session";
-import { isInjectableUrl } from "./urls";
 
 declare const chrome: any;
 declare const API_BASE: string; // set at build time (build:extension --define)
@@ -32,16 +31,9 @@ chrome.tabs.onUpdated.addListener((tabId: number, info: { status?: string }) => 
   if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {});
 });
 
-chrome.action.onClicked.addListener(async (tab: { id?: number; url?: string }) => {
-  if (tab.id === undefined) return;
-  try {
-    await chrome.tabs.sendMessage(tab.id, { type: "toggle" });
-  } catch {
-    if (!isInjectableUrl(tab.url)) return;
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["main-world.js"], world: "MAIN" }).catch(() => {});
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {});
-    await chrome.tabs.sendMessage(tab.id, { type: "open" }).catch(() => {});
-  }
+// Only fires on tabs whose panel is mounted (it cleared the popup); popup.ts injects the panel on the others.
+chrome.action.onClicked.addListener((tab: { id?: number }) => {
+  if (tab.id !== undefined) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {});
 });
 
 const toDataUrl = async (blob: Blob) => {

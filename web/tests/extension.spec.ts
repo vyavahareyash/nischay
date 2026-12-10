@@ -503,3 +503,19 @@ test("main-world inserts into real Monaco even when window.monaco is hidden (Hac
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Problem: Two Sum");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create hash map");
 });
+
+test("main-world: Rust gets // comments, and an editor in an iframe beats a stray textarea in the page", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  await page.setContent(`
+    <textarea id="comment" style="width:300px;height:120px"></textarea>
+    <iframe id="f" srcdoc="<div id='wrap'><div class='monaco-editor' data-mode-id='rust' style='height:400px'></div></div><script>
+      window.__edits = [];
+      document.getElementById('wrap').__reactFiber$t = { memoizedState: { memoizedState: { current: {
+        getModel: () => ({ getLanguageId: () => 'rust' }), pushUndoStop() {}, executeEdits(_, e) { window.__edits.push(e[0].text); } } } } };
+    </script>"></iframe>`);
+  await page.locator("#f").evaluate((f: HTMLIFrameElement) => new Promise((ok) => (f.contentDocument?.readyState === "complete" ? ok(0) : f.addEventListener("load", () => ok(0)))));
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
+  await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).__edits[0])).toBe("// Problem: Sum\n// 1. Loop\n\n");
+  await expect(page.locator("#comment")).toHaveValue("");
+});

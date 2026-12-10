@@ -27,8 +27,7 @@ if (!window.__nischayMainWorld) {
 
   const commentFor = (lang = "") => {
     const k = String(lang).toLowerCase().replace(/^.*[/:-]/, "").trim();
-    for (const [name, mark] of Object.entries(COMMENT)) if (k === name || k.startsWith(name)) return mark;
-    return "//";
+    return COMMENT[k] ?? "//"; // exact: a prefix match would give rust/racket the "r" marker
   };
 
   // The comment block for the top of the editor, `c` being the language's comment marker. Steps arrive one line each.
@@ -112,6 +111,9 @@ if (!window.__nischayMainWorld) {
       if (input) {
         const text = commentBlock(commentFor(langHint), title, steps);
         input.focus();
+        // shortcut: untested on real Monaco; if Ctrl/Cmd+Home is ignored the text lands at the caret, not the top
+        for (const mod of ["ctrlKey", "metaKey"])
+          input.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Home", code: "Home", keyCode: 36, [mod]: true, bubbles: true, cancelable: true }));
         if (typeof win.ClipboardEvent === "function" && typeof win.DataTransfer === "function") {
           const dt = new win.DataTransfer();
           dt.setData("text/plain", text);
@@ -166,7 +168,12 @@ if (!window.__nischayMainWorld) {
       }
     }
 
-    // 6. Generic <textarea> or [contenteditable] editor on other coding websites
+    return false;
+  };
+
+  // Generic <textarea> or [contenteditable] editor on other coding websites. Tried only after every context's
+  // editor libraries, so a stray textarea in the page can't beat a real editor in an iframe.
+  const insertInTextField = ({ win, doc }, title, steps) => {
     const candidates = [...doc.querySelectorAll("textarea, [contenteditable='true']")]
       .filter((el) => {
         if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
@@ -223,9 +230,8 @@ if (!window.__nischayMainWorld) {
     const steps = e.data.steps || [];
     if (!steps.length && !title) return;
 
-    for (const ctx of contexts()) {
-      if (insertInDocument(ctx, title, steps)) return;
-    }
+    const ctxs = contexts();
+    if (ctxs.some((ctx) => insertInDocument(ctx, title, steps)) || ctxs.some((ctx) => insertInTextField(ctx, title, steps))) return;
 
     window.postMessage({ nischay: "pseudocode-failed" }, "*");
   });

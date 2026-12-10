@@ -606,9 +606,9 @@
     let mic = null;
     let epoch = 0;
     let looping = false;
-    const loop = (on) => {
-      looping = on;
-      if (state.active !== on) set({ active: on });
+    const loop = (on2) => {
+      looping = on2;
+      if (state.active !== on2) set({ active: on2 });
     };
     let emptyRounds = 0;
     let disposed = false;
@@ -658,13 +658,13 @@
       if (turns.length === 0 && state.phase === "explain") set({ cards: [greetingCard(state.ui, problem)] });
       else reset(state.language);
     }
-    function setHandsFree(on) {
+    function setHandsFree(on2) {
       try {
-        localStorage.setItem(HANDS_FREE_KEY, String(on));
+        localStorage.setItem(HANDS_FREE_KEY, String(on2));
       } catch {
       }
-      set({ handsFree: on });
-      if (on) {
+      set({ handsFree: on2 });
+      if (on2) {
         unlock();
         emptyRounds = 0;
         loop(true);
@@ -1104,20 +1104,21 @@
     '[class*="statement" i]'
   ];
   var cleanText = (raw) => (raw ?? "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  var on = (hostname, domain) => hostname === domain || hostname.endsWith(`.${domain}`);
   function readerFor(hostname, doc = document) {
-    if (hostname.includes("leetcode.com"))
+    if (on(hostname, "leetcode.com"))
       return {
         title: () => doc.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || doc.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
         statement: () => cleanText(
           doc.querySelector('[data-track-load="description_content"]')?.textContent || doc.querySelector("[data-qd-rendered-description]")?.textContent
         )
       };
-    if (hostname.includes("hackerrank.com"))
+    if (on(hostname, "hackerrank.com"))
       return {
         title: () => doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
         statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent)
       };
-    if (hostname.includes("codechef.com"))
+    if (on(hostname, "codechef.com"))
       return {
         title: () => doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
         statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent)
