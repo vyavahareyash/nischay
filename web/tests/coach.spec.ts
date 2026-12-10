@@ -635,14 +635,15 @@ test("Hands-free: speech then silence sends one clip with no key press", async (
 
 test("Hands-free: a short pause does not end the turn", async ({ page }) => {
   await fakeMic(page, [400, 700, 400]);
-  await mockCoach(page, [QUESTION]);
+  const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
 
   await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 6000 });
   await page.waitForTimeout(1500);
-  expect(clips).toHaveLength(1);
-  expect(clips[0]).toBeGreaterThanOrEqual(1.4);
+  expect(sent).toHaveLength(1); // one turn
+  expect(clips).toHaveLength(2); // the pause passed SPECULATE_MS: an early clip, dropped when speech came back
+  expect(clips[1]).toBeGreaterThanOrEqual(1.4); // the clip used holds both bursts
 });
 
 test("Hands-free: Start over stops listening and voice", async ({ page }) => {
@@ -752,6 +753,37 @@ test("Hands-free: a transcript that arrives after Start over is dropped", async 
   await page.waitForTimeout(1000);
   await expect(page.locator(".card.you")).toHaveCount(0);
   expect(sent).toHaveLength(0);
+});
+
+test("Hands-free: the transcript is requested during the quiet window, not after it", async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  let requestedAt = 0;
+  await page.route("**/api/transcribe", (route) => {
+    requestedAt ||= Date.now();
+    return route.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+  });
+  await openHandsFree(page);
+
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.locator(".mic.on").waitFor({ state: "detached", timeout: 5000 }); // the turn ends at SILENCE_MS
+  const endedAt = Date.now();
+  expect(requestedAt).toBeGreaterThan(0);
+  expect(endedAt - requestedAt).toBeGreaterThan(250); // ~600 ms (SILENCE_MS - SPECULATE_MS); after the turn it'd be ≤ 0
+  await expect(page.getByText(QUESTION.message)).toBeVisible();
+});
+
+test("Hands-free: speaking again after the early transcript drops it; one coach call with the full turn", async ({ page }) => {
+  await fakeMic(page, [600, 800, 600]);
+  const sent = await mockCoach(page, [QUESTION]);
+  const replies = ["part one", "part one part two"];
+  await page.route("**/api/transcribe", (route) => route.fulfill({ json: { transcript: replies.shift() ?? "extra" } }));
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 6000 });
+  await page.waitForTimeout(500);
+  expect(sent).toHaveLength(1);
+  expect(sent[0].transcript).toMatch(/part one part two$/);
 });
 
 test("Hands-free label in every UI language set", () => {

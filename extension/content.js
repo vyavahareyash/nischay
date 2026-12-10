@@ -578,6 +578,7 @@ ${ui.greeting}`;
   var HANDS_FREE_KEY = "nischay.handsFree";
   var SCRIPT_KEY = "nischay.script";
   var SILENCE_MS = 1200;
+  var SPECULATE_MS = 600;
   var SPEECH_MS = 250;
   var GAP_MS = 300;
   var MAX_UTTERANCE_MS = 28e3;
@@ -925,10 +926,11 @@ ${ui.greeting}`;
       if (over) set({ phase: "done" });
     }
     let warnedFallback = false;
-    async function transcribe(blob, seconds) {
+    const sttCall = (blob, seconds) => host2.api.transcribe(blob, state.language, seconds, state.script);
+    async function transcribe(blob, seconds, call) {
       set({ busy: true });
       try {
-        const r = await host2.api.transcribe(blob, state.language, seconds, state.script);
+        const r = await (call ?? sttCall(blob, seconds));
         if (r.status === 502) {
           console.warn("Transcription failed:", r.data?.error);
           if (!warnedFallback) add({ who: "nischay", ...line("sttFallback") });
@@ -959,6 +961,8 @@ ${ui.greeting}`;
       let loudMs = 0;
       let quietSince = 0;
       let timedOut = false;
+      let wantEarly = false;
+      let early2 = null;
       const onLevel = (level) => {
         const now = Date.now();
         if (level >= SPEECH_LEVEL) {
@@ -968,11 +972,16 @@ ${ui.greeting}`;
             set({ talking: true });
           }
           quietSince = now;
+          wantEarly = false;
+          early2 = null;
         } else if (!heardSpeech && now - quietSince >= GAP_MS) {
           loudMs = 0;
         } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
           chime();
           mic2?.stop();
+        } else if (heardSpeech && !stopped && !wantEarly && !early2 && now - quietSince >= SPECULATE_MS && recorder?.state === "recording") {
+          wantEarly = true;
+          recorder.requestData();
         }
       };
       const speech = SR ? new SR() : null;
@@ -996,7 +1005,14 @@ ${ui.greeting}`;
           const startedAt = Date.now();
           const loudness = meter(stream, auto ? onLevel : void 0);
           recorder = new MediaRecorder(stream);
-          recorder.ondataavailable = (e) => chunks.push(e.data);
+          recorder.ondataavailable = (e) => {
+            chunks.push(e.data);
+            if (!wantEarly || stopped) return;
+            wantEarly = false;
+            early2 = sttCall(new Blob(chunks, { type: recorder.mimeType }), (Date.now() - startedAt) / 1e3);
+            early2.catch(() => {
+            });
+          };
           recorder.onstop = () => {
             const peak = loudness();
             stream.getTracks().forEach((t) => t.stop());
@@ -1035,7 +1051,7 @@ ${ui.greeting}`;
         if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-        const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds) : null;
+        const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds, early2 ?? void 0) : null;
         const text = sarvam?.text ?? heard.trim();
         if (myEpoch !== epoch) return;
         if (text) await hear(text, sarvam?.display);

@@ -113,6 +113,7 @@ const HANDS_FREE_KEY = "nischay.handsFree";
 const SCRIPT_KEY = "nischay.script";
 
 export const SILENCE_MS = 1200; // Hands-free: this much quiet after speech ends the turn (shorter pauses don't)
+export const SPECULATE_MS = 600; // Hands-free: at this much quiet the clip so far is already sent for its transcript
 const SPEECH_MS = 250; // Hands-free: this much loud audio counts as speech…
 const GAP_MS = 300; // …if no quiet stretch this long breaks it up
 
@@ -597,10 +598,12 @@ export function createSession(host: Host) {
 
   // Sarvam transcript (native) and its Roman display text, or null to fall back to the browser's (no key, or Sarvam failed).
   let warnedFallback = false;
-  async function transcribe(blob: Blob, seconds: number): Promise<{ text: string; display?: string } | null> {
+  // The call alone: no busy state, no note, so a Hands-free early clip can be sent while the Student may still talk.
+  const sttCall = (blob: Blob, seconds: number) => host.api.transcribe(blob, state.language, seconds, state.script);
+  async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string; display?: string } | null> {
     set({ busy: true });
     try {
-      const r = await host.api.transcribe(blob, state.language, seconds, state.script);
+      const r = await (call ?? sttCall(blob, seconds));
       if (r.status === 502) {
         console.warn("Transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
@@ -635,6 +638,9 @@ export function createSession(host: Host) {
     let loudMs = 0;
     let quietSince = 0;
     let timedOut = false;
+    // Hands-free: the transcript of the clip up to SPECULATE_MS of quiet; dropped if loud audio comes back.
+    let wantEarly = false;
+    let early: Promise<Reply> | null = null;
     const onLevel = (level: number) => {
       const now = Date.now();
       if (level >= SPEECH_LEVEL) {
@@ -644,11 +650,16 @@ export function createSession(host: Host) {
           set({ talking: true });
         }
         quietSince = now;
+        wantEarly = false; // still billed and logged by the server, never used
+        early = null;
       } else if (!heardSpeech && now - quietSince >= GAP_MS) {
         loudMs = 0; // separate clicks don't add up to speech; gaps between words are shorter than this
       } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
         chime();
         mic?.stop();
+      } else if (heardSpeech && !stopped && !wantEarly && !early && now - quietSince >= SPECULATE_MS && recorder?.state === "recording") {
+        wantEarly = true;
+        recorder.requestData(); // ondataavailable sends the clip so far
       }
     };
 
@@ -678,7 +689,14 @@ export function createSession(host: Host) {
                 const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
                 const loudness = meter(stream, auto ? onLevel : undefined);
                 recorder = new MediaRecorder(stream);
-                recorder.ondataavailable = (e) => chunks.push(e.data);
+                recorder.ondataavailable = (e) => {
+                  chunks.push(e.data);
+                  if (!wantEarly || stopped) return;
+                  wantEarly = false;
+                  // its own length prices the call; every chunk from the start makes a valid webm
+                  early = sttCall(new Blob(chunks, { type: recorder!.mimeType }), (Date.now() - startedAt) / 1000);
+                  early.catch(() => {}); // a dropped call's failure isn't an unhandled rejection
+                };
                 recorder.onstop = () => {
                   const peak = loudness();
                   stream.getTracks().forEach((t) => t.stop());
@@ -725,7 +743,8 @@ export function createSession(host: Host) {
       const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied));
       // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
       const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
-      const sarvam = worthSending ? await transcribe(rec!.blob, rec!.seconds) : null;
+      // quiet since the early clip was sent: only quiet was added, so its transcript stands
+      const sarvam = worthSending ? await transcribe(rec!.blob, rec!.seconds, early ?? undefined) : null;
       const text = sarvam?.text ?? heard.trim();
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
       if (text) await hear(text, sarvam?.display);
