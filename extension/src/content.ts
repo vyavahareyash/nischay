@@ -420,9 +420,10 @@ const restorePartition = () => {
 };
 let reclampTimer: ReturnType<typeof setTimeout> | undefined;
 function scheduleReclamp() {
-  // debounced: a busy page changes its DOM constantly and a full scan is costly
-  clearTimeout(reclampTimer);
+  // throttled, not debounced: a page that changes its DOM every <200 ms would otherwise never be re-clamped
+  if (reclampTimer) return;
   reclampTimer = setTimeout(() => {
+    reclampTimer = undefined;
     if (layout.mode === "dock" && !layout.closed) clampPartition(layout.w);
   }, 200);
 }

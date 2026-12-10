@@ -1235,8 +1235,9 @@
         Object.assign(document.createElement("kbd"), { textContent: "Space" })
       );
     }, scheduleReclamp = function() {
-      clearTimeout(reclampTimer);
+      if (reclampTimer) return;
       reclampTimer = setTimeout(() => {
+        reclampTimer = void 0;
         if (layout.mode === "dock" && !layout.closed) clampPartition(layout.w);
       }, 200);
     }, applyLayout = function() {
