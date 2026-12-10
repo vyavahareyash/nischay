@@ -29,7 +29,7 @@ export default defineConfig({
     reuseExistingServer: false,
     // No real keys, so no test can spend money: next.config.ts loads the repo's .env but never overrides a var already set.
     // Without these, un-mocked /api/speak calls billed Sarvam on every local run (CI has no .env).
-    env: { GEMINI_API_KEY: "", SARVAM_API_KEY: "" },
+    env: { GEMINI_API_KEY: "", SARVAM_API_KEY: "", LLM_API_KEY: "" },
     timeout: 240_000, // CI builds first
   },
 });

@@ -1,6 +1,7 @@
 import { sttCost, ttsCost, type Cost } from "./cost";
 import { isLanguage } from "./languages";
 import * as gemini from "./geminiVoice";
+import type { Llm } from "./llm";
 import * as sarvam from "./sarvam";
 
 // Which provider transcribes and speaks (ADR 0009): Sarvam first; Gemini when there is no Sarvam key or Sarvam
@@ -83,13 +84,13 @@ export function validRoman(input: string, output: string): boolean {
 // Native script -> Roman letters via Gemini only: Sarvam's /transliterate drifted into other words on Tamil and
 // looped on Marathi (Task 2), so it is not used. Any failure returns non-200 and the caller shows the native text.
 // English needs no conversion: 200 with the text unchanged.
-export async function transliterate(text: unknown, language: unknown, k: Keys): Promise<{ status: number; data: { text?: string; error?: string }; cost?: Cost }> {
+export async function transliterate(text: unknown, language: unknown, llm: Llm | undefined): Promise<{ status: number; data: { text?: string; error?: string }; cost?: Cost }> {
   const t = typeof text === "string" ? text.trim() : "";
   if (!t || !isLanguage(language)) return BAD_REQUEST;
   if (language === "english") return { status: 200, data: { text: t } };
-  if (!k.gemini) return NO_KEY;
-  const rs = await Promise.all(romanChunks(t).map((c) => gemini.transliterate(c, language, k.gemini!, k.model)));
-  const cost = rs.every((r) => r.cost) ? { provider: "gemini" as const, units: rs.reduce((a, r) => a + r.cost!.units, 0), inr: rs.reduce((a, r) => a + r.cost!.inr, 0) } : undefined;
+  if (!llm) return NO_KEY;
+  const rs = await Promise.all(romanChunks(t).map((c) => gemini.transliterate(c, language, llm)));
+  const cost = rs.every((r) => r.cost) ? { provider: rs[0].cost!.provider, units: rs.reduce((a, r) => a + r.cost!.units, 0), inr: rs.reduce((a, r) => a + r.cost!.inr, 0) } : undefined;
   const bad = rs.find((r) => r.status !== 200);
   if (bad) return { ...bad, cost };
   const out = rs.map((r) => r.data.text).join(" ");
