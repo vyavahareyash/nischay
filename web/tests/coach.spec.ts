@@ -758,18 +758,33 @@ test("Hands-free: a transcript that arrives after Start over is dropped", async 
 test("Hands-free: the transcript is requested during the quiet window, not after it", async ({ page }) => {
   await fakeMic(page, "burst");
   await mockCoach(page, [QUESTION]);
-  let requestedAt = 0;
-  await page.route("**/api/transcribe", (route) => {
-    requestedAt ||= Date.now();
-    return route.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+  await page.route("**/api/transcribe", (route) => route.fulfill({ json: { transcript: "main ek hash map banaunga" } }));
+  // Order, not wall-clock gaps (a busy machine bunches the level ticks): when the first transcript request
+  // leaves, and when the mic first turns off. In the page: the off moment can be too short to poll once the reply is spoken.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __sttAt?: number; __offAt?: number };
+    const f = window.fetch;
+    window.fetch = (input, init) => {
+      if (String(input instanceof Request ? input.url : input).includes("/api/transcribe")) w.__sttAt ??= performance.now();
+      return f(input, init);
+    };
+    let wasOn = false;
+    setInterval(() => {
+      const on = !!document.querySelector(".mic.on");
+      if (wasOn && !on) w.__offAt ??= performance.now(); // late on a busy machine, which only widens the gap
+      wasOn ||= on;
+    }, 10);
   });
   await openHandsFree(page);
 
-  await expect(page.locator(".mic.on")).toBeVisible();
-  await page.locator(".mic.on").waitFor({ state: "detached", timeout: 5000 }); // the turn ends at SILENCE_MS
-  const endedAt = Date.now();
-  expect(requestedAt).toBeGreaterThan(0);
-  expect(endedAt - requestedAt).toBeGreaterThan(250); // ~600 ms (SILENCE_MS - SPECULATE_MS); after the turn it'd be ≤ 0
+  const times = () =>
+    page.evaluate(() => {
+      const { __sttAt, __offAt } = window as unknown as { __sttAt?: number; __offAt?: number };
+      return { __sttAt, __offAt };
+    });
+  await expect.poll(async () => (await times()).__offAt, { timeout: 5000 }).toBeGreaterThan(0); // the turn ends at SILENCE_MS
+  const { __sttAt, __offAt } = await times();
+  expect(__sttAt).toBeLessThan(__offAt!); // sent at SPECULATE_MS of quiet, while the mic was still open
   await expect(page.getByText(QUESTION.message)).toBeVisible();
 });
 
