@@ -99,7 +99,7 @@ root.innerHTML = `
     transition: background-color .15s var(--ease), color .15s var(--ease); }
   .icon:hover, .icon[aria-expanded="true"] { background: var(--raised); color: var(--t1); }
   .settings { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--t2); }
-  .settings[hidden] { display: none; }
+  [hidden] { display: none !important; }
   .settings select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); padding: 0 6px; font-size: 13px; }
   .settings label { margin-left: auto; display: flex; align-items: center; gap: 8px; cursor: pointer; }
   .settings input { accent-color: var(--acc); margin: 0; }
@@ -158,16 +158,30 @@ root.innerHTML = `
   .wave i:nth-child(4) { animation-delay: .45s; } .wave i:nth-child(5) { animation-delay: .6s; }
   @keyframes wave { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
   @media (prefers-reduced-motion: reduce) { .dots i, .wave i { animation: none; opacity: .7; } }
-  .min .stages, .min .settings, .min .feed, .min .actions, .min .bar { display: none; }
-  .min header { border-bottom: 0; }
+  header { cursor: grab; user-select: none; }
+  .panel.dock { inset: 0 0 0 auto; max-height: none; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
+  .dock header { cursor: default; }
+  .dock #dock, .dock #min, .panel:not(.dock) #float, .panel:not(.dock) .grip { display: none; }
+  .grip { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; z-index: 1; cursor: col-resize; touch-action: none;
+    display: flex; align-items: center; justify-content: center; }
+  .grip::before { content: ""; width: 4px; height: 32px; border-radius: 2px; background: var(--line2); }
+  .grip:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+  .pill { position: fixed; right: 24px; bottom: 24px; z-index: 2147483647; height: 44px; display: flex; align-items: center; gap: 10px;
+    padding: 0 16px 0 8px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--t1);
+    box-shadow: var(--shadow); font: 500 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .pill > span:first-child { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: var(--acc); color: #fff; }
+  .pill .mark { font-weight: 400; color: var(--t3); }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
+  <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuemin="320" aria-valuemax="720" tabindex="0"></div>
   <header><strong>Nischay</strong>
     <label class="chip"><span class="mark" aria-hidden="true"></span><select id="language" aria-label="Language"></select></label>
     <span class="tools">
       <button class="icon" id="settings" aria-label="Settings" aria-expanded="false" aria-controls="settings-row"><svg viewBox="0 0 24 24"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></button>
       <button class="icon" id="restart"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button class="icon" id="dock" aria-label="Dock as side panel"><svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></button>
       <button class="icon" id="min" aria-label="Minimise"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
     </span></header>
   <div class="settings" id="settings-row" hidden><select id="script"></select><label><input type="checkbox" id="hands-free"><span></span></label></div>
   <ol class="stages"></ol>
@@ -175,7 +189,8 @@ root.innerHTML = `
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
   <div class="bar"><button class="mic" aria-pressed="false"></button></div>
-</section>`;
+</section>
+<button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
 
 const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
 const panel = $<HTMLElement>(".panel");
@@ -273,7 +288,7 @@ function render(s: State) {
   );
   feed.scrollTop = feed.scrollHeight; // after the actions render: they shrink the feed
   languageSelect.value = s.language;
-  $<HTMLElement>(".mark").textContent = LANGUAGES[s.language].mark;
+  for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark; // header chip and pill
   scriptSelect.hidden = s.language === "english"; // English has no Script choice
   scriptSelect.setAttribute("aria-label", s.ui.script);
   for (const o of scriptSelect.options) o.textContent = s.ui[o.value as Script];
@@ -329,8 +344,76 @@ mic.addEventListener("pointerleave", stop);
 mic.addEventListener("pointercancel", stop);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
 $<HTMLButtonElement>("#restart").onclick = session.restart;
-$<HTMLButtonElement>("#min").onclick = () => {
-  if (panel.classList.toggle("min")) session.pause(); // minimised: no Hands-free mic in the background
+
+// ---- layout (#51): a floating card dragged by its header, a docked side panel that narrows the page, or a pill.
+// Saved in the page's localStorage, like the session's settings.
+type Layout = { mode: "float" | "dock" | "min"; x?: number; y?: number; w: number };
+const LAYOUT = "nischay.layout";
+const layout: Layout = { mode: "float", w: 400 };
+try {
+  Object.assign(layout, JSON.parse(localStorage.getItem(LAYOUT) || "{}"));
+} catch {} // the page owns this storage: a bad value just means the default layout
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+const pill = $<HTMLButtonElement>(".pill");
+const grip = $<HTMLElement>(".grip");
+
+function applyLayout() {
+  const dock = layout.mode === "dock";
+  panel.hidden = layout.mode === "min";
+  pill.hidden = !panel.hidden;
+  panel.classList.toggle("dock", dock);
+  layout.w = clamp(Number(layout.w) || 400, 320, 720);
+  grip.setAttribute("aria-valuenow", String(layout.w));
+  panel.style.width = dock ? `${layout.w}px` : "";
+  // shortcut: a page that sizes itself by the viewport (100vw) ignores this and sits under the panel
+  document.documentElement.style.width = dock ? `calc(100% - ${layout.w}px)` : "";
+  panel.style.inset = "";
+  if (layout.mode === "float" && layout.x != null && layout.y != null) {
+    const r = panel.getBoundingClientRect();
+    layout.x = clamp(layout.x, 0, document.documentElement.clientWidth - r.width);
+    layout.y = clamp(layout.y, 0, window.innerHeight - r.height);
+    panel.style.inset = `${layout.y}px auto auto ${layout.x}px`;
+  }
+  localStorage.setItem(LAYOUT, JSON.stringify(layout));
+}
+
+const setMode = (mode: Layout["mode"]) => {
+  layout.mode = mode;
+  if (mode === "min") session.pause(); // minimised: no Hands-free mic in the background
+  applyLayout();
 };
+$<HTMLButtonElement>("#dock").onclick = () => setMode("dock");
+$<HTMLButtonElement>("#float").onclick = () => setMode("float");
+$<HTMLButtonElement>("#min").onclick = () => setMode("min");
+pill.onclick = () => setMode("float");
+
+// Pointer drags, captured so a fast move can't leave the element behind
+function drag(el: HTMLElement, start: (e: PointerEvent) => boolean, move: (e: PointerEvent) => void) {
+  el.addEventListener("pointerdown", (e) => {
+    if (!start(e)) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = (m) => (move(m), applyLayout());
+    el.onpointerup = el.onpointercancel = () => (el.onpointermove = null);
+  });
+}
+let grab = { x: 0, y: 0 };
+drag(
+  $<HTMLElement>("header"),
+  (e) => {
+    if (layout.mode !== "float" || (e.target as Element).closest("button, select, label")) return false;
+    const r = panel.getBoundingClientRect();
+    grab = { x: e.clientX - r.left, y: e.clientY - r.top };
+    return true;
+  },
+  (m) => ((layout.x = m.clientX - grab.x), (layout.y = m.clientY - grab.y)),
+);
+drag(grip, () => true, (m) => (layout.w = document.documentElement.clientWidth - m.clientX));
+grip.onkeydown = (e) => {
+  const step = ({ ArrowLeft: 16, ArrowRight: -16 } as Record<string, number>)[e.key];
+  if (step) (e.preventDefault(), (layout.w += step), applyLayout());
+};
+window.addEventListener("resize", applyLayout); // keeps the card on screen
+applyLayout();
 bindSpaceKey(session);
 render(session.state);
