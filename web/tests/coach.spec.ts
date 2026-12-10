@@ -634,7 +634,10 @@ test("Hands-free: speech then silence sends one clip with no key press", async (
 });
 
 test("Hands-free: a short pause does not end the turn", async ({ page }) => {
-  await fakeMic(page, [400, 900, 400]); // the pause sits mid-way between SPECULATE_MS and SILENCE_MS
+  // 1 s of lead-in quiet first (a 0 ms burst, then quiet): the pattern starts at getUserMedia, and on a slow
+  // CI runner the level meter starts ~600 ms later, which used to swallow the first burst.
+  // The pause sits mid-way between SPECULATE_MS and SILENCE_MS.
+  await fakeMic(page, [0, 1000, 400, 900, 400]);
   const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
