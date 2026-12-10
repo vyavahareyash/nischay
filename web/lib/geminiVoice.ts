@@ -1,8 +1,8 @@
 import { GoogleGenAI } from "@google/genai";
 import { DEFAULT_MODEL } from "./coach";
 import { geminiCost, type Cost } from "./cost";
-import { LANGUAGES, isLanguage } from "./languages";
-import { transcribePrompt } from "./prompts";
+import { LANGUAGES, isLanguage, type Language } from "./languages";
+import { romanizePrompt, transcribePrompt } from "./prompts";
 
 // Gemini stand-ins for sarvam.ts, used when only a Gemini key is set (ADR 0009). Same signatures and replies,
 // so callers pick a provider by which key they have.
@@ -56,6 +56,18 @@ export async function speak(t: string, apiKey: string): Promise<{ status: number
     const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
     if (!part?.data) return { status: 502, data: { error: "Gemini returned no audio" }, cost };
     return { status: 200, audio: part.data, type: part.mimeType ?? "audio/wav", cost };
+  } catch (e) {
+    return { ...fail(e), cost };
+  }
+}
+
+// Native script -> Roman letters (the Roman display script). Not validated here: voice.transliterate checks the result.
+export async function transliterate(text: string, language: Language, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: { text?: string; error?: string }; cost?: Cost }> {
+  let cost: Cost | undefined; // kept if reading the reply throws: the call was still billed
+  try {
+    const res = await new GoogleGenAI({ apiKey }).models.generateContent({ model, contents: romanizePrompt(LANGUAGES[language].name, text) });
+    cost = geminiCost(res.usageMetadata);
+    return { status: 200, data: { text: (res.text ?? "").trim() }, cost };
   } catch (e) {
     return { ...fail(e), cost };
   }

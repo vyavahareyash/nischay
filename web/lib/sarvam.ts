@@ -12,7 +12,9 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string)
   const type = audio.type.split(";")[0] || "audio/webm";
   form.append("file", new Blob([audio], { type }), `speech.${type.split("/")[1]}`);
   form.append("model", "saaras:v4");
-  form.append("mode", "translit"); // Roman-script output, e.g. "main ek hash map banaunga"
+  // saaras:v4 modes (docs.sarvam.ai): transcribe = all native script, translit = all Roman, codemix = native script with
+  // English words in Latin letters ("मेरा phone number है"). codemix is what the coach reads and speaks.
+  form.append("mode", "codemix");
   form.append("keyterms", JSON.stringify(DSA_TERMS));
   // A hint only: Sarvam still auto-detects, so a Student who switches language mid-sentence is fine
   if (isLanguage(language)) form.append("language_code", LANGUAGES[language].stt);

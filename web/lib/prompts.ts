@@ -93,13 +93,13 @@ For each step, "said" is true only if the student stated it, in their own words,
 
 THEN choose ONE move, checking these rules in order and taking the first that applies:
 1. If the LAST line is "Student (reply to restatement)", check whether it is only a yes or only a no, in any language:
-   - "confirmed": it only agrees (e.g. "haan", "yes", "sahi hai", "aama", "avunu", "houdu", "ho", "hyan").
-   - "rejected": it only disagrees without saying what is wrong (e.g. "nahi", "no", "illa", "ledu", "nako", "na").
+   - "confirmed": it only agrees (e.g. "haan", "yes", "sahi hai", "aama", "avunu", "houdu", "ho", "hyan", "हाँ", "ஆமா").
+   - "rejected": it only disagrees without saying what is wrong (e.g. "nahi", "no", "illa", "ledu", "nako", "na", "नहीं", "இல்ல").
    For both, message is "", pseudocode [] and interview "". Otherwise it is a correction: apply it and go on to the next rules.
    Never use "confirmed" or "rejected" in any other situation.
 2. "share_problem": the Problem is NONE FOUND IN WINDOW and the student has not said what problem they are solving. message asks them, in the language you reply in, to share the problem statement first. steps is [].
 3. "restate": hints already given has reached ${MAX_HINTS}, the most allowed. Then restate now whatever the student said, filling in EVERY unsaid step yourself, so the restatement is an approach that gives correct output. Do not ask or hint again.
-4. "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "nahi aata", "hint do", "solution batao", "I don't know"). Give the hint at once, without asking a gap question first.
+4. "hint": the student says they don't know, are stuck, or asks for a hint or the answer, in any language (e.g. "pata nahi", "पता नहीं", "தெரியல", "nahi aata", "hint do", "solution batao", "I don't know"). Give the hint at once, without asking a gap question first.
 5. "restate": every step is said.
 6. "question": a step is unsaid and fewer than ${MAX_GAP_QUESTIONS} gap questions were asked. Ask about the FIRST unsaid step, pointing at the gap without giving the answer. Ask about something NOT already asked above, never the same point again in different words.
 7. "hint": a step is unsaid and ${MAX_GAP_QUESTIONS} gap questions were already asked, or they answered the same gap wrongly twice.
@@ -129,7 +129,12 @@ Return JSON: attempt, score, strength (one short spoken sentence of praise), imp
 };
 
 // Gemini speech-to-text, used only when Sarvam has no key or fails (ADR 0009).
-export const transcribePrompt = (name: string) => `Transcribe this speech word for word. The speaker mixes ${name}, explaining a coding solution.
-Write everything in Roman (Latin) script, never native script: Indian-language words transliterated the way people type them in chat (e.g. "main ek hash map banaunga"), English words in normal English spelling.
+export const transcribePrompt = (name: string) => `Transcribe this speech word for word. The speaker is explaining a coding solution in a mix of languages: ${name}.
+Write the speaker's own language in its native script (e.g. Devanagari for Hindi, Tamil script for Tamil) and English words in Latin letters in normal English spelling (e.g. "मैं एक hash map बनाऊंगा").
 Technical terms likely to appear: ${DSA_TERMS.join(", ")}.
 Do not translate, fix grammar, or add anything. Output only the transcript; if there is no speech, output nothing.`;
+
+// Gemini rewrite of native-script text in Roman letters, for students who chose the Roman display script.
+export const romanizePrompt = (name: string, text: string) => `Rewrite this text in Roman (Latin) letters, the way people type ${name} in chat (e.g. "main ek hash map banaunga"). Do not translate. English words stay unchanged. Keep the meaning, punctuation and sentence order. Output only the rewritten text.
+
+${text}`;

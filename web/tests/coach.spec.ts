@@ -2,6 +2,7 @@ import { gate, spokenSentences, type Understanding } from "../lib/coach";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
+import { romanChunks, validRoman } from "../lib/voice";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -947,4 +948,21 @@ test("spoken fixed lines carry no on-screen directions", () => {
   for (const l of Object.keys(LANGUAGES) as Language[])
     for (const s of ["native", "roman"] as const)
       expect(uiFor(l, s).nowYou).not.toMatch(/editor|hold the mic|click|press/i);
+});
+
+test("romanChunks: long text splits at sentence ends, every piece within the limit", () => {
+  const s = "एक वाक्य है. ".repeat(120);
+  const parts = romanChunks(s);
+  expect(parts.every((p) => p.length <= 1000)).toBe(true);
+  expect(parts.join(" ").replace(/\s+/g, " ").trim()).toBe(s.replace(/\s+/g, " ").trim());
+  expect(romanChunks("short")).toEqual(["short"]);
+  expect(romanChunks("a".repeat(30) + " " + "b".repeat(30), 40).every((p) => p.length <= 40)).toBe(true); // no sentence end: split at a space
+});
+
+test("validRoman: Latin only, a sane length, no runaway repeats", () => {
+  const input = "तुम एक हैश मैप बनाओगे।";
+  expect(validRoman(input, "Tum ek hash map banaoge.")).toBe(true);
+  expect(validRoman(input, "तुम ek hash map banaoge.")).toBe(false);
+  expect(validRoman(input, "thoda ".repeat(50))).toBe(false);
+  expect(validRoman(input, "Tum")).toBe(false);
 });
