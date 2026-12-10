@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay — Future Prospects &amp; Multi-Disciplinary Deck</title>
+  <style>
+    :root {
+      --bg-cream: #F5F2EB;
+      --bg-sand: #EAE5DA;
+      --bg-card: #FFFFFF;
+      --bg-dark: #181816;
+      --bg-dark-card: #232320;
+      --ink: #181816;
+      --ink-muted: #5C5952;
+      --ink-light: #F5F2EB;
+      --ink-light-muted: #B6B1A7;
+      --accent: #D9531E;
+      --accent-soft: #FBE9E1;
+      --border: #DCD6CA;
+      --border-dark: #33322E;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: #10100E;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .viewer-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(24, 24, 22, 0.92);
+      color: var(--ink-light);
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-dark);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+
+    .viewer-bar button {
+      background: #2C2B27;
+      color: var(--ink-light);
+      border: 1px solid #44423C;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+
+    .viewer-bar button:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .viewer-bar .slide-counter {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-light-muted);
+      min-width: 56px;
+      text-align: center;
+    }
+
+    .deck {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 28px 16px 84px;
+    }
+
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: var(--bg-cream);
+      color: var(--ink);
+      position: relative;
+      overflow: hidden;
+      padding: 46px 56px 42px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+
+    .slide.dark {
+      background: var(--bg-dark);
+      color: var(--ink-light);
+    }
+
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 18px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: 52px;
+      line-height: 1.06;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    h2 {
+      font-size: 31px;
+      line-height: 1.16;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      max-width: 960px;
+    }
+
+    h3 {
+      font-size: 16.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .lead {
+      font-size: 17px;
+      line-height: 1.45;
+      color: var(--ink-muted);
+      margin-top: 8px;
+      max-width: 780px;
+    }
+
+    .dark .lead { color: var(--ink-light-muted); }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      margin-top: 16px;
+    }
+
+    .dark .slide-footer {
+      color: var(--ink-light-muted);
+      border-top-color: var(--border-dark);
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .dark .pill {
+      background: rgba(217, 83, 30, 0.2);
+      color: #FF8759;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-split-45 { display: grid; grid-template-columns: 1.05fr 1.15fr; gap: 28px; align-items: center; }
+    .grid-split-55 { display: grid; grid-template-columns: 1.15fr 0.95fr; gap: 28px; align-items: center; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+
+    .card.sand { background: var(--bg-sand); }
+    .card.featured { border: 2px solid var(--accent); background: #FFFBF8; }
+
+    .dark .card {
+      background: var(--bg-dark-card);
+      border-color: var(--border-dark);
+      color: var(--ink-light);
+    }
+
+    .card p, .card li {
+      font-size: 13.5px;
+      line-height: 1.44;
+      color: var(--ink-muted);
+    }
+
+    .dark .card p, .dark .card li { color: var(--ink-light-muted); }
+
+    .card ul { padding-left: 16px; margin-top: 6px; }
+    .card li + li { margin-top: 4px; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(24, 24, 22, 0.07);
+    }
+
+    .dark code {
+      background: rgba(255, 255, 255, 0.11);
+      color: #F5F2EB;
+    }
+
+    .kpi-num {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.8px;
+      background: var(--bg-card);
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      padding: 9px 13px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.36;
+    }
+
+    th {
+      background: var(--bg-sand);
+      font-weight: 700;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .dark table { background: var(--bg-dark-card); border-color: var(--border-dark); }
+    .dark th { background: #2C2B27; color: var(--ink-light); border-bottom-color: var(--border-dark); }
+    .dark td { color: var(--ink-light-muted); border-bottom-color: var(--border-dark); }
+
+    .img-frame {
+      background: var(--bg-cream);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    .dark .img-frame { border-color: var(--border-dark); }
+
+    .img-frame img {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      object-fit: contain;
+    }
+
+    body.presentation-mode {
+      overflow: hidden;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0D0D0B;
+    }
+
+    body.presentation-mode .deck { padding: 0; gap: 0; }
+    body.presentation-mode .slide { display: none; transform-origin: center center; }
+    body.presentation-mode .slide.active { display: flex; }
+
+    @media print {
+      @page { size: 1280px 720px; margin: 0; }
+      body, body.presentation-mode {
+        background: none !important;
+        display: block !important;
+        height: auto !important;
+        overflow: visible !important;
+      }
+      .viewer-bar { display: none !important; }
+      .deck { display: block !important; padding: 0 !important; gap: 0 !important; }
+      .slide, body.presentation-mode .slide {
+        display: flex !important;
+        width: 1280px !important;
+        height: 720px !important;
+        transform: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always;
+        break-after: page;
+      }
+      .slide:last-child { page-break-after: auto; break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="viewer-bar" aria-label="Presentation Controls">
+    <button id="prevBtn" type="button">← Prev</button>
+    <span class="slide-counter" id="counter">1 / 8</span>
+    <button id="nextBtn" type="button">Next →</button>
+    <button id="modeBtn" type="button">Scroll All</button>
+    <button id="printBtn" type="button">Print / Save PDF</button>
+  </div>
+
+  <main class="deck" id="deck">
+
+    <!-- SLIDE 1: COVER -->
+    <section class="slide dark active">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">FUTURE PROSPECTS &amp; MULTI-DISCIPLINARY PLATFORM</div>
+          <h1>Nischay Beyond Coding</h1>
+          <p class="lead" style="font-size:20px; color:#F5F2EB; margin-top:10px;">
+            One 4-Step Cognitive Bridge. Every Student &amp; Professional Domain.
+          </p>
+        </div>
+        <span class="pill">FUTURE EXPANSION DECK</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-split-45">
+          <div>
+            <div class="card" style="margin-bottom:14px;">
+              <h3 style="color:#FF8759;">The Platform Shift</h3>
+              <p>Nischay’s core value isn’t coding—it’s bridging <strong>vernacular thinking</strong> into <strong>structured artifacts and formal delivery</strong> across Medical, Dental, Ayurveda, Physio, CA, MBA, Agriculture, JEE/NEET, and UPSC.</p>
+            </div>
+            <div class="grid-3" style="gap:10px;">
+              <div class="card" style="padding:14px;">
+                <div class="kpi-num" style="font-size:28px;">9+</div>
+                <p style="font-size:12px;">High-stakes academic &amp; clinical verticals</p>
+              </div>
+              <div class="card" style="padding:14px;">
+                <div class="kpi-num" style="font-size:28px;">Q1–Q5</div>
+                <p style="font-size:12px;">Auto multi-question MCQ &amp; LRDI context</p>
+              </div>
+              <div class="card" style="padding:14px;">
+                <div class="kpi-num" style="font-size:28px;">2-Way</div>
+                <p style="font-size:12px;">Viva English &amp; patient/farmer translation</p>
+              </div>
+            </div>
+          </div>
+          <div class="img-frame">
+            <img src="../assets/multi-domain-verticals.jpg" alt="Nischay Multi-Domain Expansion" />
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span style="color:#D9531E; font-weight:600;">निश्चय · நிச்சயம் · నిశ్చయం · ನಿಶ್ಚಯ · নিশ্চয়</span>
+        <span>docs/future-prospects/ · Slide 1 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: THE 4-STEP COGNITIVE BRIDGE THESIS -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">01 · CORE ARCHITECTURAL THESIS</div>
+          <h2>Keep the 4-step cognitive loop intact—swap only two cartridges per discipline.</h2>
+        </div>
+        <span class="pill">ZERO-REINVENTION SCALING</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="card" style="padding:18px 20px; margin-bottom:18px;">
+          <svg viewBox="0 0 1120 118" width="100%" height="110" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="4-Step Cognitive Bridge">
+            <defs>
+              <marker id="arrowBridge" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9531E"/>
+              </marker>
+            </defs>
+            <rect x="6" y="16" width="235" height="84" rx="10" fill="#EAE5DA" stroke="#DCD6CA"/>
+            <text x="123" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="#181816">1. Vernacular Intuition</text>
+            <text x="123" y="64" text-anchor="middle" font-size="11.5" fill="#5C5952">Think &amp; speak in mother tongue</text>
+            <text x="123" y="81" text-anchor="middle" font-size="11.5" fill="#5C5952">(Hinglish, Tanglish, Marathi, Telugu...)</text>
+
+            <line x1="241" y1="58" x2="288" y2="58" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrowBridge)"/>
+
+            <rect x="292" y="16" width="245" height="84" rx="10" fill="#EAE5DA" stroke="#DCD6CA"/>
+            <text x="414" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="#181816">2. Socratic Logic Check</text>
+            <text x="414" y="64" text-anchor="middle" font-size="11.5" fill="#5C5952">Catch missed red flags, gaps,</text>
+            <text x="414" y="81" text-anchor="middle" font-size="11.5" fill="#5C5952">contraindications &amp; flawed assumptions</text>
+
+            <line x1="537" y1="58" x2="584" y2="58" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrowBridge)"/>
+
+            <rect x="588" y="12" width="248" height="92" rx="10" fill="#FBE9E1" stroke="#D9531E" stroke-width="2"/>
+            <text x="712" y="36" text-anchor="middle" font-size="10.5" font-weight="800" fill="#D9531E">SWAP #1 PER DISCIPLINE</text>
+            <text x="712" y="56" text-anchor="middle" font-size="13" font-weight="800" fill="#181816">3. Structured Artifact</text>
+            <text x="712" y="75" text-anchor="middle" font-size="11" fill="#5C5952">SOAP Note · Audit Memo · MECE Tree</text>
+            <text x="712" y="91" text-anchor="middle" font-size="11" fill="#5C5952">Advisory Card · Concept Chain</text>
+
+            <line x1="836" y1="58" x2="880" y2="58" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrowBridge)"/>
+
+            <rect x="884" y="12" width="230" height="92" rx="10" fill="#181816"/>
+            <text x="999" y="36" text-anchor="middle" font-size="10.5" font-weight="800" fill="#FF8759">SWAP #2 PER DISCIPLINE</text>
+            <text x="999" y="56" text-anchor="middle" font-size="13" font-weight="800" fill="#F5F2EB">4. Delivery &amp; Scoring</text>
+            <text x="999" y="75" text-anchor="middle" font-size="11" fill="#B6B1A7">Viva / Partner Pitch / Ward Round</text>
+            <text x="999" y="91" text-anchor="middle" font-size="11" fill="#B6B1A7">+ Patient / Farmer Local Translation</text>
+          </svg>
+        </div>
+
+        <div class="grid-2" style="gap:20px;">
+          <div class="card sand">
+            <h3>~85% Shared Core Infrastructure</h3>
+            <p>The Chrome Shadow-DOM panel, 3-tier voice fallback (<code>Sarvam → Gemini → Browser</code>), VAD, WAF rate limits, and cost logging remain identical across all verticals—only a modular <code>DomainCartridge</code> swaps in.</p>
+          </div>
+          <div class="card featured">
+            <h3>Bidirectional Clinical &amp; Rural Translation</h3>
+            <p>In <strong>MBBS, BDS, Ayurveda, Physio &amp; Agriculture</strong>, students practice <em>both</em> upward defense (to examiners/ward rounds in English) and downward guidance (explaining safe prescriptions, exercises, or IPM doses to patients &amp; farmers in regional tongues).</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>docs/future-prospects/FUTURE_PROSPECTS.md</span>
+        <span>Slide 2 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: CONTEXT-AWARE MULTI-QUESTION MCQ ENGINE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">02 · MULTI-QUESTION MCQ &amp; EQUATION ENGINE</div>
+          <h2>Reads 4–5 MCQs on screen—coaches by question number without spoiling answers.</h2>
+        </div>
+        <span class="pill">CONCEPT-FIRST, ANTI-CHEAT</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-split-55">
+          <div class="img-frame">
+            <img src="../assets/mcq-socratic-engine.jpg" alt="Context-Aware Multi-Question MCQ Coaching Engine" />
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <div class="card sand" style="padding:12px 15px;">
+              <h3>1. Auto Screen Context (Q1–Q5)</h3>
+              <p>Extension silently indexes all 4–5 visible MCQ stems, options (<code>A–D</code>), and shared passages/charts—zero copy-pasting.</p>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <h3>2. Ask by Question Number</h3>
+              <p>Student asks naturally in Hinglish/regional/English: <em>“Question 3 samjhao”</em> or <em>“Q4 mein B aur C mein confuse hoon.”</em></p>
+            </div>
+            <div class="card featured" style="padding:12px 15px;">
+              <h3>3. Progressive Hint → Step → Reveal</h3>
+              <p><strong>Stage 1:</strong> Concept cue + distractor elimination. <strong>Stage 2:</strong> Guided formula/step. <strong>Stage 3 (Fallback):</strong> Full answer + why other options fail.</p>
+            </div>
+            <div class="card" style="padding:12px 15px;">
+              <h3>4. Academic Integrity Safeguard</h3>
+              <p>Auto-locked on proctored exam URLs; institutions can enforce Strict-Hint Mode (disabling Stage 3 during graded assessments).</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Built for conceptual mastery, not shortcut exam cheating</span>
+        <span>Slide 3 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: CLINICAL, BIO-SCIENCES & AGRICULTURE -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">03 · VERTICALS · MEDICAL, DENTAL, AYURVEDA, PHYSIO &amp; AGRICULTURE</div>
+          <h2>Swapping pseudocode for clinical notes, treatment plans, and farmer advisories.</h2>
+        </div>
+        <span class="pill">BIDIRECTIONAL TRANSLATION</span>
+      </div>
+
+      <div class="slide-body">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:16%;">Discipline</th>
+              <th style="width:19%;">Primary Use Case</th>
+              <th style="width:27%;">Structured Artifact (Replaces Pseudocode)</th>
+              <th style="width:38%;">Example Vernacular Coaching Flow</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>MBBS / Doctors</strong></td>
+              <td>Clinical viva, OSCE stations, case presentations</td>
+              <td><strong>SOAP Note</strong> (Subjective, Objective, Assessment, Plan) or Differential Diagnosis tree</td>
+              <td>Chest-pain case in Hinglish → catches missed red-flag (jaw/arm radiation) → outputs clean SOAP note → drills ward-round delivery.</td>
+            </tr>
+            <tr>
+              <td><strong>Dentists / BDS</strong></td>
+              <td>Chairside viva, treatment planning, oral pathology</td>
+              <td><strong>Clinical Diagnosis &amp; Treatment Plan</strong> (Complaint → Radiograph → Line of Treatment)</td>
+              <td>Root canal vs. extraction call in Tanglish → probes contraindications → converts into crisp viva-ready clinical terminology.</td>
+            </tr>
+            <tr>
+              <td><strong>Ayurveda / BAMS</strong></td>
+              <td><em>Nidana</em> &amp; <em>Chikitsa</em> viva, integrative case defense</td>
+              <td><strong>Bilingual Clinical Map</strong> (<em>Dosha/Dushya + Samprapti</em> mapped to modern equivalents)</td>
+              <td><em>Amlapitta</em> management in Marathi+English → checks <em>Pathya-Apathya</em> gaps → formats Sanskrit/English viva &amp; patient counseling.</td>
+            </tr>
+            <tr>
+              <td><strong>Physiotherapy (BPT / MPT)</strong></td>
+              <td>Biomechanics/electrotherapy vivas &amp; rehab planning</td>
+              <td><strong>SOAP Rehab Plan</strong> (Assessment → Kinesiology Rationale → Rehab Goals)</td>
+              <td>Gait/nerve-root rehab in regional+English → verifies modality contraindications → outputs viva defense + local home-exercise cues.</td>
+            </tr>
+            <tr>
+              <td><strong>Agriculture (B.Sc. Ag / ICAR)</strong></td>
+              <td>ICAR/AFO/NABARD interviews, pest/soil diagnosis, KVK</td>
+              <td><strong>Agronomy Advisory Card</strong> (Crop/Stage → Symptom → Causal Agent → IPM/Dose)</td>
+              <td>Paddy blight diagnosis in Telugu+English → verifies dosage/safety gaps → generates formal interview answer + simple farmer advisory.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="slide-footer">
+        <span>docs/future-prospects/FUTURE_PROSPECTS.md · Section 2</span>
+        <span>Slide 4 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: CA, MBA & UPSC -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">04 · VERTICALS · CA, MBA &amp; UPSC ASPIRANTS</div>
+          <h2>Audit memos, MECE consulting trees, CAT Quants/LRDI, and UPSC Prelims logic.</h2>
+        </div>
+        <span class="pill">FINANCE · MANAGEMENT · CIVIL SERVICES</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="gap:18px;">
+          <div class="card" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">CA · BIG 4 · ADVISORY</span>
+              <h3>CA Students</h3>
+              <p style="margin-bottom:8px;"><strong>Artifact: Audit / Tax Memo</strong><br/>(Issue → SA / Ind AS / GST Section → Journal Entry / Opinion)</p>
+              <ul>
+                <li>Explain Deferred Tax Liability or vouching logic in Hinglish.</li>
+                <li>Nischay checks treatment across <strong>P&amp;L, Balance Sheet &amp; Cash Flow</strong>.</li>
+                <li>Polishes into partner-ready advisory English for articleship &amp; Big 4 interviews.</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:10px; font-weight:700; color:#D9531E;">Rubric: Statutory Accuracy &amp; Impact Clarity</p>
+          </div>
+
+          <div class="card featured" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">CAT · XAT · GMAT · GD-PI</span>
+              <h3>MBA Aspirants</h3>
+              <p style="margin-bottom:8px;"><strong>Artifact: MECE Tree / STAR / LRDI Grid</strong></p>
+              <ul>
+                <li><strong>GD-PI &amp; Cases:</strong> Market-entry or <em>“Why MBA?”</em> in Bengali+English → flags rambling → builds MECE tree.</li>
+                <li><strong>Quants &amp; Math:</strong> Hints toward ratio scaling, alligation &amp; parity shortcuts over slow algebra.</li>
+                <li><strong>4–5 Q LR/DI Sets:</strong> Captures shared chart + <code>Q1–Q5</code>; builds constraint grid first without spoiling answers.</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:10px; font-weight:700; color:#D9531E;">Rubric: Executive Structure &amp; Speed Heuristics</p>
+          </div>
+
+          <div class="card sand" style="display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <span class="pill" style="margin-bottom:8px;">PRELIMS · MAINS · DAF</span>
+              <h3>UPSC Civil Services</h3>
+              <p style="margin-bottom:8px;"><strong>Artifact: Statement Matrix / Mains Outline</strong></p>
+              <ul>
+                <li><strong>Prelims Elimination:</strong> Coaches <em>“How many statements are correct?”</em> MCQs statement-by-statement without revealing the count.</li>
+                <li><strong>Voice Mains Outliner:</strong> Turns spoken GS/Ethics ideas into Intro–PESTEL Body–Way Forward structures.</li>
+                <li><strong>Personality Test:</strong> Spoken DAF interview board scoring across regional &amp; English mediums.</li>
+              </ul>
+            </div>
+            <p style="font-size:11.5px; margin-top:10px; font-weight:700; color:#D9531E;">Rubric: Constitutional Balance &amp; Poise</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>docs/future-prospects/FUTURE_PROSPECTS.md · Sections 2–4</span>
+        <span>Slide 5 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: JEE & NEET STEM MASTERY -->
+    <section class="slide dark">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">05 · VERTICALS · JEE &amp; NEET CONCEPT MASTERY</div>
+          <h2>Step-by-step Concept Chains and Equation Steppers—locking in the right mental model.</h2>
+        </div>
+        <span class="pill">STEM &amp; ENTRANCE EXAMS</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-2" style="gap:22px; margin-bottom:16px;">
+          <div class="card">
+            <h3 style="color:#FF8759;">Artifact: Step-by-Step Concept Chain</h3>
+            <p style="margin-bottom:10px;"><code>Given → Law / Principle → Edge Case → Formula</code> replaces code pseudocode—never dumping a final numeric answer or option letter.</p>
+            <ul>
+              <li><strong>Physics Equations:</strong> Guides Free-Body Diagrams (FBDs) &amp; constraints → conservation law selection → catches sign or boundary-condition errors step by step.</li>
+              <li><strong>Mathematics Equations:</strong> Coaches Calculus, Coordinate Geometry &amp; Algebra transformations one line at a time until the student arrives at the solution.</li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3 style="color:#FF8759;">MCQ Error Analysis &amp; Active Recall</h3>
+            <p style="margin-bottom:10px;">Works on 4–5 visible MCQ screens (<code>Q1–Q5</code>) to fix <em>why</em> a student made an error rather than repeating solutions:</p>
+            <ul>
+              <li><strong>Diagnose Flawed Assumptions:</strong> Student explains in Hinglish/regional why they picked Option B in Organic Chemistry or Physics → Nischay catches the exact misconception (e.g., <em>steric hindrance vs. inductive effect</em>).</li>
+              <li><strong>Locks Mental Model:</strong> Verifies understanding with a quick concept-check prompt before moving on.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 20px;">
+          <strong style="color:#FF8759; font-size:13px;">KEY DIFFERENTIATOR:</strong>
+          <span style="font-size:13.5px; color:#F5F2EB;"> Calculators and answer chatbots give students the number; Nischay trains the exact conceptual step chain tested in JEE Advanced &amp; NEET-UG.</span>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>docs/future-prospects/FUTURE_PROSPECTS.md · Section 4</span>
+        <span>Slide 6 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: FUTURE BUSINESS MODEL, PRICING & GTM -->
+    <section class="slide">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">06 · FUTURE BUSINESS MODEL &amp; MONETIZATION</div>
+          <h2>Exam &amp; Clinical Passes paired with Coaching Portal &amp; University SDKs.</h2>
+        </div>
+        <span class="pill">10X TAM EXPANSION</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="gap:18px; margin-bottom:16px;">
+          <div class="card">
+            <span class="pill" style="margin-bottom:8px;">B2C TEST-PREP</span>
+            <h3>Nischay Exam Pass</h3>
+            <div class="kpi-num" style="font-size:28px;">₹999 <span style="font-size:13px; color:#5C5952;">/ 6 mo</span></div>
+            <p style="font-size:12px; margin-bottom:6px;">(or ₹299/mo · ₹1,499/yr)</p>
+            <ul>
+              <li>JEE, NEET, CAT/MBA, UPSC &amp; CA</li>
+              <li><code>Q1–Q5</code> MCQ &amp; Equation Steppers</li>
+              <li>Error-pattern &amp; GD-PI voice modes</li>
+            </ul>
+          </div>
+
+          <div class="card featured">
+            <span class="pill" style="margin-bottom:8px;">CLINICAL &amp; PRO VIVA</span>
+            <h3>Nischay Clinical Pass</h3>
+            <div class="kpi-num" style="font-size:28px;">₹1,199 <span style="font-size:13px; color:#5C5952;">/ 6 mo</span></div>
+            <p style="font-size:12px; margin-bottom:6px;">(or ₹349/mo)</p>
+            <ul>
+              <li>MBBS, BDS, BAMS, Physio &amp; Agri</li>
+              <li>SOAP Notes, Treatment Plans &amp; Advisory Cards</li>
+              <li><strong>Bidirectional</strong> Patient/Farmer Mode</li>
+            </ul>
+          </div>
+
+          <div class="card sand">
+            <span class="pill" style="margin-bottom:8px;">B2B2C PORTAL &amp; CAMPUS</span>
+            <h3>Institutional &amp; SDK</h3>
+            <div class="kpi-num" style="font-size:26px;">₹250–450 <span style="font-size:13px; color:#5C5952;">/ seat / sem</span></div>
+            <p style="font-size:12px; margin-bottom:6px;">(Medical/Agri Colleges &amp; EdTech Portals)</p>
+            <ul>
+              <li>Embedded inside mock-test portals</li>
+              <li><strong>Strict-Hint Mode</strong> (Stage 3 locked)</li>
+              <li>Batch readiness &amp; gap analytics</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 18px;">
+          <h3>Verticalized GTM Channels</h3>
+          <p><strong>1. Pain-Point Concept SEO</strong> (e.g., <em>“Deferred Tax Liability Big 4 answer”</em>, <em>“4-Q CAT LRDI walkthrough”</em>) · <strong>2. Niche Vernacular Creators</strong> (MBBS, CA, JEE, CAT, UPSC, Agri YouTubers with 60–90 day affiliates) · <strong>3. Coaching Portal SDK Embeds</strong>.</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>docs/future-prospects/BUSINESS_PLAN.md · Sections 4–5</span>
+        <span>Slide 7 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: TECHNICAL & ROLLOUT ROADMAP -->
+    <section class="slide dark">
+      <div class="slide-header">
+        <div>
+          <div class="eyebrow">07 · TECHNICAL ARCHITECTURE &amp; 3-WAVE ROLLOUT</div>
+          <h2>Modular cartridges launch new disciplines in weeks, not years.</h2>
+        </div>
+        <span class="pill">EXECUTION ROADMAP</span>
+      </div>
+
+      <div class="slide-body">
+        <div class="grid-3" style="gap:18px; margin-bottom:16px;">
+          <div class="card">
+            <h3 style="color:#FF8759;">Wave 1 (Months 1–6)</h3>
+            <p style="margin-bottom:6px;"><strong>STEM &amp; Aptitude Wedge</strong></p>
+            <ul>
+              <li>Ship <code>PageContextAdapter</code> for <code>Q1–Q5</code> MCQs &amp; KaTeX equations.</li>
+              <li>Launch <strong>JEE</strong> (Physics/Maths stepper) &amp; <strong>MBA</strong> (Quants, 4–5 Q LRDI, MECE/STAR GD-PI).</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3 style="color:#FF8759;">Wave 2 (Months 6–14)</h3>
+            <p style="margin-bottom:6px;"><strong>Clinical &amp; Finance Vivas</strong></p>
+            <ul>
+              <li>Launch <strong>CA</strong> (Audit/Tax Memo) &amp; <strong>Clinical Cartridges</strong> (MBBS, BDS, BAMS, Physio).</li>
+              <li>Add Bidirectional Patient Counseling &amp; multimodal ECG/radiograph capture.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3 style="color:#FF8759;">Wave 3 (Months 14–24)</h3>
+            <p style="margin-bottom:6px;"><strong>UPSC, Agri &amp; Portal SDK</strong></p>
+            <ul>
+              <li>Launch <strong>UPSC</strong> (Prelims/Mains/DAF) &amp; <strong>Agriculture/ICAR</strong> (Agronomy Card + Farmer Mode).</li>
+              <li>Roll out White-Label Coaching Portal SDK &amp; Strict-Hint Mode.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 20px;">
+          <h3 style="color:#FF8759; margin-bottom:4px;">Core Engineering Refactor Required</h3>
+          <p>Extract domain prompts from <code>web/lib/prompts.ts</code> into a pluggable <code>DomainCartridge</code> interface (<code>{ artifactSchema, socraticRules, rubricSchema, domainKeyterms }</code>) while keeping Sarvam/Gemini voice orchestration, WAF rate limiting, and cost logging unified.</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>docs/future-prospects/BUSINESS_PLAN.md · Section 7</span>
+        <span>Slide 8 / 8</span>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const counter = document.getElementById('counter');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const modeBtn = document.getElementById('modeBtn');
+      const printBtn = document.getElementById('printBtn');
+      let idx = 0;
+      let presentationMode = true;
+
+      function scaleActiveSlide() {
+        if (!presentationMode) {
+          slides.forEach((s) => (s.style.transform = 'none'));
+          return;
+        }
+        const scale = Math.min((window.innerWidth - 32) / 1280, (window.innerHeight - 90) / 720, 1);
+        slides[idx].style.transform = `scale(${scale})`;
+      }
+
+      function render() {
+        document.body.classList.toggle('presentation-mode', presentationMode);
+        slides.forEach((s, i) => s.classList.toggle('active', i === idx));
+        counter.textContent = `${idx + 1} / ${slides.length}`;
+        modeBtn.textContent = presentationMode ? 'Scroll All' : 'Slide Mode';
+        scaleActiveSlide();
+      }
+
+      function go(delta) {
+        idx = Math.max(0, Math.min(slides.length - 1, idx + delta));
+        if (!presentationMode) {
+          slides[idx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        render();
+      }
+
+      prevBtn.addEventListener('click', () => go(-1));
+      nextBtn.addEventListener('click', () => go(1));
+      modeBtn.addEventListener('click', () => {
+        presentationMode = !presentationMode;
+        render();
+      });
+      printBtn.addEventListener('click', () => window.print());
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') {
+          if (presentationMode) { e.preventDefault(); go(1); }
+        } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          if (presentationMode) { e.preventDefault(); go(-1); }
+        }
+      });
+
+      window.addEventListener('resize', scaleActiveSlide);
+      render();
+    })();
+  </script>
+</body>
+</html>
