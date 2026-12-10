@@ -3,7 +3,7 @@ import { geminiCost, type Cost } from "./cost";
 import { SHARE_PROBLEM } from "./problem";
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from "./languages";
 import { MAX_GAP_QUESTIONS } from "./session";
-import { SCHEMAS, persona, prompts } from "./prompts";
+import { SCHEMAS, codePersona, persona, prompts } from "./prompts";
 
 // Called by the web app's /api/coach route with the server's key; the extension reaches it through that route (ADR 0011).
 export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
@@ -58,7 +58,9 @@ export async function coach(
   const asked = Math.min(Math.max(Number.parseInt(body?.questions_asked, 10) || 0, 0), MAX_GAP_QUESTIONS);
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
-  if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
+  if (step !== "understand" && step !== "score" && step !== "code")
+    return { status: 400, data: { error: "bad request" } };
+  if ((step === "understand" && !transcript) || (step === "score" && (!transcript || !reference)))
     return { status: 400, data: { error: "bad request" } };
 
   const problemObj = readProblem(body?.problem);
@@ -77,13 +79,39 @@ export async function coach(
     };
   }
 
+  const approach = typeof body?.approach === "string" ? body.approach.slice(0, 2000).trim() : "";
+  const pseudocode = Array.isArray(body?.pseudocode)
+    ? body.pseudocode.filter((x: unknown): x is string => typeof x === "string").slice(0, 12)
+    : [];
+  const editorLanguage = typeof body?.editor_language === "string" ? body.editor_language.slice(0, 40).trim() : "";
+
+  if (step === "code" && !hasProblemInWindow && !approach && !pseudocode.length && !hasStudentStatedProblemOrApproach(transcript)) {
+    return {
+      status: 200,
+      data: {
+        message: "Please share the problem statement or your approach first so I can write the code.",
+        language: editorLanguage || "python",
+        code: "",
+      },
+    };
+  }
+
+  const contents =
+    step === "understand"
+      ? prompts.understand(transcript, asked)
+      : step === "score"
+        ? prompts.score(transcript, reference)
+        : prompts.code(problemObj, approach, pseudocode, editorLanguage, transcript);
+
+  const systemInstruction = step === "code" ? codePersona(problemObj) : persona(problemObj, language);
+
   let cost: Cost | undefined; // kept when the reply fails to parse: the call was still billed
   try {
     const stream = await new GoogleGenAI({ apiKey }).models.generateContentStream({
       model,
-      contents: step === "understand" ? prompts.understand(transcript, asked) : prompts.score(transcript, reference),
+      contents,
       config: {
-        systemInstruction: persona(problemObj, language),
+        systemInstruction,
         responseMimeType: "application/json",
         responseJsonSchema: SCHEMAS[step],
       },

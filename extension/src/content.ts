@@ -110,6 +110,7 @@ root.innerHTML = `
   .error { background: #fdecea; align-self: stretch; max-width: 100%; }
   .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .speak:disabled { opacity: .6; cursor: wait; }
+  .code-block { margin: 8px 0 0; padding: 8px 10px; border-radius: 6px; border: 1px solid #e3e1da; background: #fff; overflow-x: auto; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre; }
   .actions { display: flex; gap: 8px; padding: 0 12px; }
   .actions button { flex: 1; padding: 8px; border-radius: 8px; border: 1px solid #e3e1da; background: #fff; color: inherit; cursor: pointer; font: inherit; }
   .mic { margin: 10px auto 12px; width: 96px; height: 96px; border-radius: 50%; border: 0; background: #d9480f; color: #fff;
@@ -127,7 +128,7 @@ root.innerHTML = `
     .stages li::before { border-color: #34332f; background: #1f1f1d; } .stages li + li::after { background: #34332f; }
     .stages .past + li::after { background: #d9480f; }
     .nischay { background: #161614; } .you { background: #1f2a3d; } .error { background: #3d1f1f; }
-    .actions button, .speak { background: #1f1f1d; border-color: #34332f; }
+    .actions button, .speak, .code-block { background: #1f1f1d; border-color: #34332f; }
   }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
@@ -161,6 +162,12 @@ function cardEl(c: Card, s: State) {
   el.className = `card ${c.who}`;
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+  if (c.code) {
+    const pre = document.createElement("pre");
+    pre.className = "code-block";
+    pre.append(Object.assign(document.createElement("code"), { textContent: c.code }));
+    el.append(pre);
+  }
   if (c.speak) {
     const loading = s.voiceLoading === c.text;
     const b = button(loading ? s.ui.voiceLoading : s.ui.listen, () => session.say(c.text, c.english));
@@ -209,6 +216,10 @@ function render(s: State) {
       ? [button(s.ui.confirmYes, session.accept), button(s.ui.confirmNo, session.reject)]
       : []),
     ...(s.phase === "gap" && !s.busy ? [button(s.ui.askHint, session.askHint)] : []),
+    ...(s.phase === "repeat" && !s.busy
+      ? [button(s.ui.goToCode, session.goToCode), button(s.ui.getCode, () => session.requestCode())]
+      : []),
+    ...(s.phase === "done" && !s.busy ? [button(s.ui.getCode, () => session.requestCode())] : []),
   );
   languageSelect.value = s.language;
   handsFree.checked = s.handsFree;
@@ -224,10 +235,30 @@ function render(s: State) {
   );
 }
 
+function getEditorLanguage(): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      window.removeEventListener("message", onMsg);
+      resolve(undefined);
+    }, 150);
+    const onMsg = (e: MessageEvent) => {
+      if (e.source === window && e.data?.nischay === "editor-language") {
+        clearTimeout(timer);
+        window.removeEventListener("message", onMsg);
+        resolve(e.data.language || undefined);
+      }
+    };
+    window.addEventListener("message", onMsg);
+    window.postMessage({ nischay: "get-editor-language" }, "*");
+  });
+}
+
 const session = createSession({
   api,
   problem: readProblem,
+  editorLanguage: getEditorLanguage,
   writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
+  writeCode: (code, language, title) => window.postMessage({ nischay: "code", code, language, title }, "*"),
   onChange: render,
 });
 

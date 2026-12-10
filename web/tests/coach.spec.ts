@@ -93,7 +93,15 @@ async function mockCoach(page: Page, understandReplies: object[]) {
     const body = route.request().postDataJSON();
     sent.push(body);
     if (body.step === "score")
-      return route.fulfill({ json: { attempt: true, score: 4, strength: "You named the complexity.", improve: "Say 'because' before the map lookup." } });
+      return route.fulfill({ json: { attempt: true, wants_code: false, score: 4, strength: "You named the complexity.", improve: "Say 'because' before the map lookup." } });
+    if (body.step === "code")
+      return route.fulfill({
+        json: {
+          message: "Here is the Python hash map solution in O(n) time.",
+          language: "python",
+          code: "class Solution:\n    def twoSum(self, nums: list[int], target: int) -> list[int]:\n        seen = {}\n        for i, x in enumerate(nums):\n            if target - x in seen:\n                return [seen[target - x], i]\n            seen[x] = i",
+        },
+      });
     return route.fulfill({ json: understandReplies.shift() ?? UNDERSTOOD });
   });
   return sent;
@@ -898,4 +906,23 @@ test("typing indicators: the dots hold still for reduced motion", async ({ page 
   const dot = page.locator(".card.you.typing i").first();
   expect(await dot.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
   await page.keyboard.up("Space");
+});
+
+test("After confirmation, user can move to Code and generate solution code", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [UNDERSTOOD]);
+  await page.goto("/");
+
+  await speak(page, "main ek hash map banaunga");
+  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toBeVisible();
+  await page.getByRole("button", { name: "Haan, sahi hai" }).click();
+
+  await expect(page.getByRole("button", { name: "Code pe chalo" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Code dikhao" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Code dikhao" }).click();
+  await expect(page.locator("li[aria-current='step']")).toHaveText("Code");
+  await expect(page.getByText("Here is the Python hash map solution in O(n) time.")).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("seen = {}");
+  expect(sent.at(-1)).toMatchObject({ step: "code", editor_language: "python" });
 });

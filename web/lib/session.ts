@@ -5,7 +5,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, uiFor, type Language, type Ui 
 import { SHARE_PROBLEM } from "./problem";
 
 // speak: shows a Listen button. english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
-export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; speak?: boolean; english?: boolean };
+export type Card = { who: "nischay" | "you" | "error"; title?: string; text: string; code?: string; speak?: boolean; english?: boolean };
 export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
 export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
@@ -82,6 +82,8 @@ export type Host = {
   api: Api;
   problem(): Problem | undefined; // undefined: the server's demo Problem
   writePseudocode(steps: string[], title?: string): void;
+  writeCode?(code: string, language?: string, title?: string): void;
+  editorLanguage?(): Promise<string | undefined> | string | undefined;
   onChange(state: State): void;
 };
 
@@ -385,8 +387,20 @@ export function createSession(host: Host) {
     player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
   }
 
+  function wantsCode(text: string): boolean {
+    const t = text.toLowerCase();
+    return /\b(give|show|write|generate|send|print|provide|likh|likho|batao|dikhao|de|dedo)\b.*\bcode\b|\bcode\b.*\b(do|de|dedo|dikhao|likho|batao|please|pls|now|chahiye)\b|^\s*(get|show|write|generate)\s+code\s*$/i.test(
+      t,
+    );
+  }
+
+  function wantsToGoToCode(text: string): boolean {
+    const t = text.toLowerCase().trim();
+    return wantsCode(t) || /^(code|go to code|skip|skip to code|next|next step|move to code|code step|aage|chalo)$/i.test(t);
+  }
+
   // ---- coaching
-  async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
+  async function coach(body: { step: "understand" | "score" | "code"; transcript: string; [k: string]: unknown }) {
     set({ busy: true });
     early = null;
     try {
@@ -461,6 +475,39 @@ export function createSession(host: Host) {
     set({ phase: "repeat" });
   }
 
+  function goToCode() {
+    if (state.busy || state.phase === "done") return;
+    add({ who: "nischay", text: state.ui.done });
+    set({ phase: "done" });
+  }
+
+  async function requestCode(promptText = "") {
+    if (state.busy) return;
+    if (state.phase !== "done") {
+      set({ phase: "done" });
+    }
+    problem = host.problem?.() ?? problem;
+    const editorLang = await host.editorLanguage?.();
+    const r = await coach({
+      step: "code",
+      transcript: promptText || "Write the complete solution code.",
+      approach: understood?.restatement || understood?.interview || "",
+      pseudocode: understood?.pseudocode ?? [],
+      editor_language: editorLang || "",
+    });
+    if (!r) return;
+    if (r.code) {
+      host.writeCode?.(r.code, r.language, problem?.title);
+    }
+    add({
+      who: "nischay",
+      title: r.language ? `Code (${r.language})` : "Code",
+      text: r.message || state.ui.codeReady,
+      code: r.code || undefined,
+      english: Boolean(r.message),
+    });
+  }
+
   const reject = () => add({ who: "nischay", text: state.ui.whichPart });
 
   async function hear(text: string) {
@@ -478,13 +525,20 @@ export function createSession(host: Host) {
       return understand();
     }
     if (state.phase === "confirm") {
+      if (understood && wantsCode(text)) {
+        accept();
+        return requestCode(text);
+      }
       // yes, no, or a correction, in any language: the coach decides (ADR 0007)
       turns.push(`Student (reply to restatement): ${text}`);
       return understand();
     }
-    if (state.phase === "done") return add({ who: "nischay", text: state.ui.done });
+    if (state.phase === "done") return requestCode(text);
+    if (wantsCode(text)) return requestCode(text);
+    if (wantsToGoToCode(text)) return goToCode();
     const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
     if (!s) return;
+    if (s.wants_code) return requestCode(text);
     if (!s.attempt) return add({ who: "nischay", text: state.ui.nowYou }); // "okay", "what next?": not scored
     attempts++;
     add({ who: "nischay", title: `Score: ${s.score}/5`, text: `Strength: ${s.strength}\nImprove: ${s.improve}`, english: true });
@@ -673,6 +727,8 @@ export function createSession(host: Host) {
     },
     accept,
     reject,
+    goToCode,
+    requestCode,
     say,
     askHint,
     setLanguage,

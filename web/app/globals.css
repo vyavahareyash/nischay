@@ -76,6 +76,7 @@ button { font: inherit; cursor: pointer; }
 .card.error { background: var(--error); align-self: stretch; max-width: 100%; }
 
 .card .speak { margin-top: 6px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.card .code-block { margin-top: 8px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); overflow-x: auto; font-size: 12px; line-height: 1.4; white-space: pre; }
 .card .speak:disabled { opacity: .6; cursor: wait; }
 .actions { display: flex; gap: 8px; padding: 0 16px; }
 .actions button { flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }

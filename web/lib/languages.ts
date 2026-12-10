@@ -59,7 +59,10 @@ export const UI_EN = {
   editorMissing: "Couldn't find LeetCode's editor, so the pseudocode didn't go into it.",
   busy: "Lots of students practising right now. Try again in a minute.",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation done! The pseudocode steps are at the very top of the code editor, as comment lines. Now write the code yourself, one step at a time. Want to try another approach? Press Start over.",
+  goToCode: "Go to Code",
+  getCode: "Show code",
+  codeReady: "Here is the code based on your approach. I've also added it to the editor.",
+  done: "Explanation done! The pseudocode steps are at the very top of the code editor, as comment lines. Write the code yourself one step at a time, or click \"Show code\" / ask me for the code. Want to try another approach? Press Start over.",
 };
 export type Ui = typeof UI_EN;
 
@@ -92,7 +95,10 @@ const UI_HINGLISH: Ui = {
   editorMissing: "LeetCode ka editor nahi mila, isliye pseudocode editor mein nahi gaya.",
   busy: "Abhi bahut students practice kar rahe hain. Ek minute mein phir try karo.",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation ho gaya! Pseudocode ke steps code editor mein sabse upar, comments ke roop mein hain. Ab ek-ek step karke khud code likho. Naya approach try karna hai? Start over dabao.",
+  goToCode: "Code pe chalo",
+  getCode: "Code dikhao",
+  codeReady: "Tumhare approach ke hisaab se code ready hai. Maine editor mein bhi daal diya hai.",
+  done: "Explanation ho gaya! Pseudocode ke steps code editor mein sabse upar, comments ke roop mein hain. Ab ek-ek step karke khud code likho, ya \"Code dikhao\" dabao / mic se code maango. Naya approach try karna hai? Start over dabao.",
 };
 
 const UI_MARATHI: Ui = {
@@ -124,7 +130,10 @@ const UI_MARATHI: Ui = {
   editorMissing: "LeetCode चा editor सापडला नाही, त्यामुळे pseudocode editor मध्ये गेला नाही.",
   busy: "आत्ता खूप students practice करत आहेत. एक मिनिटाने परत try करा.",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation झालं! Pseudocode steps code editor मध्ये सगळ्यात वर, comment lines म्हणून आहेत. आता एक-एक step स्वतः code लिहा. नवीन approach try करायचा आहे? Start over दाबा.",
+  goToCode: "Code कडे चला",
+  getCode: "Code दाखवा",
+  codeReady: "तुमच्या approach नुसार code तयार आहे. मी editor मध्येही टाकला आहे.",
+  done: "Explanation झालं! Pseudocode steps code editor मध्ये सगळ्यात वर, comment lines म्हणून आहेत. आता एक-एक step स्वतः code लिहा, किंवा \"Code दाखवा\" दाबा. नवीन approach try करायचा आहे? Start over दाबा.",
 };
 
 const UI_TAMIL: Ui = {
@@ -156,7 +165,10 @@ const UI_TAMIL: Ui = {
   editorMissing: "LeetCode editor கிடைக்கல, pseudocode editor-ல போகல.",
   busy: "இப்போ நிறைய students practice பண்றாங்க. ஒரு நிமிஷம் கழிச்சு மறுபடி try பண்ணுங்க.",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation முடிஞ்சது! Pseudocode steps code editor-ல மேலே, comment lines-ஆ இருக்கு. இப்போது ஒவ்வொரு step-ஆ நீங்களே code எழுதுங்கள். வேற approach try பண்ணணுமா? Start over அழுத்துங்கள்.",
+  goToCode: "Code-க்கு போங்க",
+  getCode: "Code காட்டுங்க",
+  codeReady: "உங்கள் approach-க்கு ஏற்ப code தயார். Editor-லும் சேர்த்துள்ளேன்.",
+  done: "Explanation முடிஞ்சது! Pseudocode steps code editor-ல மேலே, comment lines-ஆ இருக்கு. இப்போது நீங்களே code எழுதுங்கள், அல்லது \"Code காட்டுங்க\" அழுத்துங்கள். வேற approach try பண்ணணுமா? Start over அழுத்துங்கள்.",
 };
 
 const UI_TELUGU: Ui = {
@@ -188,7 +200,10 @@ const UI_TELUGU: Ui = {
   editorMissing: "LeetCode editor కనపడలేదు, pseudocode editor లో వెళ్ళలేదు.",
   busy: "ఇప్పుడు చాలా మంది students practice చేస్తున్నారు. ఒక నిమిషం తర్వాత మళ్ళీ try చేయండి.",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation అయింది! Pseudocode steps code editor లో పైన, comment lines గా ఉన్నాయి. ఇప్పుడు ఒక్కో step చేసుకుంటూ మీరే code రాయండి. కొత్త approach try చేయాలా? Start over నొక్కండి.",
+  goToCode: "Code కి వెళ్ళండి",
+  getCode: "Code చూపించండి",
+  codeReady: "మీ approach ప్రకారం code సిద్ధంగా ఉంది. Editor లో కూడా వేశాను.",
+  done: "Explanation అయింది! Pseudocode steps code editor లో పైన, comment lines గా ఉన్నాయి. ఇప్పుడు మీరే code రాయండి, లేదా \"Code చూపించండి\" నొక్కండి. కొత్త approach try చేయాలా? Start over నొక్కండి.",
 };
 
 const UI_KANNADA: Ui = {
@@ -220,7 +235,10 @@ const UI_KANNADA: Ui = {
   editorMissing: "LeetCode editor ಸಿಗಲಿಲ್ಲ, pseudocode editor ಗೆ ಹೋಗಲಿಲ್ಲ.",
   busy: "ಈಗ ತುಂಬಾ students practice ಮಾಡ್ತಿದ್ದಾರೆ. ಒಂದು ನಿಮಿಷ ಆದ್ಮೇಲೆ ಮತ್ತೆ try ಮಾಡಿ.",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation ಮುಗಿಯಿತು! Pseudocode steps code editor ನಲ್ಲಿ ಮೇಲೆ, comment lines ಆಗಿ ಇದೆ. ಈಗ ಒಂದೊಂದು step ಮಾಡುತ್ತಾ ನೀವೇ code ಬರೆಯಿರಿ. ಹೊಸ approach try ಮಾಡಬೇಕಾ? Start over ಒತ್ತಿ.",
+  goToCode: "Code ಗೆ ಹೋಗಿ",
+  getCode: "Code ತೋರಿಸಿ",
+  codeReady: "ನಿಮ್ಮ approach ಪ್ರಕಾರ code ಸಿದ್ಧವಾಗಿದೆ. Editor ನಲ್ಲಿಯೂ ಹಾಕಿದ್ದೇನೆ.",
+  done: "Explanation ಮುಗಿಯಿತು! Pseudocode steps code editor ನಲ್ಲಿ ಮೇಲೆ, comment lines ಆಗಿ ಇದೆ. ಈಗ ನೀವೇ code ಬರೆಯಿರಿ, ಅಥವಾ \"Code ತೋರಿಸಿ\" ಒತ್ತಿ. ಹೊಸ approach try ಮಾಡಬೇಕಾ? Start over ಒತ್ತಿ.",
 };
 
 const UI_BENGALI: Ui = {
@@ -252,7 +270,10 @@ const UI_BENGALI: Ui = {
   editorMissing: "LeetCode editor পাওয়া যায়নি, pseudocode editor-এ যায়নি।",
   busy: "এখন অনেক students practice করছে। এক মিনিট পরে আবার try করো।",
   stages: ["Approach", "Interview English", "Code"],
-  done: "Explanation শেষ! Pseudocode steps code editor-এ সবার উপরে, comment lines হিসেবে আছে। এখন এক-এক step করে নিজে code লেখো। নতুন approach try করতে চাও? Start over চাপো।",
+  goToCode: "Code-এ যাও",
+  getCode: "Code দেখাও",
+  codeReady: "তোমার approach অনুযায়ী code তৈরি। Editor-এও দিয়ে দিয়েছি।",
+  done: "Explanation শেষ! Pseudocode steps code editor-এ সবার উপরে, comment lines হিসেবে আছে। এখন নিজে code লেখো, অথবা \"Code দেখাও\" চাপো। নতুন approach try করতে চাও? Start over চাপো।",
 };
 
 // Reviewed UI sets; add one here once a native speaker has written or checked it.

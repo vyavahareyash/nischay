@@ -30,6 +30,13 @@ GUIDELINES:
 3. If the student shares their approach, validate their logic, point out what is right, and guide them.`;
 };
 
+export const codePersona = (p: { title: string; statement: string }) => {
+  const hasProblem = Boolean(p.statement);
+  return `You are Nischay, a warm, encouraging coding mentor helping an Indian engineering student turn their confirmed approach and pseudocode into clean, runnable code.
+Tone: simple, clear English. Keep message to 1-2 short sentences. Always reply in English.
+${hasProblem ? `Problem:\n${p.title ? `Title: ${p.title}\n` : ""}${p.statement}` : "No problem statement was found in the window; rely on the confirmed approach, pseudocode, and student request."}`;
+};
+
 const str = { type: "string" };
 export const SCHEMAS = {
   understand: {
@@ -45,8 +52,23 @@ export const SCHEMAS = {
   },
   score: {
     type: "object",
-    properties: { attempt: { type: "boolean" }, score: { type: "integer", minimum: 0, maximum: 5 }, strength: str, improve: str },
-    required: ["attempt", "score", "strength", "improve"],
+    properties: {
+      attempt: { type: "boolean" },
+      wants_code: { type: "boolean" },
+      score: { type: "integer", minimum: 0, maximum: 5 },
+      strength: str,
+      improve: str,
+    },
+    required: ["attempt", "wants_code", "score", "strength", "improve"],
+  },
+  code: {
+    type: "object",
+    properties: {
+      message: str,
+      language: str,
+      code: str,
+    },
+    required: ["message", "language", "code"],
   },
 };
 
@@ -84,8 +106,37 @@ The student's own attempt in English:
 Score the student's attempt 0-5: covers every step of the approach, names time and space complexity, and uses connecting words (first, then, because, so). Accent and small grammar slips do not matter.
 Be strict: a 5 has nothing left to improve. Missing time complexity or missing space complexity caps the score at 4 (both missing: at most 3). Each missing step of the approach costs at least 1 point. If you would suggest adding something, the score is below 5.
 Write strength and improve in simple English.
+If the student is asking for code, asking to skip to the code stage, or asking to move on (e.g. "give me the code", "go to code", "write code", "code do", "code dikhao", "skip", "next"), set attempt false, wants_code true, and score 0. Otherwise wants_code is false.
 If the student is not trying to explain the approach at all (just "okay", "hmm", or asking what to do next), set attempt false and score 0. Otherwise attempt is true.
-Return JSON: attempt, score, strength (one short sentence of praise), improve (one specific phrase or step to add next time).`,
+Return JSON: attempt, wants_code, score, strength (one short sentence of praise), improve (one specific phrase or step to add next time).`,
+  code: (
+    p: { title: string; statement: string },
+    approach: string,
+    pseudocode: string[],
+    editorLanguage: string,
+    transcript: string,
+  ) => `Problem:
+${p.title ? `Title: ${p.title}\n` : ""}${p.statement || "Not provided in window."}
+
+Confirmed approach:
+${approach || "Not provided yet."}
+
+Pseudocode steps:
+${pseudocode.length ? pseudocode.map((s, i) => `${i + 1}. ${s}`).join("\n") : "Not provided yet."}
+
+Editor language: ${editorLanguage || "unknown (default to Python if not requested)"}
+Student request: "${transcript || "Write the complete solution code."}"
+
+Write clean, correct, runnable solution code implementing the confirmed approach and pseudocode steps.
+Rules:
+- Use the language requested by the student if they explicitly name one; otherwise use the Editor language (default to Python if unknown).
+- Match standard competitive programming / LeetCode signatures when applicable (e.g. \`class Solution\` for LeetCode C++/Java/Python).
+- Add brief inline comments corresponding to the pseudocode steps.
+- Output ONLY raw source code in \`code\` (no markdown \`\`\` fences).
+- Return JSON:
+  - message: 1-2 short sentences in simple English summarizing the solution and its time/space complexity.
+  - language: the programming language name (e.g. "cpp", "python", "java", "javascript").
+  - code: the complete runnable source code.`,
 };
 
 // Gemini speech-to-text, used only when Sarvam has no key or fails (ADR 0009).

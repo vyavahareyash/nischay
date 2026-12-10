@@ -30,8 +30,20 @@ export default function Home() {
     const ses = createSession({
       api: fetchApi("", { "X-Nischay-Install": crypto.randomUUID() }), // per page load, so the cost log groups a demo session (ADR 0013)
       problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
+      editorLanguage: () => "python",
       writePseudocode: (steps) =>
         setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
+      writeCode: (generatedCode) =>
+        setCode((prev) => {
+          const lines = prev.split("\n");
+          const commentLines: string[] = [];
+          for (const line of lines) {
+            if (line.trim().startsWith("#")) commentLines.push(line);
+            else break;
+          }
+          const prefix = commentLines.length ? `${commentLines.join("\n")}\n\n` : "";
+          return `${prefix}${generatedCode}`;
+        }),
       onChange: setS,
     });
     session.current = ses;
@@ -120,6 +132,11 @@ export default function Home() {
             <div key={i} className={`card ${c.who}`}>
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
+              {c.code && (
+                <pre className="code-block">
+                  <code>{c.code}</code>
+                </pre>
+              )}
               {c.speak && (
                 <button className="speak" disabled={s.voiceLoading === c.text} onClick={() => session.current?.say(c.text, c.english)}>
                   {s.voiceLoading === c.text ? s.ui.voiceLoading : s.ui.listen}
@@ -143,6 +160,15 @@ export default function Home() {
             </>
           )}
           {s.phase === "gap" && !s.busy && <button onClick={() => session.current?.askHint()}>{s.ui.askHint}</button>}
+          {s.phase === "repeat" && !s.busy && (
+            <>
+              <button onClick={() => session.current?.goToCode()}>{s.ui.goToCode}</button>
+              <button onClick={() => session.current?.requestCode()}>{s.ui.getCode}</button>
+            </>
+          )}
+          {s.phase === "done" && !s.busy && (
+            <button onClick={() => session.current?.requestCode()}>{s.ui.getCode}</button>
+          )}
         </div>
 
         <button
