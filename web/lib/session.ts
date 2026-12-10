@@ -236,19 +236,6 @@ function meter(stream: MediaStream, onLevel?: (level: number) => void): () => nu
   };
 }
 
-// A short tone so the Student knows Hands-free heard the end of their turn.
-function chime() {
-  try {
-    const ctx = new AudioContext();
-    const osc = ctx.createOscillator();
-    osc.frequency.value = 660;
-    osc.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 0.08);
-    setTimeout(() => ctx.close(), 200); // not onended: a suspended context never ends the tone
-  } catch {} // no audio output: the mic button turning off is the cue
-}
-
 function browserSay(text: string, language: Language, onEnd: () => void) {
   const u = new SpeechSynthesisUtterance(text);
   u.lang = LANGUAGES[language].browser;
@@ -669,7 +656,6 @@ export function createSession(host: Host) {
       } else if (!heardSpeech && now - quietSince >= GAP_MS) {
         loudMs = 0; // separate clicks don't add up to speech; gaps between words are shorter than this
       } else if (heardSpeech && !stopped && now - quietSince >= SILENCE_MS) {
-        chime();
         mic?.stop();
       } else if (heardSpeech && !stopped && !wantEarly && !early && now - quietSince >= SPECULATE_MS && recorder?.state === "recording") {
         wantEarly = true;

@@ -1468,3 +1468,27 @@ test("greetingCard: shows only the Problem name once, without the statement", as
   await expect(card.locator("h3")).toHaveText("Problem: Two Sum");
   await expect(card.locator("p")).toHaveText(ui.greeting);
 });
+
+test("Hands-free: no sound plays when the mic closes on silence", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  await page.route("**/api/transcribe", (route) => route.fulfill({ json: { transcript: "main ek hash map banaunga" } }));
+  await page.addInitScript(() => {
+    const w = window as unknown as { __speakerOscillators: number };
+    w.__speakerOscillators = 0;
+    const orig = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      const osc = orig.call(this);
+      const origConnect = osc.connect.bind(osc);
+      osc.connect = ((dest: AudioNode, ...rest: number[]) => {
+        if (dest instanceof AudioDestinationNode) w.__speakerOscillators++;
+        return origConnect(dest, ...(rest as []));
+      }) as typeof osc.connect;
+      return osc;
+    };
+  });
+  await openHandsFree(page);
+
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 5000 });
+  expect(await page.evaluate(() => (window as unknown as { __speakerOscillators: number }).__speakerOscillators)).toBe(0);
+});
