@@ -22,12 +22,8 @@ if (!window.__nischayMainWorld) {
     pwsh: "#",
     ps1: "#",
     perl: "#",
-    pl: "#",
     elixir: "#",
-    ex: "#",
-    exs: "#",
     julia: "#",
-    jl: "#",
     nim: "#",
     yaml: "#",
     yml: "#",
@@ -42,11 +38,9 @@ if (!window.__nischayMainWorld) {
     plsql: "--",
     tsql: "--",
     mssql: "--",
-    oracle: "--",
     sqlite: "--",
     lua: "--",
     haskell: "--",
-    hs: "--",
     ada: "--",
     vhdl: "--",
     elm: "--",
@@ -59,10 +53,8 @@ if (!window.__nischayMainWorld) {
     nasm: ";",
     assembly: ";",
     fortran: "!",
-    vb: "'",
     vba: "'",
     vbnet: "'",
-    basic: "'",
     matlab: "%",
     octave: "%",
     erlang: "%",
@@ -86,12 +78,10 @@ if (!window.__nischayMainWorld) {
     "typescript",
     "ts",
     "csharp",
-    "cs",
     "c#",
     "go",
     "golang",
     "rust",
-    "rs",
     "kotlin",
     "kt",
     "swift",
@@ -140,16 +130,22 @@ if (!window.__nischayMainWorld) {
         if (norm) return norm;
       }
     }
+    const found = [];
     for (const el of doc.querySelectorAll('[aria-label*="language" i], [data-e2e-locator*="lang" i], [data-cy*="lang" i], [class*="lang-select" i], [class*="language" i]')) {
       // Skip editors and code snippets (the problem statement's <code class="language-*">).
       if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, pre, code")) continue;
       const text = (el.textContent || "").trim();
       if (!text || text.length > 40) continue;
       const norm = normalizeLang(text.replace(/^language\s*:?\s*/i, ""));
-      if (norm) return norm;
+      if (norm) found.push({ norm, selected: el.matches('[aria-selected="true"], [aria-checked="true"], [class*="selected" i], [class*="active" i]') });
     }
-    return "";
+    // An open menu lists every language: take the selected one, and with no way to tell, don't guess.
+    return (found.find((f) => f.selected) ?? (found.length === 1 ? found[0] : null))?.norm ?? "";
   };
+
+  // Editor text one line per element: textContent alone runs the lines together, which the anchored heuristics can't read.
+  const domLines = (root, lineSel) =>
+    [...(root?.querySelectorAll(lineSel) ?? [])].map((l) => l.textContent.replace(/ /g, " ")).join("\n");
 
   const inferLanguageFromCode = (code = "") => {
     const sample = String(code).slice(0, 2000);
@@ -157,11 +153,11 @@ if (!window.__nischayMainWorld) {
     if (/(?:^|\n)\s*#!\s*\/(?:usr\/)?bin\/(?:env\s+)?(?:ba|z|k)?sh\b/m.test(sample)) return "bash";
     if (/(?:^|\n)\s*(?:def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:\n]+)?\s*:[ \t]*(?:#.*)?$|if\s+__name__\s*==\s*['"]__main__['"]|from\s+\w+(?:\.\w+)*\s+import\s+|#\s*Write your code here\b)/m.test(sample))
       return "python";
-    if (/^\s*(?:SELECT\s[^;{}]*?\bFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|WITH\s+\w+\s+AS)\b/im.test(sample))
+    if (/^\s*(?:SELECT\s[^;{}]*?\bFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|WITH\s+\w+\s+AS\s*\()/im.test(sample))
       return "sql";
     if (/(?:^|\n)\s*def\s+\w+[\s\S]*\n\s*end\b/m.test(sample) || /(?:^|\n)\s*puts\s+['"]/m.test(sample))
       return "ruby";
-    if (/(?:^|\n)\s*(?:local\s+\w+\s*=|function\s+\w+\s*\([^)]*\)[\s\S]*\n\s*end\b)/m.test(sample))
+    if (/(?:^|\n)\s*local\s+\w+\s*=/m.test(sample))
       return "lua";
     return "";
   };
@@ -169,9 +165,7 @@ if (!window.__nischayMainWorld) {
   const resolveCommentMarker = (doc, explicitLang = "", codeHint = "") => {
     const raw = String(explicitLang || "").trim();
     const explicit = raw && raw.toLowerCase() !== "plaintext" ? normalizeLang(raw) : "";
-    // An explicit but unmapped editor mode (CM5 "clike") is more trustworthy than a page-wide select.
-    const unmapped = raw && raw.toLowerCase() !== "plaintext";
-    const detected = explicit || (unmapped ? "" : detectPageLanguage(doc)) || inferLanguageFromCode(codeHint);
+    const detected = explicit || detectPageLanguage(doc) || inferLanguageFromCode(codeHint);
     return commentFor(detected);
   };
 
@@ -231,7 +225,7 @@ if (!window.__nischayMainWorld) {
     const model = ed?.getModel?.();
     if (!model) return false;
     const lang = model.getLanguageId?.() || model.getModeId?.() || langHint || "";
-    const code = model.getValue?.() || ed.getDomNode?.()?.querySelector(".view-lines")?.textContent || "";
+    const code = model.getValue?.() || domLines(ed.getDomNode?.(), ".view-line") || "";
     const text = commentBlock(resolveCommentMarker(doc, lang, code), title, steps);
     ed.pushUndoStop?.();
     ed.executeEdits("nischay", [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text, forceMoveMarkers: true }]);
@@ -255,7 +249,7 @@ if (!window.__nischayMainWorld) {
 
       const input = el.querySelector("textarea.inputarea");
       if (input) {
-        const code = el.querySelector(".view-lines")?.textContent || "";
+        const code = domLines(el, ".view-line");
         const text = commentBlock(resolveCommentMarker(doc, langHint, code), title, steps);
         input.focus();
         // shortcut: untested on real Monaco; if Ctrl/Cmd+Home is ignored the text lands at the caret, not the top
@@ -277,7 +271,7 @@ if (!window.__nischayMainWorld) {
       const editor = el.env?.editor ?? (win.ace?.edit ? win.ace.edit(el) : null);
       if (editor?.session?.insert) {
         const mode = editor.session?.getMode?.()?.$id || "";
-        const code = editor.getValue?.() || el.querySelector(".ace_text-layer")?.textContent || "";
+        const code = editor.getValue?.() || domLines(el, ".ace_line") || "";
         editor.session.insert({ row: 0, column: 0 }, commentBlock(resolveCommentMarker(doc, mode, code), title, steps));
         return true;
       }

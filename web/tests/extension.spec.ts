@@ -563,6 +563,10 @@ test("main-world language detection edge cases from review (#70)", async ({ page
     { name: "Scala def is not Python", html: `<textarea id="code" style="width:400px;height:300px">def solve(n: Int): Int = n</textarea>`, expected: "//" },
     { name: "Go select is not SQL", html: `<textarea id="code" style="width:400px;height:300px">select {\n}</textarea>`, expected: "//" },
     { name: "inherited key is not a language", html: `<select name="language"><option selected>constructor</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Ex 1 in a language-looking element", html: `<div class="language-tabs">Ex 1</div><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Python with-statement is not SQL", html: `<textarea id="code" style="width:400px;height:300px">with lock as l:\n    pass</textarea>`, expected: "//" },
+    { name: "open menu: picks the selected language", html: `<ul><li class="language-option">C++</li><li class="language-option selected">Python3</li></ul><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "generic aria-label does not block the language select", html: `<select name="language"><option selected>Python 3</option></select><textarea id="code" aria-label="Code editor" style="width:400px;height:300px">x</textarea>`, expected: "#" },
   ];
   for (const c of cases) {
     await page.goto("about:blank");
