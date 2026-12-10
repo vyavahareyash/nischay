@@ -123,6 +123,7 @@ test("extension on a LeetCode page: relays to our API with the install header, n
 
     await expect(panel.locator(".card.you")).toHaveText("main ek hash map banaunga");
     await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await expect(panel.locator(".steps li")).toHaveText(["Create an empty hash map", "Loop through nums"]); // checked before it reaches the editor
     expect(api.coach[0].problem.title).toBe("1. Two Sum");
     expect(api.coach[0].problem.statement).toContain("Given an array");
     expect(api.coach[0].transcript).toContain("Student: main ek hash map banaunga");
