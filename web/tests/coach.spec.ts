@@ -3,6 +3,7 @@ import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../li
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { SHARE_PROBLEM } from "../lib/problem";
 import { romanChunks, validRoman } from "../lib/voice";
+import { needsDisplay } from "../lib/display";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -965,4 +966,24 @@ test("validRoman: Latin only, a sane length, no runaway repeats", () => {
   expect(validRoman(input, "तुम ek hash map banaoge.")).toBe(false);
   expect(validRoman(input, "thoda ".repeat(50))).toBe(false);
   expect(validRoman(input, "Tum")).toBe(false);
+});
+
+test("needsDisplay: only Roman, non-English, non-empty text of sane length", () => {
+  expect(needsDisplay("tamil", "roman", "வணக்கம்")).toBe(true);
+  expect(needsDisplay("tamil", "native", "வணக்கம்")).toBe(false);
+  expect(needsDisplay("english", "roman", "hello")).toBe(false);
+  expect(needsDisplay("tamil", "roman", "  ")).toBe(false);
+  expect(needsDisplay("tamil", "roman", "அ".repeat(2001))).toBe(false);
+  expect(needsDisplay("tamil", "roman", undefined)).toBe(false);
+});
+
+// Needs Task 6's session changes (cards fall back to the native message when display is missing)
+test.fixme("Roman script: a reply without display text shows the native message, no error", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [{ steps: [{ step: "a", said: false }], move: "question", message: "நீங்கள் map-ல் எப்போது சேர்ப்பீர்கள்?", pseudocode: [], interview: "" }]);
+  await page.goto("/");
+  await page.getByLabel("Language").selectOption("tamil");
+  await speak(page, "hash map use pannuven");
+  await expect(page.getByText("நீங்கள் map-ல் எப்போது சேர்ப்பீர்கள்?")).toBeVisible();
+  await expect(page.locator(".card.error")).toHaveCount(0);
 });

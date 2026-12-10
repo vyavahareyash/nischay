@@ -12,3 +12,5 @@ Decision: follow ADR 0007. The persona is told the language's `name` and its opt
 
 - No unused language parameters are left in the coach.
 - A test checks the persona carries each language's name and tone rules.
+
+The Roman-script part of this decision is superseded by [ADR 0014](0014-native-script-speech-display-script.md): the coach writes native script and Roman letters are a display conversion.
