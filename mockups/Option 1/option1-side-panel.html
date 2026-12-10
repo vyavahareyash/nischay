@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay Option 1 — Browser Side Panel (Like Google Gemini)</title>
+  <style>
+    :root {
+      --page-bg: #ebe9e1;
+      --bg: #f6f5f1;
+      --panel: #ffffff;
+      --ink: #1d1d1b;
+      --muted: #6b6a65;
+      --line: #e3e1da;
+      --accent: #d9480f;
+      --you: #eef4ff;
+      --you-label: #3b6fd4;
+    }
+    .is-dark {
+      --page-bg: #0f0f0e;
+      --bg: #161614;
+      --panel: #1f1f1d;
+      --ink: #ecebe6;
+      --muted: #a3a29c;
+      --line: #34332f;
+      --accent: #ff7a3d;
+      --you: #1f2a3d;
+      --you-label: #7aabff;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      min-height: 100vh;
+      background: var(--page-bg);
+      color: var(--ink);
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 20px;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .controls h1 { font-size: 15px; font-weight: 700; }
+    .controls p { font-size: 12px; color: var(--muted); }
+    .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+    .btn {
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Simulated Chrome Browser */
+    .browser {
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .14);
+    }
+    .chrome-bar {
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .dots { display: flex; gap: 5px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+    .tab-pill {
+      padding: 4px 10px;
+      border-radius: 7px 7px 0 0;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-bottom: 0;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .url-bar {
+      flex: 1;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+    }
+    .toolbar-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .toolbar-btn.ext {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      height: 620px;
+    }
+    @media (max-width: 900px) {
+      .workspace { grid-template-columns: 1fr; height: auto; }
+    }
+
+    /* Host LeetCode Pane */
+    .host-page {
+      background: var(--bg);
+      padding: 16px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      min-width: 0;
+    }
+    @media (max-width: 720px) {
+      .host-page { grid-template-columns: 1fr; }
+    }
+    .host-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .host-card h2 { font-size: 16px; }
+    .host-card p { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+    .tag-easy {
+      align-self: flex-start;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(22, 163, 74, .12);
+      color: #16a34a;
+      font-weight: 600;
+    }
+    .host-pre {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 10px;
+      font: 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Chrome Native Side Panel */
+    .side-panel {
+      border-left: 1px solid var(--line);
+      background: var(--panel);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .sp-chrome-head {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .sp-brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+    .sp-badge {
+      width: 18px; height: 18px; border-radius: 5px;
+      background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .sp-icons { display: flex; gap: 10px; color: var(--muted); font-size: 13px; }
+
+    .nischay-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    .nischay-head strong { color: var(--accent); font-size: 14px; }
+    .chip { font-size: 11px; border: 1px solid var(--line); border-radius: 99px; padding: 2px 8px; color: var(--muted); }
+    .link { margin-left: auto; background: none; border: 0; color: var(--muted); font: 11.5px inherit; text-decoration: underline; cursor: pointer; }
+    .popout {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 2px 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .stages { display: flex; list-style: none; padding: 10px 8px 8px; border-bottom: 1px solid var(--line); font-size: 11px; flex-shrink: 0; }
+    .stages li { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); }
+    .stages li::before { content: ""; position: relative; z-index: 1; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel); }
+    .stages li + li::after { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: var(--line); }
+    .stages li.past::before {
+      background: var(--accent) center / 7px no-repeat
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2L8 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      border-color: var(--accent);
+    }
+    .stages li.past + li::after { background: var(--accent); }
+    .stages li.now { color: var(--ink); font-weight: 600; }
+    .stages li.now::before { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(217, 72, 15, .25); }
+
+    .feed { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .card { padding: 10px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; }
+    .card.nischay { max-width: 95%; align-self: flex-start; background: var(--bg); border-left: 3px solid var(--accent); }
+    .card.you { max-width: 86%; align-self: flex-end; background: var(--you); border-right: 3px solid var(--you-label); }
+    .card h3 { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); margin-bottom: 3px; }
+    .listen-btn { margin-top: 6px; padding: 2px 9px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 11px; cursor: pointer; }
+    .code-block { margin-top: 8px; padding: 8px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; white-space: pre; }
+
+    .accordion { width: 100%; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; color: var(--ink); font: 12px/1.45 inherit; cursor: pointer; }
+    .accordion-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .accordion-body { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); flex-direction: column; gap: 6px; font-size: 11.5px; }
+    .accordion.open .accordion-body { display: flex; }
+
+    .footer-hero { padding: 16px 12px 18px; display: flex; justify-content: center; flex-shrink: 0; }
+    .mic-hero {
+      width: 96px; height: 96px; flex-shrink: 0; aspect-ratio: 1 / 1;
+      border-radius: 50%; border: 0; background: var(--accent); color: #fff;
+      font: 600 12px system-ui, sans-serif; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 2px; cursor: pointer;
+    }
+    .mic-hero small { font-weight: 400; font-size: 10px; opacity: .88; }
+
+    .footer-dock { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; background: var(--panel); }
+    .actions { display: flex; gap: 6px; }
+    .actions button { flex: 1; padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); font-size: 11.5px; font-weight: 500; cursor: pointer; }
+    .mic-pill {
+      width: 100%; height: 40px; border-radius: 999px; border: 0; background: var(--accent); color: #fff;
+      font: 600 12px system-ui, sans-serif; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+    }
+    .mic-pill small { font-weight: 400; font-size: 11px; opacity: .82; }
+    .speaking-pill {
+      width: 100%; height: 44px; border-radius: 999px; border: 0; padding: 0 16px; color: #fff;
+      font: 600 12px system-ui, sans-serif; background: linear-gradient(90deg, #d9480f 0%, #ff7a3d 55%, #3b6fd4 100%);
+      display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+    }
+    .wave { display: flex; align-items: center; gap: 4px; height: 18px; }
+    @keyframes waveBar { 0%, 100% { transform: scaleY(0.28); opacity: .7; } 50% { transform: scaleY(1); opacity: 1; } }
+    .wave span { width: 3px; height: 18px; border-radius: 999px; background: rgba(255, 255, 255, .94); animation: waveBar .9s ease-in-out infinite; transform-origin: center; }
+    .wave span:nth-child(2) { animation-delay: .15s; }
+    .wave span:nth-child(3) { animation-delay: .3s; }
+    .wave span:nth-child(4) { animation-delay: .1s; }
+    .wave span:nth-child(5) { animation-delay: .25s; }
+    .wave span:nth-child(6) { animation-delay: .4s; }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="root">
+    <div class="controls">
+      <div>
+        <h1>Nischay Option 1 — Chrome Side Panel Mockup</h1>
+        <p>Docked natively beside LeetCode (like Google Gemini) so the problem and editor are never covered.</p>
+      </div>
+      <div class="btn-row">
+        <button class="btn" data-state="start">1. Start</button>
+        <button class="btn active" data-state="chat">2. Chat Active</button>
+        <button class="btn" data-state="speaking">3. Speaking + Accordion + Code</button>
+        <label style="display:flex;align-items:center;gap:6px;margin-left:6px;cursor:pointer;">
+          <input type="checkbox" id="dark-toggle" /> Dark Mode
+        </label>
+      </div>
+    </div>
+
+    <div class="browser">
+      <div class="chrome-bar">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div class="tab-pill">1. Two Sum - LeetCode</div>
+        <div class="url-bar">https://leetcode.com/problems/two-sum/</div>
+        <div class="toolbar-btn ext" title="Nischay Extension">N</div>
+        <div class="toolbar-btn" title="Side Panel">◨</div>
+      </div>
+
+      <div class="workspace">
+        <!-- Left: Unobstructed LeetCode Host Page -->
+        <div class="host-page">
+          <div class="host-card">
+            <span class="tag-easy">Easy</span>
+            <h2>1. Two Sum</h2>
+            <p>Given an array of integers <code>nums</code> and an integer <code>target</code>, return indices of the two numbers such that they add up to <code>target</code>.</p>
+            <div class="host-pre">Input: nums = [2,7,11,15], target = 9
+Output: [0,1]</div>
+          </div>
+
+          <div class="host-card">
+            <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);">
+              <span>Python3 · Code</span>
+              <span style="color:#16a34a;">Pseudocode synced ✓</span>
+            </div>
+            <div class="host-pre"># 1. Create a hash map seen = {}
+# 2. For i, num in enumerate(nums):
+# 3. Check if (target - num) in seen
+# 4. Return [seen[target - num], i]
+
+class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        pass</div>
+          </div>
+        </div>
+
+        <!-- Right: Native Chrome Side Panel -->
+        <aside class="side-panel" aria-label="Nischay Side Panel">
+          <div class="sp-chrome-head">
+            <div class="sp-brand">
+              <span class="sp-badge">N</span>
+              <span>Nischay Side Panel</span>
+            </div>
+            <div class="sp-icons">
+              <span title="Pin">📌</span>
+              <span title="Close">✕</span>
+            </div>
+          </div>
+
+          <div class="nischay-head">
+            <strong>Nischay</strong>
+            <span class="chip">Hinglish</span>
+            <span class="chip">Hands-free</span>
+            <button class="link" type="button">Start over</button>
+            <button class="popout" type="button" title="Switch to Overlay">◰</button>
+          </div>
+
+          <ol class="stages" id="sp-stages"></ol>
+          <div class="feed" id="sp-feed"></div>
+          <div id="sp-footer"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = "chat";
+
+    function render() {
+      const stages = document.getElementById("sp-stages");
+      const feed = document.getElementById("sp-feed");
+      const footer = document.getElementById("sp-footer");
+
+      if (state === "start") {
+        stages.innerHTML = `<li class="now">Approach</li><li>Interview English</li><li>Code</li>`;
+        feed.innerHTML = `
+          <div class="card nischay">
+            <h3>Problem: Two Sum</h3>
+            <p>Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho.</p>
+          </div>`;
+        footer.innerHTML = `
+          <footer class="footer-hero">
+            <button class="mic-hero" type="button"><span>Hold to speak</span><small>or hold Space</small></button>
+          </footer>`;
+      } else if (state === "chat") {
+        stages.innerHTML = `<li class="past">Approach</li><li class="now">Interview English</li><li>Code</li>`;
+        feed.innerHTML = `
+          <div class="card nischay"><h3>Problem: Two Sum</h3><p>Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho.</p></div>
+          <div class="card you"><p>Main ek hash map use karunga aur check karunga ki (target - num) map mein hai ya nahi.</p></div>
+          <div class="card nischay"><h3>Maine yeh samjha</h3><p>Har element ke liye seen map mein (target - num) check karo; match par dono indices return karo.</p><button class="listen-btn" type="button">🔊 Listen</button></div>
+          <div class="card you"><p>Haan, bilkul sahi hai.</p></div>
+          <div class="card nischay"><h3>Interview mein aise bolo</h3><p>"I iterate once with a hash map storing values to indices, checking complements in O(1) time."</p><button class="listen-btn" type="button">🔊 Listen</button></div>`;
+        footer.innerHTML = `
+          <footer class="footer-dock">
+            <div class="actions"><button type="button">Code pe jao</button><button type="button">Code dikhao</button></div>
+            <button class="mic-pill" type="button"><span>🎙 Hold to speak</span><small>· Space</small></button>
+          </footer>`;
+      } else {
+        stages.innerHTML = `<li class="past">Approach</li><li class="past">Interview English</li><li class="now">Code</li>`;
+        feed.innerHTML = `
+          <button class="accordion" type="button" onclick="this.classList.toggle('open')">
+            <div class="accordion-head">
+              <span><strong style="color:var(--accent);">3 earlier turns</strong> · <span style="color:var(--muted);">Two Sum hash map approach</span></span>
+              <span style="color:var(--muted);">▸</span>
+            </div>
+            <div class="accordion-body">
+              <div><strong style="color:var(--accent);">Problem:</strong> Apna approach bolo, jaise dost ko samjhate ho.</div>
+              <div><strong style="color:var(--you-label);">You:</strong> Main hash map use karunga aur check karunga target minus number map mein hai ya nahi.</div>
+              <div><strong style="color:var(--accent);">Restated:</strong> Seen map mein (target - num) check karo; match par indices return karo.</div>
+            </div>
+          </button>
+          <div class="card nischay">
+            <h3>Interview mein aise bolo</h3>
+            <p>"I iterate once with a hash map storing values to indices, checking each complement in O(1) time."</p>
+            <button class="listen-btn" type="button">🔊 Listen</button>
+          </div>
+          <div class="card nischay">
+            <h3>Generated Code</h3>
+            <p>Here is the code based on your approach:</p>
+            <pre class="code-block"><code>seen = {}
+for i, x in enumerate(nums):
+    if target - x in seen:
+        return [seen[target - x], i]
+    seen[x] = i</code></pre>
+          </div>`;
+        footer.innerHTML = `
+          <footer class="footer-dock">
+            <button class="speaking-pill" type="button">
+              <div class="wave"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+              <span>Listening… release to send</span>
+              <small>Space</small>
+            </button>
+          </footer>`;
+      }
+
+      document.querySelectorAll(".btn[data-state]").forEach(b => {
+        b.classList.toggle("active", b.dataset.state === state);
+      });
+    }
+
+    document.querySelectorAll(".btn[data-state]").forEach(b => {
+      b.addEventListener("click", () => { state = b.dataset.state; render(); });
+    });
+    document.getElementById("dark-toggle").addEventListener("change", (e) => {
+      document.getElementById("root").classList.toggle("is-dark", e.target.checked);
+    });
+    render();
+  </script>
+</body>
+</html>

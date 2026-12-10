@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay Option 1 — Auto-Collapsed Accordion History (Code + Speaking)</title>
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --panel: #ffffff;
+      --ink: #1d1d1b;
+      --muted: #6b6a65;
+      --line: #e3e1da;
+      --accent: #d9480f;
+      --you: #eef4ff;
+      --you-label: #3b6fd4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161614;
+        --panel: #1f1f1d;
+        --ink: #ecebe6;
+        --muted: #a3a29c;
+        --line: #34332f;
+        --accent: #ff7a3d;
+        --you: #1f2a3d;
+        --you-label: #7aabff;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      min-height: 100vh;
+      background: #e9e7e0;
+      color: var(--ink);
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 12px;
+    }
+    @media (prefers-color-scheme: dark) { body { background: #0f0f0e; } }
+    .meta { font-size: 12px; color: var(--muted); }
+    .host-canvas {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      height: 600px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      padding: 18px;
+      overflow: hidden;
+    }
+    .host-label { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+    .panel {
+      position: absolute;
+      right: 16px;
+      bottom: 16px;
+      width: 360px;
+      height: 515px;
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, .18);
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--line);
+      flex-shrink: 0;
+    }
+    header strong { color: var(--accent); font-size: 14px; }
+    .chip {
+      font-size: 11px;
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      padding: 2px 8px;
+      color: var(--muted);
+    }
+    .link {
+      margin-left: auto;
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font: 12px inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .min-btn {
+      background: none;
+      border: 0;
+      color: var(--muted);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .stages {
+      display: flex;
+      list-style: none;
+      padding: 10px 6px 8px;
+      border-bottom: 1px solid var(--line);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .stages li {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: var(--muted);
+    }
+    .stages li::before {
+      content: "";
+      position: relative;
+      z-index: 1;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid var(--line);
+      background: var(--panel);
+    }
+    .stages li + li::after {
+      content: "";
+      position: absolute;
+      top: 5px;
+      right: 50%;
+      width: 100%;
+      height: 2px;
+      background: var(--line);
+    }
+    .stages li.past::before {
+      background: var(--accent) center / 7px no-repeat
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 5.2l2 2L8 3' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      border-color: var(--accent);
+    }
+    .stages li.past + li::after { background: var(--accent); }
+    .stages li.now { color: var(--ink); font-weight: 600; }
+    .stages li.now::before {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(217, 72, 15, .25);
+    }
+    .feed {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Auto-collapsed accordion */
+    .accordion {
+      width: 100%;
+      text-align: left;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 8px 11px;
+      color: var(--ink);
+      font: 12px/1.45 inherit;
+      cursor: pointer;
+    }
+    .accordion-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .accordion-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .accordion-title strong { color: var(--accent); }
+    .accordion-title span { color: var(--muted); }
+    .accordion-body {
+      display: none;
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--line);
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .accordion.open .accordion-body { display: flex; }
+    .turn-note strong.you-lbl { color: var(--you-label); }
+    .turn-note strong.nischay-lbl { color: var(--accent); }
+
+    .card {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .card.you {
+      max-width: 86%;
+      align-self: flex-end;
+      background: var(--you);
+      border-right: 3px solid var(--you-label);
+    }
+    .card.nischay {
+      max-width: 96%;
+      align-self: flex-start;
+      background: var(--bg);
+      border-left: 3px solid var(--accent);
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .card-top h3 {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--accent);
+    }
+    .card.you .lbl {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: var(--you-label);
+      text-align: right;
+      margin-bottom: 2px;
+    }
+    .listen-btn {
+      padding: 2px 8px;
+      border-radius: 99px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .code-block {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Live speaking card + Option 1 Gemini wave footer */
+    .speaking-chip {
+      align-self: flex-end;
+      background: var(--you);
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--you-label);
+    }
+    .wave-mini { display: flex; align-items: center; gap: 3px; height: 16px; }
+    @keyframes waveBar { 0%, 100% { transform: scaleY(0.28); opacity: .7; } 50% { transform: scaleY(1); opacity: 1; } }
+    .wave-mini span {
+      width: 3px;
+      height: 16px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #3b6fd4 0%, #d9480f 65%, #ff9259 100%);
+      animation: waveBar .9s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .wave-mini span:nth-child(2) { animation-delay: .14s; }
+    .wave-mini span:nth-child(3) { animation-delay: .28s; }
+    .wave-mini span:nth-child(4) { animation-delay: .08s; }
+    .wave-mini span:nth-child(5) { animation-delay: .22s; }
+
+    .footer-dock {
+      border-top: 1px solid var(--line);
+      padding: 8px 12px;
+      flex-shrink: 0;
+      background: var(--panel);
+    }
+    .speaking-pill {
+      width: 100%;
+      height: 44px;
+      border-radius: 999px;
+      border: 0;
+      padding: 0 16px;
+      color: #fff;
+      font: 600 12px system-ui, sans-serif;
+      background: linear-gradient(90deg, #d9480f 0%, #ff7a3d 55%, #3b6fd4 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(217, 72, 15, .3);
+    }
+    .wave-white { display: flex; align-items: center; gap: 4px; height: 18px; }
+    .wave-white span {
+      width: 3px;
+      height: 18px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, .94);
+      animation: waveBar .9s ease-in-out infinite;
+      transform-origin: center;
+    }
+    .wave-white span:nth-child(2) { animation-delay: .15s; }
+    .wave-white span:nth-child(3) { animation-delay: .3s; }
+    .wave-white span:nth-child(4) { animation-delay: .1s; }
+    .wave-white span:nth-child(5) { animation-delay: .25s; }
+    .wave-white span:nth-child(6) { animation-delay: .4s; }
+    .speaking-pill small { font-weight: 400; font-size: 11px; opacity: .88; }
+  </style>
+</head>
+<body>
+  <div class="meta">Option 1 · Auto-Collapsed Accordion History with Code &amp; Speaking (click accordion to expand)</div>
+  <div class="host-canvas">
+    <div class="host-label">leetcode.com/problems/two-sum</div>
+    <section class="panel" aria-label="Nischay voice coach">
+      <header>
+        <strong>Nischay</strong>
+        <span class="chip">Hinglish</span>
+        <span class="chip">Hands-free</span>
+        <button class="link" type="button">Start over</button>
+        <button class="min-btn" type="button" aria-label="Minimise">–</button>
+      </header>
+
+      <ol class="stages">
+        <li class="past">Approach</li>
+        <li class="past">Interview English</li>
+        <li class="now">Code</li>
+      </ol>
+
+      <div class="feed">
+        <!-- Auto-collapsed earlier turns -->
+        <button class="accordion" id="acc-btn" type="button" aria-expanded="false">
+          <div class="accordion-head">
+            <div class="accordion-title">
+              <strong>3 earlier turns</strong> <span>· Two Sum hash map approach</span>
+            </div>
+            <span id="acc-caret" style="color:var(--muted);">▸</span>
+          </div>
+          <div class="accordion-body">
+            <div class="turn-note"><strong class="nischay-lbl">Problem:</strong> Apna approach bolo, jaise dost ko samjhate ho.</div>
+            <div class="turn-note"><strong class="you-lbl">You:</strong> Main hash map use karunga aur check karunga target minus number map mein hai ya nahi.</div>
+            <div class="turn-note"><strong class="nischay-lbl">Restated:</strong> Seen map mein (target - num) check karo; match par dono indices return karo.</div>
+          </div>
+        </button>
+
+        <div class="card nischay">
+          <div class="card-top">
+            <h3>Interview mein aise bolo</h3>
+            <button class="listen-btn" type="button">🔊 Listen</button>
+          </div>
+          <p>"I iterate through the array once with a hash map storing values to indices, checking each complement in O(1) time."</p>
+        </div>
+
+        <div class="card nischay">
+          <div class="card-top">
+            <h3>Generated Code</h3>
+            <span style="font-size:11px;color:var(--muted);">Added to editor</span>
+          </div>
+          <p>Here is the code based on your approach:</p>
+          <pre class="code-block"><code>seen = {}
+for i, x in enumerate(nums):
+    if target - x in seen:
+        return [seen[target - x], i]
+    seen[x] = i</code></pre>
+        </div>
+
+        <div class="speaking-chip" aria-live="polite">
+          <span>Speaking…</span>
+          <div class="wave-mini" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer-dock">
+        <button class="speaking-pill" type="button" aria-pressed="true">
+          <div class="wave-white" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <span>Listening… release to send</span>
+          <small>Space</small>
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <script>
+    const acc = document.getElementById("acc-btn");
+    const caret = document.getElementById("acc-caret");
+    acc.addEventListener("click", () => {
+      const open = acc.classList.toggle("open");
+      acc.setAttribute("aria-expanded", String(open));
+      caret.textContent = open ? "▾" : "▸";
+    });
+  </script>
+</body>
+</html>

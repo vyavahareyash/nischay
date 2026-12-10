@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay Extension — Icon Click Launcher (Overlay vs Side Panel + Settings)</title>
+  <style>
+    :root {
+      --bg: #f6f5f1;
+      --panel: #ffffff;
+      --ink: #1d1d1b;
+      --muted: #6b6a65;
+      --line: #e3e1da;
+      --accent: #d9480f;
+      --you: #eef4ff;
+      --you-label: #3b6fd4;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161614;
+        --panel: #1f1f1d;
+        --ink: #ecebe6;
+        --muted: #a3a29c;
+        --line: #34332f;
+        --accent: #ff7a3d;
+        --you: #1f2a3d;
+        --you-label: #7aabff;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    body {
+      min-height: 100vh;
+      background: #e9e7e0;
+      color: var(--ink);
+      font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 12px;
+    }
+    @media (prefers-color-scheme: dark) { body { background: #0f0f0e; } }
+    .meta { font-size: 12px; color: var(--muted); }
+    .browser-frame {
+      width: 100%;
+      max-width: 780px;
+      border-radius: 14px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .14);
+    }
+    .toolbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .dots { display: flex; gap: 5px; }
+    .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+    .address {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted);
+    }
+    .ext-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      border: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 0 3px rgba(217, 72, 15, .24);
+      cursor: pointer;
+    }
+    .canvas {
+      position: relative;
+      height: 430px;
+      padding: 18px;
+    }
+    .page-hint { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); }
+
+    /* Extension Click Overlay / Popup */
+    .popup-wrap {
+      position: absolute;
+      top: 10px;
+      right: 14px;
+      width: 316px;
+    }
+    .caret {
+      position: absolute;
+      top: -6px;
+      right: 10px;
+      width: 12px;
+      height: 12px;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      border-top: 1px solid var(--line);
+      transform: rotate(45deg);
+      z-index: 2;
+    }
+    .popup {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .2);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 1;
+    }
+    .popup-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .popup-head strong { color: var(--accent); font-size: 15px; }
+    .status-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--bg);
+      color: var(--muted);
+      border: 1px solid var(--line);
+    }
+    .status-pill b { color: #16a34a; }
+    .prompt-label { font-size: 12px; font-weight: 600; color: var(--ink); }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .mode-card {
+      text-align: left;
+      background: var(--panel);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      padding: 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+    }
+    .mode-card:hover { border-color: var(--accent); }
+    .mode-card.active {
+      border-color: var(--accent);
+      background: var(--bg);
+    }
+    .diagram {
+      width: 100%;
+      height: 62px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      position: relative;
+      overflow: hidden;
+      padding: 6px;
+    }
+    .sk-line { height: 5px; border-radius: 3px; background: var(--line); margin-bottom: 5px; }
+    .sk-line.short { width: 55%; }
+    .sk-line.med { width: 72%; }
+    /* Mini overlay diagram */
+    .mini-overlay-box {
+      position: absolute;
+      right: 6px;
+      bottom: 6px;
+      width: 44px;
+      height: 38px;
+      border-radius: 5px;
+      background: var(--panel);
+      border: 1.5px solid var(--accent);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .mini-bar { width: 22px; height: 3px; border-radius: 2px; background: var(--accent); }
+    .mini-pill { width: 100%; height: 6px; border-radius: 99px; background: var(--accent); }
+    /* Mini side panel diagram */
+    .diagram.side {
+      display: flex;
+      gap: 5px;
+      padding: 0;
+    }
+    .side-page { flex: 1; padding: 7px; }
+    .side-dock {
+      width: 42px;
+      background: var(--panel);
+      border-left: 1.5px solid var(--accent);
+      padding: 6px 5px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .mode-title { font-size: 12px; font-weight: 600; line-height: 1.25; }
+    .mode-sub { font-size: 10.5px; color: var(--muted); line-height: 1.3; margin-top: 2px; }
+
+    .launch-btn {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 9px;
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      font: 600 12.5px inherit;
+      cursor: pointer;
+    }
+
+    .popup-foot {
+      border-top: 1px solid var(--line);
+      padding-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .lang-chip {
+      font-size: 11px;
+      color: var(--muted);
+    }
+    .settings-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--bg);
+      color: var(--ink);
+      font: 600 11.5px inherit;
+      cursor: pointer;
+    }
+    .settings-btn:hover { border-color: var(--accent); }
+    .toast {
+      position: absolute;
+      left: 18px;
+      bottom: 18px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="meta">Extension Icon Click Popup — Choose Overlay or Side Panel + Settings Button</div>
+  <div class="browser-frame">
+    <div class="toolbar">
+      <div class="dots"><i></i><i></i><i></i></div>
+      <div class="address">https://leetcode.com/problems/two-sum/</div>
+      <button class="ext-icon" type="button" title="Nischay Extension">N</button>
+    </div>
+
+    <div class="canvas">
+      <div class="page-hint">Host problem page (Two Sum)</div>
+
+      <div class="popup-wrap">
+        <div class="caret"></div>
+        <div class="popup" role="dialog" aria-label="Nischay launcher">
+          <div class="popup-head">
+            <strong>Nischay</strong>
+            <span class="status-pill"><b>●</b> Two Sum detected</span>
+          </div>
+
+          <div class="prompt-label">How do you want to open Nischay?</div>
+
+          <div class="mode-grid">
+            <button class="mode-card active" id="opt-overlay" type="button">
+              <div class="diagram">
+                <div class="sk-line short"></div>
+                <div class="sk-line med"></div>
+                <div class="sk-line short"></div>
+                <div class="mini-overlay-box">
+                  <div class="mini-bar"></div>
+                  <div class="mini-pill"></div>
+                </div>
+              </div>
+              <div>
+                <div class="mode-title">In-Page Overlay</div>
+                <div class="mode-sub">Floats bottom-right on LeetCode</div>
+              </div>
+            </button>
+
+            <button class="mode-card" id="opt-sidepanel" type="button">
+              <div class="diagram side">
+                <div class="side-page">
+                  <div class="sk-line med"></div>
+                  <div class="sk-line short"></div>
+                  <div class="sk-line med"></div>
+                </div>
+                <div class="side-dock">
+                  <div class="mini-bar"></div>
+                  <div class="mini-pill"></div>
+                </div>
+              </div>
+              <div>
+                <div class="mode-title">Side Panel</div>
+                <div class="mode-sub">Docks beside page like Gemini</div>
+              </div>
+            </button>
+          </div>
+
+          <button class="launch-btn" id="launch-btn" type="button">Open as Overlay</button>
+
+          <div class="popup-foot">
+            <span class="lang-chip">Language: Hinglish</span>
+            <button class="settings-btn" id="settings-btn" type="button">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+              Settings
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <script>
+    const optOverlay = document.getElementById("opt-overlay");
+    const optSide = document.getElementById("opt-sidepanel");
+    const launchBtn = document.getElementById("launch-btn");
+    const settingsBtn = document.getElementById("settings-btn");
+    const toast = document.getElementById("toast");
+
+    let selected = "overlay";
+    function selectMode(mode) {
+      selected = mode;
+      optOverlay.classList.toggle("active", mode === "overlay");
+      optSide.classList.toggle("active", mode === "sidepanel");
+      launchBtn.textContent = mode === "overlay" ? "Open as Overlay" : "Open as Side Panel";
+    }
+    function notify(msg) {
+      toast.textContent = msg;
+      toast.style.display = "block";
+    }
+
+    optOverlay.addEventListener("click", () => selectMode("overlay"));
+    optSide.addEventListener("click", () => selectMode("sidepanel"));
+    launchBtn.addEventListener("click", () =>
+      notify(selected === "overlay" ? "Opening In-Page Overlay on LeetCode…" : "Opening Chrome Side Panel…")
+    );
+    settingsBtn.addEventListener("click", () => notify("Opening Extension Settings page…"));
+  </script>
+</body>
+</html>
