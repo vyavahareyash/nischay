@@ -4,17 +4,14 @@ const PORT = 3100;
 
 export default defineConfig({
   testDir: "tests",
-  fullyParallel: true, // coach.spec.ts holds most tests; per-file parallelism left one worker idle in CI
-  // CI's 4 vCPUs: 4 workers failed Hands-free timing checks and weren't faster (1.7 min against 1.5 with 2)
-  workers: process.env.CI ? 2 : 4,
-  expect: { timeout: 10_000 }, // under parallel load the dev server can take over 5 s to compile and show Monaco
+  // Files run in parallel, tests within a file in order. Per-test parallelism made the Hands-free timing tests flaky on CI.
   reporter: [["list"], ["html", { open: "never" }]], // CI uploads playwright-report/ when tests fail
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: [
     {
       name: "chromium",
-      // A silent fake audio output that still keeps time: on CI (no sound card) parallel browsers competed for the
-      // output, and a Web Audio context that never ran gave the fake mic a silent stream (failure snapshots: listening, nothing heard).
+      // A silent fake audio output that still keeps time, so browsers never compete for CI's (absent) sound device.
+      // With per-test parallelism, a Web Audio context that never ran gave the fake mic a silent stream.
       use: { ...devices["Desktop Chrome"], launchOptions: { args: ["--disable-audio-output"] } },
     },
   ],
