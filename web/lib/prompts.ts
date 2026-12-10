@@ -63,7 +63,7 @@ export const SCHEMAS = {
       pseudocode: { type: "array", items: str },
       interview: str,
     },
-    required: ["steps", "move", "message"],
+    required: ["steps", "move", "message", "pseudocode", "interview"], // always present: a model that may skip interview leaves the English card blank
     propertyOrdering: UNDERSTAND_ORDER,
   },
   score: {
@@ -93,9 +93,9 @@ Only correctness counts in this stage. A slower approach that gives correct outp
 For each step, "said" is true only if the student stated it, in their own words, in a "Student" line (any language, any wording, rough speech-to-text is fine). A step that only Nischay said, in a question or a hint, is NOT said until the student says it back.
 
 THEN choose ONE move, checking these rules in order and taking the first that applies:
-1. If the LAST line is "Student (reply to restatement)", check whether it is only a yes or only a no, in any language:
-   - "confirmed": it only agrees (e.g. "haan", "yes", "sahi hai", "aama", "avunu", "houdu", "ho", "hyan", "हाँ", "ஆமா").
-   - "rejected": it only disagrees without saying what is wrong (e.g. "nahi", "no", "illa", "ledu", "nako", "na", "नहीं", "இல்ல").
+1. If the LAST line is "Student (reply to restatement)", check whether it agrees or disagrees, in any language:
+   - "confirmed": the student agrees or confirms without changing any step (e.g. "haan", "yes", "yes, right", "yes, that's right", "it's correct", "that's correct", "sounds good", "sahi hai", "bilkul sahi", "aama", "avunu", "houdu", "ho", "hyan", "हाँ", "ஆமா"). NEVER choose "restate" when they agree.
+   - "rejected": the student disagrees without saying what is wrong (e.g. "nahi", "no", "not right", "galat hai", "illa", "ledu", "nako", "na", "नहीं", "இல்ல").
    For both, message is "", pseudocode [] and interview "". Otherwise it is a correction: apply it and go on to the next rules.
    Never use "confirmed" or "rejected" in any other situation.
 2. "share_problem": the Problem is NONE FOUND IN WINDOW and the student has not said what problem they are solving. message asks them, in the language you reply in, to share the problem statement first. steps is [].

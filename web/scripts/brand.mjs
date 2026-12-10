@@ -46,15 +46,12 @@ function dial(sel, { disc = ORANGE, fg = WHITE } = {}) {
   return s + `<circle cx="64" cy="64" r="5" fill="${fg}"/>`;
 }
 
-// Small mark (16 and 32 px), where letters can't survive: one big dot for the selected seat, small dots for the rest.
-function dots() {
-  const n = SEATS.length;
-  let s = `<circle cx="64" cy="64" r="60" fill="${ORANGE}"/>`;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * 2 * Math.PI - Math.PI / 2, x = 64 + 34 * Math.cos(a), y = 64 + 34 * Math.sin(a);
-    s += `<circle cx="${f(x)}" cy="${f(y)}" r="${i ? 9 : 18}" fill="${WHITE}"${i ? ' fill-opacity=".7"' : ""}/>`;
-  }
-  return s;
+// Small/app icon mark (favicon + extension icons): curly braces + mic on brand orange squircle.
+function micMark() {
+  return `<rect width="128" height="128" rx="28" fill="${ORANGE}"/>` +
+    `<path d="M40 30Q26 30 26 44v12q0 8-8 8 8 0 8 8v12q0 14 14 14M88 30q14 0 14 14v12q0 8 8 8-8 0-8 8v12q0 14-14 14" fill="none" stroke="${WHITE}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<rect x="53" y="32" width="22" height="36" rx="11" fill="${WHITE}"/>` +
+    `<path d="M44 58a20 20 0 0 0 40 0M64 78v14M51 92h26" fill="none" stroke="${WHITE}" stroke-width="9" stroke-linecap="round"/>`;
 }
 
 const svg = (w, h, body, extra = "") =>
@@ -228,13 +225,13 @@ function button(label, primary) {
     ` role="img" aria-label="${label}"`);
 }
 
-const icon = (size) => svg(size, size, size <= 32 ? dots() : `<style>${fonts}</style>${dial(0)}`).replace(`viewBox="0 0 ${size} ${size}"`, 'viewBox="0 0 128 128"');
+const icon = (size) => svg(size, size, micMark()).replace(`viewBox="0 0 ${size} ${size}"`, 'viewBox="0 0 128 128"');
 
 await mkdir(at("extension/icons"), { recursive: true });
 await mkdir(at(".github"), { recursive: true });
 const bannerSvg = banner();
 await writeFile(at(".github/banner.svg"), bannerSvg);
-await writeFile(at("web/app/icon.svg"), svg(128, 128, dots()) + "\n");
+await writeFile(at("web/app/icon.svg"), svg(128, 128, micMark()) + "\n");
 await writeFile(at(".github/steps-light.svg"), steps(LIGHT));
 await writeFile(at(".github/steps-dark.svg"), steps(DARK));
 for (const [name, g, script] of DIVIDERS) await writeFile(at(`.github/divider-${name}.svg`), divider(g, script));

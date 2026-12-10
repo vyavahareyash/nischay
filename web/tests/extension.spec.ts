@@ -222,7 +222,7 @@ test("extension panel closes with no pill, gives the page its width back, stays 
         for (const t of await c.tabs.query({})) await c.tabs.sendMessage(t.id, { type: "toggle" }).catch(() => {});
       });
 
-    await root.getByRole("button", { name: "Dock as side panel" }).click();
+    // Opens docked by default as a non-overlapping side partition
     expect(await htmlWidth()).toBe(1040);
     await root.getByRole("button", { name: "Close" }).click();
     await expect(panel).toBeHidden();
@@ -255,7 +255,6 @@ test("extension panel docks to the right, narrows the page, resizes 320–720px 
     const panel = root.locator(".panel");
     const htmlWidth = () => page.evaluate(() => document.documentElement.getBoundingClientRect().width);
 
-    await root.getByRole("button", { name: "Dock as side panel" }).click();
     await expect.poll(async () => (await panel.boundingBox())!).toEqual({ x: 1040, y: 0, width: 400, height: 900 });
     expect(await htmlWidth()).toBe(1040);
 
@@ -300,6 +299,7 @@ test("extension card drags by its header, stays on screen, and minimises to a pi
     const root = page.locator("#nischay-root");
     const panel = root.locator(".panel");
     await expect(root.getByText("Problem samajh aaya?")).toBeVisible();
+    await root.getByRole("button", { name: "Float as card" }).click();
 
     const box = (await panel.boundingBox())!;
     await page.mouse.move(box.x + 20, box.y + 24); // the header's title, not a button
@@ -591,6 +591,61 @@ test("main-world language detection edge cases from review (#70)", async ({ page
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
   await expect.poll(() => page.evaluate(() => (window as any).__cm5)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+});
+
+test("partition layout: 100vw and position:fixed page shells stay on the left without overlapping the side panel (#68)", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>1. Two Sum - LeetCode</title>
+          <style>
+            .ide-fixed { position: fixed; inset: 0; display: flex; }
+            .ide-vw { width: 100vw; display: flex; }
+            .pane { flex: 1; min-width: 0; }
+          </style>
+          <div class="ide-fixed"><div class="ide-vw"><div class="pane" data-track-load="description_content">Given an array.</div><div class="pane" id="ed">Editor</div></div></div>
+          <div id="own" style="position:absolute;top:0;left:0;width:1300px;max-width:1350px">own</div>
+          <div id="drawer" style="position:absolute;top:0;left:1200px;width:200px">drawer</div>`,
+      }),
+    );
+
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    const panel = root.locator(".panel");
+    await expect(panel).toBeVisible();
+
+    // Starts docked as a right-hand partition and constrains 100vw / position:fixed wrappers to <= 1040px
+    await expect.poll(async () => (await panel.boundingBox())!).toEqual({ x: 1040, y: 0, width: 400, height: 900 });
+    await expect.poll(() => page.locator(".ide-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
+    await expect.poll(() => page.locator(".ide-vw").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
+    await expect.poll(() => page.locator("#ed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
+
+    // A drawer parked off-screen is left alone; content added later is clamped too
+    expect(await page.locator("#drawer").evaluate((el) => (el as HTMLElement).style.maxWidth)).toBe("");
+    await page.evaluate(() => {
+      const d = document.createElement("div");
+      d.id = "late";
+      d.textContent = "late";
+      d.style.cssText = "position:absolute;top:50px;left:0;width:1400px";
+      document.body.append(d);
+    });
+    await expect.poll(() => page.locator("#late").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
+
+    // Floating or closing restores the full 1440px width, and the page's own inline max-width comes back
+    await root.getByRole("button", { name: "Float as card" }).click();
+    await expect.poll(() => page.locator("#own").evaluate((el) => (el as HTMLElement).style.maxWidth)).toBe("1350px");
+    await expect.poll(() => page.locator(".ide-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1440);
+    await expect.poll(() => page.locator(".ide-vw").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1440);
+
+    await root.getByRole("button", { name: "Dock as side panel" }).click();
+    await expect.poll(() => page.locator(".ide-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(1040);
+  } finally {
+    await ctx.close();
+  }
 });
 
 test("main-world: Rust gets // comments, and an editor in an iframe beats a stray textarea in the page", async ({ page }) => {

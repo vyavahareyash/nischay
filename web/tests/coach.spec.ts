@@ -1,4 +1,4 @@
-import { gate, spokenSentences, type Understanding } from "../lib/coach";
+import { coach, gate, spokenSentences, type Understanding } from "../lib/coach";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
@@ -1491,4 +1491,78 @@ test("Hands-free: no sound plays when the mic closes on silence", { tag: "@timin
 
   await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 5000 });
   expect(await page.evaluate(() => (window as unknown as { __speakerOscillators: number }).__speakerOscillators)).toBe(0);
+});
+
+test("voice confirmation phrases confirm restatements without repeating restate (#69)", async () => {
+  const noKey = { provider: "gemini", apiKey: "no-key", model: "m" } as const;
+  const prob = { title: "Two Sum", statement: "Given an array of integers nums..." };
+
+  for (const phrase of ["Yes, right.", "Yes, that's right", "It's correct.", "That's correct", "Haan, sahi hai", "हाँ, सही है", "Bilkul sahi", "Right?", "Yes?", "ঠিক আছে", "হ্যা‍ঁ", "Fine"]) {
+    const r = await coach(
+      { step: "understand", problem: prob, transcript: `Student: hash map\nNischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): ${phrase}` },
+      noKey,
+    );
+    expect(r).toEqual({ status: 200, data: { steps: [], move: "confirmed", message: "", pseudocode: [], interview: "" } });
+  }
+
+  for (const phrase of ["No", "Nahi, galat hai", "It's wrong", "Na"]) {
+    const r = await coach(
+      { step: "understand", problem: prob, transcript: `Student: hash map\nNischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): ${phrase}` },
+      noKey,
+    );
+    expect(r).toEqual({ status: 200, data: { steps: [], move: "rejected", message: "", pseudocode: [], interview: "" } });
+  }
+
+  // A long session keeps the tail, so the latest reply is still seen
+  const long = await coach(
+    { step: "understand", problem: prob, transcript: `${"Student: hash map\n".repeat(600)}Nischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): Yes, right.` },
+    noKey,
+  );
+  expect(long.data.move).toBe("confirmed");
+
+  // Real corrections, double negatives and questions go to the LLM (a stubbed provider, never the network)
+  const realFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = (async () => {
+    calls++;
+    return new Response("{}", { status: 500 });
+  }) as typeof fetch;
+  try {
+    const phrases = ["No, store index instead of value", "Yes, except return -1 if not found", "That's not wrong", "Galat nahi hai", "Nahi galat", "Is that right?", "is it correct"];
+    for (const phrase of phrases) {
+      const r = await coach(
+        { step: "understand", problem: prob, transcript: `Student: hash map\nNischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): ${phrase}` },
+        noKey,
+      );
+      expect(r.status).toBe(502);
+    }
+    expect(calls).toBeGreaterThanOrEqual(phrases.length); // an SDK retry on the 500 may add calls
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("confirming by voice after hints inserts pseudocode into the editor without clicking the button (#69)", async ({ page }) => {
+  await fakeMic(page);
+  const noKey = { provider: "gemini", apiKey: "no-key", model: "m" } as const;
+  const replies = [HINT, HINT, UNDERSTOOD];
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    if (replies.length) return route.fulfill({ json: replies.shift() });
+    const r = await coach(body, noKey);
+    return route.fulfill({ status: r.status, json: r.data });
+  });
+  await page.goto("/");
+
+  await speak(page, "pata nahi");
+  await expect(page.locator(".card.nischay")).toHaveCount(2);
+  await speak(page, "still stuck");
+  await expect(page.locator(".card.nischay")).toHaveCount(3);
+  await speak(page, "ok got it");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+
+  await speak(page, "Yes, right.");
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
 });
