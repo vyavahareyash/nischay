@@ -192,3 +192,87 @@ test("extension: a Hint writes no Pseudocode; confirming writes one block of one
     await ctx.close();
   }
 });
+
+test("extension panel docks to the right, narrows the page, resizes 320–720px and remembers it", async () => {
+  const ctx = await launch();
+  try {
+    await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    const panel = root.locator(".panel");
+    const htmlWidth = () => page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+
+    await root.getByRole("button", { name: "Dock as side panel" }).click();
+    await expect.poll(async () => (await panel.boundingBox())!).toEqual({ x: 1040, y: 0, width: 400, height: 900 });
+    expect(await htmlWidth()).toBe(1040);
+
+    const grip = root.getByRole("separator", { name: "Resize panel" });
+    const g = (await grip.boundingBox())!;
+    await page.mouse.move(g.x + 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(100, 400); // past the 720px limit
+    await page.mouse.up();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(720);
+    expect(await htmlWidth()).toBe(720);
+    const g2 = (await grip.boundingBox())!;
+    await page.mouse.move(g2.x + 2, g2.y + g2.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(1400, 400); // past the 320px limit
+    await page.mouse.up();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(320);
+    await grip.focus();
+    for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowLeft"); // wider from the keyboard too, up to the limit
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(704);
+
+    await page.reload();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(704);
+    expect(await htmlWidth()).toBe(736);
+
+    await root.getByRole("button", { name: "Float as card" }).click();
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(360);
+    expect(await htmlWidth()).toBe(1440);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension card drags by its header, stays on screen, and minimises to a pill that restores it", async () => {
+  const ctx = await launch();
+  try {
+    await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    const panel = root.locator(".panel");
+    await expect(root.getByText("Problem samajh aaya?")).toBeVisible();
+
+    const box = (await panel.boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + 24); // the header's title, not a button
+    await page.mouse.down();
+    await page.mouse.move(box.x - 480, box.y - 200);
+    await page.mouse.up();
+    await expect.poll(async () => (await panel.boundingBox())!.x).toBe(box.x - 500);
+    expect((await panel.boundingBox())!.y).toBe(box.y - 224);
+
+    await page.mouse.move(box.x - 480, box.y - 200);
+    await page.mouse.down();
+    await page.mouse.move(-500, -500); // off the top-left: held at the edge
+    await page.mouse.up();
+    await expect.poll(async () => (await panel.boundingBox())!).toMatchObject({ x: 0, y: 0 });
+
+    await page.reload();
+    await expect.poll(async () => (await panel.boundingBox())!).toMatchObject({ x: 0, y: 0 });
+
+    await root.getByRole("button", { name: "Minimise" }).click();
+    await expect(panel).toBeHidden();
+    await root.getByRole("button", { name: "Open Nischay" }).click();
+    await expect(root.getByRole("button", { name: "Open Nischay" })).toBeHidden();
+    await expect.poll(async () => (await panel.boundingBox())!).toMatchObject({ x: 0, y: 0, width: 360 });
+  } finally {
+    await ctx.close();
+  }
+});
