@@ -64,10 +64,10 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
 }
 
 const CONFIRM_CORE = new Set([
-  "yes", "yeah", "yep", "yup", "yea", "ya", "right", "correct", "exactly", "ok", "okay", "sure", "agreed", "agree", "perfect",
+  "yes", "yeah", "yep", "yup", "yea", "ya", "right", "correct", "exactly", "ok", "okay", "sure", "agreed", "agree", "perfect", "good", "fine",
   "haan", "ha", "han", "haanji", "sahi", "bilkul", "theek", "thik", "ho", "hoy", "barobar",
   "aama", "aam", "aamaam", "sari", "seri", "avunu", "avnu", "sare", "houdu", "howdu", "hyan",
-  "हाँ", "हां", "सही", "बिल्कुल", "ठीक", "हो", "होय", "बरोबर", "ஆமா", "ஆம்", "ஆமாம்", "சரி", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "হ্যাঁ",
+  "हाँ", "हां", "सही", "बिल्कुल", "ठीक", "हो", "होय", "बरोबर", "ஆமா", "ஆம்", "ஆமாம்", "சரி", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "হ্যাঁ", "ঠিক",
 ]);
 const CONFIRM_WORDS = new Set([
   ...CONFIRM_CORE,
@@ -75,7 +75,7 @@ const CONFIRM_WORDS = new Set([
   "ji", "hai", "aahe", "ache", "achhe", "जी", "है", "आहे", "ঠিক", "আছে",
 ]);
 const REJECT_CORE = new Set([
-  "no", "nope", "nah", "wrong", "incorrect", "nahi", "galat", "nako", "naahi", "illa", "ledu", "kadu",
+  "no", "nope", "nah", "na", "wrong", "incorrect", "nahi", "galat", "nako", "naahi", "illa", "ledu", "kadu",
   "नहीं", "नाही", "गलत", "இல்ல", "இல்லை", "లేదు", "ಇಲ್ಲ", "না",
 ]);
 const REJECT_WORDS = new Set([...REJECT_CORE, "thats", "that", "its", "it", "is", "this", "hai", "है"]);
@@ -90,15 +90,16 @@ export function classifyRestatementReply(transcript: string): "confirmed" | "rej
   const last = transcript.split("\n").map((l) => l.trim()).filter(Boolean).at(-1) ?? "";
   const m = /^Student \(reply to restatement\):\s*(.+)$/i.exec(last);
   if (!m) return null;
-  const norm = m[1].normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-  if (!norm || m[1].includes("?")) return null; // a question back ("Is that right?") is not an answer
+  const reply = m[1].replace(/[‌‍]/g, ""); // joiners sit inside Indic conjuncts: drop them, don't split the word
+  const norm = reply.normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!norm) return null; // a "?" is no signal: speech-to-text adds it to a rising "yes?"; real questions start with "is" below
   if (REJECT_PHRASES.has(norm)) return "rejected";
   const words = norm.split(" ");
   if (words.length > 5 || words[0] === "is") return null; // "is it correct" with no "?" from speech-to-text is still a question
   if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return "confirmed";
   // two different reject words in one clause ("galat nahi") can be a double negative: let the LLM decide.
   // "Nahi, galat hai" (two clauses) is a plain rejection.
-  const doubleNegative = m[1].split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);
+  const doubleNegative = reply.split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);
   if (words.every((w) => REJECT_WORDS.has(w)) && words.some((w) => REJECT_CORE.has(w)) && !doubleNegative) return "rejected";
   return null;
 }
@@ -111,7 +112,8 @@ export async function coach(
   onSpeak?: (text: string) => void,
 ): Promise<{ status: number; data: any; cost?: Cost }> {
   const step: string = body?.step;
-  const transcript = typeof body?.transcript === "string" ? body.transcript.slice(0, 8000).trim() : "";
+  // keep the tail: the Student's latest line is last
+  const transcript = typeof body?.transcript === "string" ? body.transcript.slice(-8000).trim() : "";
   const clamp = (x: unknown, max: number) => Math.min(Math.max(Number.parseInt(x as string, 10) || 0, 0), max);
   const asked = clamp(body?.questions_asked, MAX_GAP_QUESTIONS);
   const hints = clamp(body?.hints_given, MAX_HINTS);
