@@ -72,14 +72,13 @@ export const SCHEMAS = {
   },
 };
 
-// Loop guard (ADR 0015): once MAX_HINTS were given, the model can't pick another question or hint.
-export const understandSchema = (hints: number) =>
-  hints < MAX_HINTS
-    ? SCHEMAS.understand
-    : {
-        ...SCHEMAS.understand,
-        properties: { ...SCHEMAS.understand.properties, move: { type: "string", enum: ["restate", "confirmed", "rejected", "share_problem"] } },
-      };
+// Loop guard (ADR 0015): after MAX_GAP_QUESTIONS the model can't pick another question, after MAX_HINTS not another hint either.
+export const understandSchema = (asked: number, hints: number) => {
+  const moves = SCHEMAS.understand.properties.move.enum.filter(
+    (m) => !(m === "question" && asked >= MAX_GAP_QUESTIONS) && !((m === "question" || m === "hint") && hints >= MAX_HINTS),
+  );
+  return { ...SCHEMAS.understand, properties: { ...SCHEMAS.understand.properties, move: { type: "string", enum: moves } } };
+};
 
 export const prompts = {
   understand: (t: string, asked: number, hints: number) => `The conversation so far about the student's approach. "Student" lines are their speech; "Nischay" lines are what you already said:

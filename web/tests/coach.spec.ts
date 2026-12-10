@@ -1041,12 +1041,53 @@ test("prompts: score has its own English system prompt; understand no longer fil
 });
 
 test("loop guard: after the last Hint the schema only allows a restatement (or yes/no, share_problem)", () => {
-  const moves = understandSchema(MAX_HINTS).properties.move.enum;
+  const moves = understandSchema(0, MAX_HINTS).properties.move.enum;
   expect(moves).not.toContain("question");
   expect(moves).not.toContain("hint");
   expect(moves).toContain("restate");
-  expect(understandSchema(0)).toEqual(SCHEMAS.understand);
+  expect(understandSchema(0, 0)).toEqual(SCHEMAS.understand);
   expect(SCHEMAS.understand.properties.move.enum).toContain("hint"); // the shared schema is untouched
+});
+
+test("loop guard: a model that asks a question every time ends in a hint, then a restatement", () => {
+  const ui = uiFor("english");
+  const unsaid: Understanding = { steps: [{ step: "x", said: false }], move: "question", message: "m", pseudocode: [], interview: "" };
+  let asked = 0;
+  let hints = 0;
+  const moves: string[] = [];
+  for (let turn = 0; turn < 8; turn++) {
+    // the stubborn model: question if the schema allows it, else hint, else restate
+    const allowed = understandSchema(asked, hints).properties.move.enum as string[];
+    const pick = (["question", "hint", "restate"] as const).find((m) => allowed.includes(m))!;
+    const u = gate({ ...unsaid, move: pick }, asked, hints, ui);
+    moves.push(u.move);
+    if (u.move === "question") asked++;
+    if (u.move === "hint") hints++;
+    if (u.move === "restate") break;
+  }
+  expect(moves).toEqual(["question", "question", "hint", "hint", "restate"]);
+  // even if the model ignores the schema, a question past the cap is a hint
+  expect(gate({ ...unsaid }, MAX_GAP_QUESTIONS, 0, ui).move).toBe("hint");
+  expect(understandSchema(MAX_GAP_QUESTIONS, 0).properties.move.enum).not.toContain("question");
+});
+
+test("Roman display never delays the voice: the line is converted by the coach, after the first sentence is spoken", async ({ page }) => {
+  await fakeMic(page, "burst");
+  const release = await streamCoach(page, [FIRST], { ...UNDERSTOOD, display: "Maine yeh samjha...", heard_display: "main ek hash map banaunga" });
+  const clips = await recordTranscribes(page, "मैं एक hash map बनाऊँगा");
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1); // voice started with the Student's line still native
+  expect(clips).toHaveLength(1);
+  await expect(page.locator(".card.you")).toHaveText("मैं एक hash map बनाऊँगा");
+  await release();
+  await expect(page.locator(".card.you")).toHaveText("main ek hash map banaunga"); // the Roman line arrives with the final line
+});
+
+test("fixed lines carry their committed Roman display: no conversion call", async () => {
+  const r = await (await import("../lib/coach")).coach({ step: "understand", transcript: "Student: haan", language: "hinglish", script: "roman" }, "no-key");
+  expect(r.data).toMatchObject({ move: "share_problem", display: uiFor("hinglish", "roman").shareProblem });
 });
 
 // Playwright turns autoplay limits off; real browsers only let audio start within ~5 s of a tap, and later
@@ -1229,11 +1270,11 @@ test("Roman script: a reply without display text shows the native message, no er
 test("Script: Roman shows display text, speaks native, and is remembered", async ({ page }) => {
   await fakeMic(page, "burst");
   const native = "अगर same number दो बार आए तो?";
-  const sent = await mockCoach(page, [{ ...QUESTION, message: native, display: "Agar same number do baar aaye toh?" }]);
+  const sent = await mockCoach(page, [{ ...QUESTION, message: native, display: "Agar same number do baar aaye toh?", heard_display: "main hash map banaunga" }]);
   const forms: string[] = [];
   await page.route("**/api/transcribe", (route) => {
     forms.push(route.request().postDataBuffer()?.toString("latin1") ?? "");
-    return route.fulfill({ json: { transcript: "मैं hash map बनाऊँगा", language: "hi-IN", display: "main hash map banaunga" } });
+    return route.fulfill({ json: { transcript: "मैं hash map बनाऊँगा", language: "hi-IN" } });
   });
   const spoken = await recordSpeaks(page);
   await openHandsFree(page);
@@ -1241,6 +1282,7 @@ test("Script: Roman shows display text, speaks native, and is remembered", async
   await expect(page.locator(".card.you")).toHaveText("main hash map banaunga", { timeout: 5000 }); // the "you" card shows the Roman text…
   expect(sent[0].transcript).toBe("Student: मैं hash map बनाऊँगा"); // …the coach reads the native transcript
   expect(sent[0].script).toBe("roman");
+  expect((sent[0] as { heard?: string }).heard).toBe("मैं hash map बनाऊँगा"); // the coach converts the Student's line, not /api/transcribe
   expect(forms[0]).toMatch(/name="script"\r\n\r\nroman/);
   await expect(page.locator(".card.nischay").last()).toHaveText("Agar same number do baar aaye toh?");
   await expect.poll(() => spoken[0]).toEqual({ text: native, language: "hinglish" });

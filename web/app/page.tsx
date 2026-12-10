@@ -139,7 +139,6 @@ export default function Home() {
             <div key={i} className={`card ${c.who}`}>
               {c.title && <h3>{c.title}</h3>}
               <p>{c.text}</p>
-              {c.speak && listen(c.say ?? c.text, c.english)}
               {c.extra && (
                 <>
                   <p>{c.extra.text}</p>

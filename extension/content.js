@@ -26,7 +26,6 @@
   var UI_EN = {
     greeting: "Understood the problem? Explain your approach, like you would to a friend. Any language mix works.",
     restated: "Here's what I understood",
-    confirmAsk: 'Is that right? Say "yes" or "no".',
     confirmYes: "Yes, that's right",
     confirmNo: "No, fix it",
     whichPart: "Which part is wrong? Just tell me that part.",
@@ -63,7 +62,6 @@
   var UI_HINGLISH_ROMAN = {
     greeting: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
     restated: "Maine yeh samjha",
-    confirmAsk: 'Sahi hai? "Haan" ya "nahi" bolo.',
     confirmYes: "Haan, sahi hai",
     confirmNo: "Nahi, fix karo",
     whichPart: "Kaunsa part galat hai? Bas woh part batao.",
@@ -100,7 +98,6 @@
   var UI_HINGLISH = {
     greeting: "Problem \u0938\u092E\u091D \u0906\u092F\u093E? \u0905\u092A\u0928\u093E approach \u092C\u094B\u0932\u094B, \u091C\u0948\u0938\u0947 \u0926\u094B\u0938\u094D\u0924 \u0915\u094B \u0938\u092E\u091D\u093E\u0924\u0947 \u0939\u094B. Hindi, English, mix, \u0938\u092C \u091A\u0932\u0947\u0917\u093E.",
     restated: "\u092E\u0948\u0902\u0928\u0947 \u092F\u0939 \u0938\u092E\u091D\u093E",
-    confirmAsk: '\u0938\u0939\u0940 \u0939\u0948? "\u0939\u093E\u0901" \u092F\u093E "\u0928\u0939\u0940\u0902" \u092C\u094B\u0932\u094B.',
     confirmYes: "\u0939\u093E\u0901, \u0938\u0939\u0940 \u0939\u0948",
     confirmNo: "\u0928\u0939\u0940\u0902, fix \u0915\u0930\u094B",
     whichPart: "\u0915\u094C\u0928 \u0938\u093E part \u0917\u0932\u0924 \u0939\u0948? \u092C\u0938 \u0935\u094B part \u092C\u0924\u093E\u0913.",
@@ -137,7 +134,6 @@
   var UI_MARATHI = {
     greeting: "Problem \u0938\u092E\u091C\u0932\u093E? \u0924\u0941\u092E\u091A\u093E approach \u0938\u093E\u0902\u0917\u093E, \u091C\u0938\u0902 \u092E\u093F\u0924\u094D\u0930\u093E\u0932\u093E \u0938\u093E\u0902\u0917\u0924\u093E. Marathi, English, mix - \u0938\u0917\u0933\u0902 \u091A\u093E\u0932\u0947\u0932.",
     restated: "\u092E\u0932\u093E \u0939\u0947 \u0938\u092E\u091C\u0932\u0902",
-    confirmAsk: '\u092C\u0930\u094B\u092C\u0930 \u0906\u0939\u0947 \u0915\u093E? "\u0939\u094B" \u0915\u093F\u0902\u0935\u093E "\u0928\u093E\u0939\u0940" \u0938\u093E\u0902\u0917\u093E.',
     confirmYes: "\u0939\u094B, \u092C\u0930\u094B\u092C\u0930 \u0906\u0939\u0947",
     confirmNo: "\u0928\u093E\u0939\u0940, \u092C\u0926\u0932\u093E\u092F\u091A\u0902 \u0906\u0939\u0947",
     whichPart: "\u0915\u094B\u0923\u0924\u093E \u092D\u093E\u0917 \u091A\u0941\u0915\u0940\u091A\u093E \u0906\u0939\u0947? \u0924\u094B\u091A \u0938\u093E\u0902\u0917\u093E.",
@@ -174,7 +170,6 @@
   var UI_TAMIL = {
     greeting: "Problem \u0BAA\u0BC1\u0BB0\u0BBF\u0BA8\u0BCD\u0BA4\u0BA4\u0BBE? \u0B89\u0B99\u0BCD\u0B95\u0BB3\u0BCD approach \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD, \u0BA8\u0BA3\u0BCD\u0BAA\u0BA9\u0BBF\u0B9F\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB5\u0BA4\u0BC1 \u0BAA\u0BCB\u0BB2\u0BCD. Tamil, English, mix - \u0B8E\u0BB2\u0BCD\u0BB2\u0BBE\u0BAE\u0BCD \u0B9A\u0BB0\u0BBF\u0BA4\u0BBE\u0BA9\u0BCD.",
     restated: "\u0BA8\u0BBE\u0BA9\u0BCD \u0B87\u0BA4\u0BC8 \u0BAA\u0BC1\u0BB0\u0BBF\u0BA8\u0BCD\u0BA4\u0BC1\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BC7\u0BA9\u0BCD",
-    confirmAsk: '\u0B9A\u0BB0\u0BBF\u0BAF\u0BBE? "\u0B86\u0BAE\u0BBE" \u0B85\u0BB2\u0BCD\u0BB2\u0BA4\u0BC1 "\u0B87\u0BB2\u0BCD\u0BB2" \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.',
     confirmYes: "\u0B86\u0BAE\u0BBE, \u0B9A\u0BB0\u0BBF\u0BA4\u0BBE\u0BA9\u0BCD",
     confirmNo: "\u0B87\u0BB2\u0BCD\u0BB2, \u0B9A\u0BB0\u0BBF\u0BAA\u0BA3\u0BCD\u0BA3\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
     whichPart: "\u0B8E\u0BA8\u0BCD\u0BA4 part \u0BA4\u0BAA\u0BCD\u0BAA\u0BC1? \u0B85\u0BA4\u0BC8 \u0BAE\u0B9F\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD.",
@@ -211,7 +206,6 @@
   var UI_TELUGU = {
     greeting: "Problem \u0C05\u0C30\u0C4D\u0C25\u0C2E\u0C48\u0C02\u0C26\u0C3E? \u0C2E\u0C40 approach \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F, \u0C38\u0C4D\u0C28\u0C47\u0C39\u0C3F\u0C24\u0C41\u0C21\u0C3F\u0C15\u0C3F \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C3F\u0C28\u0C1F\u0C4D\u0C1F\u0C41. Telugu, English, mix - \u0C05\u0C28\u0C4D\u0C28\u0C40 \u0C13\u0C15\u0C47.",
     restated: "\u0C28\u0C47\u0C28\u0C41 \u0C07\u0C26\u0C3F \u0C05\u0C30\u0C4D\u0C25\u0C02 \u0C1A\u0C47\u0C38\u0C41\u0C15\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41",
-    confirmAsk: '\u0C38\u0C30\u0C3F\u0C17\u0C4D\u0C17\u0C3E \u0C09\u0C02\u0C26\u0C3E? "\u0C05\u0C35\u0C41\u0C28\u0C41" \u0C32\u0C47\u0C26\u0C3E "\u0C32\u0C47\u0C26\u0C41" \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F.',
     confirmYes: "\u0C05\u0C35\u0C41\u0C28\u0C41, \u0C38\u0C30\u0C3F\u0C17\u0C4D\u0C17\u0C3E \u0C09\u0C02\u0C26\u0C3F",
     confirmNo: "\u0C32\u0C47\u0C26\u0C41, \u0C2E\u0C3E\u0C30\u0C4D\u0C1A\u0C02\u0C21\u0C3F",
     whichPart: "\u0C0F part \u0C24\u0C2A\u0C4D\u0C2A\u0C41? \u0C05\u0C26\u0C3F \u0C2E\u0C3E\u0C24\u0C4D\u0C30\u0C2E\u0C47 \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F.",
@@ -248,7 +242,6 @@
   var UI_KANNADA = {
     greeting: "Problem \u0C85\u0CB0\u0CCD\u0CA5\u0CB5\u0CBE\u0CAF\u0CBF\u0CA4\u0CBE? \u0CA8\u0CBF\u0CAE\u0CCD\u0CAE approach \u0CB9\u0CC7\u0CB3\u0CBF, \u0CB8\u0CCD\u0CA8\u0CC7\u0CB9\u0CBF\u0CA4\u0CA8\u0CBF\u0C97\u0CC6 \u0CB9\u0CC7\u0CB3\u0CC1\u0CB5\u0C82\u0CA4\u0CC6. Kannada, English, mix - \u0C8E\u0CB2\u0CCD\u0CB2\u0CBE \u0C86\u0C97\u0CC1\u0CA4\u0CCD\u0CA4\u0CC6.",
     restated: "\u0CA8\u0CBE\u0CA8\u0CC1 \u0C87\u0CA6\u0CA8\u0CCD\u0CA8\u0CC1 \u0C85\u0CB0\u0CCD\u0CA5 \u0CAE\u0CBE\u0CA1\u0CBF\u0C95\u0CCA\u0C82\u0CA1\u0CC6",
-    confirmAsk: '\u0CB8\u0CB0\u0CBF\u0CAF\u0CBE\u0C97\u0CBF\u0CA6\u0CC6\u0CAF\u0CBE? "\u0CB9\u0CCC\u0CA6\u0CC1" \u0C85\u0CA5\u0CB5\u0CBE "\u0C87\u0CB2\u0CCD\u0CB2" \u0CB9\u0CC7\u0CB3\u0CBF.',
     confirmYes: "\u0CB9\u0CCC\u0CA6\u0CC1, \u0CB8\u0CB0\u0CBF\u0CAF\u0CBE\u0C97\u0CBF\u0CA6\u0CC6",
     confirmNo: "\u0C87\u0CB2\u0CCD\u0CB2, \u0CAC\u0CA6\u0CB2\u0CBE\u0CAF\u0CBF\u0CB8\u0CBF",
     whichPart: "\u0CAF\u0CBE\u0CB5 part \u0CA4\u0CAA\u0CCD\u0CAA\u0CBF\u0CA6\u0CC6? \u0C85\u0CA6\u0CA8\u0CCD\u0CA8\u0CC1 \u0CAE\u0CBE\u0CA4\u0CCD\u0CB0 \u0CB9\u0CC7\u0CB3\u0CBF.",
@@ -285,7 +278,6 @@
   var UI_BENGALI = {
     greeting: "Problem \u09AC\u09C1\u099D\u09B2\u09C7? \u09A4\u09CB\u09AE\u09BE\u09B0 approach \u09AC\u09B2\u09CB, \u09AF\u09C7\u09AE\u09A8 \u09AC\u09A8\u09CD\u09A7\u09C1\u0995\u09C7 \u09AC\u09B2\u09A4\u09C7\u0964 Bengali, English, mix - \u09B8\u09AC \u099A\u09B2\u09AC\u09C7\u0964",
     restated: "\u0986\u09AE\u09BF \u098F\u099F\u09BE \u09AC\u09C1\u099D\u09B2\u09BE\u09AE",
-    confirmAsk: '\u09A0\u09BF\u0995 \u0986\u099B\u09C7? "\u09B9\u09CD\u09AF\u09BE\u0981" \u09AC\u09BE "\u09A8\u09BE" \u09AC\u09B2\u09CB\u0964',
     confirmYes: "\u09B9\u09CD\u09AF\u09BE\u0981, \u09A0\u09BF\u0995 \u0986\u099B\u09C7",
     confirmNo: "\u09A8\u09BE, \u09A0\u09BF\u0995 \u0995\u09B0\u09CB",
     whichPart: "\u0995\u09CB\u09A8 part \u09AD\u09C1\u09B2? \u09B6\u09C1\u09A7\u09C1 \u09B8\u09C7\u099F\u09BE \u09AC\u09B2\u09CB\u0964",
@@ -334,7 +326,6 @@
     marathi: {
       greeting: "Problem samajla? Tumcha approach sanga, jasa mitrala sangta. Marathi, English, mix - sagla chalel.",
       restated: "Mala he samajla",
-      confirmAsk: 'Barobar aahe ka? "Ho" kinva "nahi" sanga.',
       confirmYes: "Ho, barobar aahe",
       confirmNo: "Nahi, badlaycha aahe",
       whichPart: "Konta bhaag chukicha aahe? Toch sanga.",
@@ -371,7 +362,6 @@
     tamil: {
       greeting: "Problem purindhatha? Ungal approach sollungal, nanbanidam solvadhu pola. Tamil, English, mix - ellam sari thaan.",
       restated: "Naan idhai purindhukondaen",
-      confirmAsk: '"Sariya?" "Aama" allathu "Illa" sollungal.',
       confirmYes: "Aama, sari thaan",
       confirmNo: "Illa, saripannungal",
       whichPart: "Endha part thappu? Adhai mattum sollungal.",
@@ -408,7 +398,6 @@
     telugu: {
       greeting: "Problem artham aindaa? Mee approach cheppandi, snehithudiki cheppinattu. Telugu, English, mix - anni okay.",
       restated: "Nenu idi artham chesukunnanu",
-      confirmAsk: '"Sarigga undaa?" "Avunu" leda "ledu" cheppandi.',
       confirmYes: "Avunu, sarigga undi",
       confirmNo: "Ledu, maarchandi",
       whichPart: "E part tappu? Adi matrame cheppandi.",
@@ -445,7 +434,6 @@
     kannada: {
       greeting: "Problem artha aayitaa? Nimma approach heli, snehitanige helodante. Kannada, English, mix - ellaa aagutte.",
       restated: "Naanu idannu artha maadikonde",
-      confirmAsk: '"Sariyaagideyaa?" "Houdu" athava "illa" heli.',
       confirmYes: "Houdu, sariyaagide",
       confirmNo: "Illa, badalaayisi",
       whichPart: "Yaava part tappide? Adannu maatra heli.",
@@ -482,7 +470,6 @@
     bengali: {
       greeting: "Problem bujhle? Tomar approach bolo, jemon bondhuke bolte. Bengali, English, mix - sob cholbe.",
       restated: "Ami eta bujhlam",
-      confirmAsk: '"Thik ache?" "Hyan" ba "na" bolo.',
       confirmYes: "Hyan, thik ache",
       confirmNo: "Na, thik koro",
       whichPart: "Kon part bhul? Shudhu seta bolo.",
@@ -805,6 +792,7 @@ ${ui.greeting}`;
         loaded();
         player.src = src;
         player.onended = done;
+        player.onerror = done;
         player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
         if (queue[0]) voice(queue[0]);
       };
@@ -843,6 +831,11 @@ ${ui.greeting}`;
           return null;
         }
         if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
+        const shown = r.data?.heard_display;
+        if (typeof shown === "string" && shown.trim()) {
+          const i = state.cards.findLastIndex((c) => c.who === "you");
+          if (i >= 0) set({ cards: state.cards.map((c, j) => j === i ? { ...c, text: shown.trim() } : c) });
+        }
         return r.data;
       } catch (e) {
         if (early.length) hush();
@@ -854,10 +847,11 @@ ${ui.greeting}`;
       }
     }
     const writePseudocode = (steps) => host2.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
-    async function understand() {
+    async function understand(heard) {
       const u = await coach({
         step: "understand",
         transcript: turns.join("\n"),
+        heard,
         questions_asked: questionsAsked,
         hints_given: hintsGiven
       });
@@ -906,18 +900,18 @@ ${ui.greeting}`;
           hintsGiven = 0;
         }
         turns.push(`Student: ${text}`);
-        return understand();
+        return understand(text);
       }
       if (state.phase === "gap") {
         turns.push(`Student: ${text}`);
-        return understand();
+        return understand(text);
       }
       if (state.phase === "confirm") {
         turns.push(`Student (reply to restatement): ${text}`);
-        return understand();
+        return understand(text);
       }
       if (state.phase === "done") return add({ who: "nischay", ...line("done") });
-      const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
+      const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
       if (!s) return;
       if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
       attempts++;
@@ -937,7 +931,7 @@ ${ui.greeting}`;
           warnedFallback = true;
         }
         const text = r.ok ? r.data?.transcript?.trim() : "";
-        return text ? { text, display: r.data?.display?.trim() || void 0 } : null;
+        return text ? { text } : null;
       } catch {
         return null;
       } finally {
@@ -1054,7 +1048,7 @@ ${ui.greeting}`;
         const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds, early2 ?? void 0) : null;
         const text = sarvam?.text ?? heard.trim();
         if (myEpoch !== epoch) return;
-        if (text) await hear(text, sarvam?.display);
+        if (text) await hear(text);
         else if (denied) return add({ who: "error", text: state.ui.micDenied });
         else if (tap) return add({ who: "nischay", ...line("holdLonger") });
         else add({ who: "nischay", ...line("notHeard") });
@@ -1266,7 +1260,6 @@ ${ui.greeting}`;
     el.className = `card ${c.who}`;
     if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
     el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
-    if (c.speak) el.append(listen(c.say ?? c.text, s, c.english));
     if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
     return el;
   }

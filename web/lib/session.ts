@@ -5,14 +5,13 @@ import type { Understanding } from "./coach";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, UI_EN, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 
 // text: what is shown, in the chosen Script. say: native script, what is spoken (defaults to text).
-// speak: shows a Listen button. english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
+// english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
 // extra: the card's second part, needing the English voice: shown below with its own Listen button, spoken after the first.
 export type Card = {
   who: "nischay" | "you" | "error";
   title?: string;
   text: string;
   say?: string;
-  speak?: boolean;
   english?: boolean;
   extra?: { text: string; english: true };
 };
@@ -162,7 +161,7 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     const body = new FormData();
     body.append("audio", audio);
     body.append("language", language);
-    body.append("script", script); // Roman: the reply adds display text
+    body.append("script", script);
     body.append("seconds", String(seconds)); // the server prices speech-to-text by it (ADR 0013)
     const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
@@ -447,6 +446,7 @@ export function createSession(host: Host) {
       loaded();
       player.src = src;
       player.onended = done;
+      player.onerror = done; // a decode error ends no stream: without this Hands-free never listens again
       // Not after a press or a reset: pausing makes play() reject, and the old text must not be spoken then
       player.play().catch(() => id === sayId && browserSay(v.text, v.language, done));
       if (queue[0]) voice(queue[0]); // prefetch the next line while this one plays
@@ -498,6 +498,12 @@ export function createSession(host: Host) {
         return null;
       }
       if (!r.ok) throw new Error(r.data?.error || `HTTP ${r.status}`);
+      // Roman Script: the Student's line was shown native at first; its Roman form arrives with the reply, off the voice path
+      const shown = r.data?.heard_display;
+      if (typeof shown === "string" && shown.trim()) {
+        const i = state.cards.findLastIndex((c) => c.who === "you");
+        if (i >= 0) set({ cards: state.cards.map((c, j) => (j === i ? { ...c, text: shown.trim() } : c)) });
+      }
       return r.data;
     } catch (e) {
       if (early.length) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
@@ -513,11 +519,12 @@ export function createSession(host: Host) {
   const writePseudocode = (steps: string[]) =>
     host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
 
-  // One Nischay card per turn (spec §3). The server applies the stage gate and both caps; the session trusts move.
-  async function understand() {
+  // One Nischay card per turn (spec §3). The server applies the stage gate and both caps (schema and gate); the session trusts move.
+  async function understand(heard: string) {
     const u: Understanding | null = await coach({
       step: "understand",
       transcript: turns.join("\n"),
+      heard,
       questions_asked: questionsAsked,
       hints_given: hintsGiven,
     });
@@ -564,8 +571,8 @@ export function createSession(host: Host) {
 
   const reject = () => add({ who: "nischay", ...line("whichPart") });
 
-  // text: native transcript, sent to the coach. display: its Roman form, shown instead when the Script is Roman.
-  async function hear(text: string, display?: string) {
+  // text: native transcript, sent to the coach, which sends back its Roman form (heard_display) when the Script is Roman.
+  async function hear(text: string, display?: string) { // display: already known (the Hint button), no conversion needed
     add({ who: "you", text: display ?? text });
     if (state.phase === "explain") {
       if (turns.length === 0) {
@@ -574,19 +581,19 @@ export function createSession(host: Host) {
         hintsGiven = 0;
       }
       turns.push(`Student: ${text}`);
-      return understand();
+      return understand(text);
     }
     if (state.phase === "gap") {
       turns.push(`Student: ${text}`);
-      return understand();
+      return understand(text);
     }
     if (state.phase === "confirm") {
       // yes, no, or a correction, in any language: the coach decides (ADR 0007)
       turns.push(`Student (reply to restatement): ${text}`);
-      return understand();
+      return understand(text);
     }
     if (state.phase === "done") return add({ who: "nischay", ...line("done") });
-    const s = await coach({ step: "score", transcript: text, reference: understood?.interview });
+    const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
     if (!s) return;
     if (!s.attempt) return add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored
     attempts++;
@@ -596,11 +603,11 @@ export function createSession(host: Host) {
     if (over) set({ phase: "done" });
   }
 
-  // Sarvam transcript (native) and its Roman display text, or null to fall back to the browser's (no key, or Sarvam failed).
+  // Sarvam transcript (native), or null to fall back to the browser's (no key, or Sarvam failed).
   let warnedFallback = false;
   // The call alone: no busy state, no note, so a Hands-free early clip can be sent while the Student may still talk.
   const sttCall = (blob: Blob, seconds: number) => host.api.transcribe(blob, state.language, seconds, state.script);
-  async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string; display?: string } | null> {
+  async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string } | null> {
     set({ busy: true });
     try {
       const r = await (call ?? sttCall(blob, seconds));
@@ -611,7 +618,7 @@ export function createSession(host: Host) {
         warnedFallback = true;
       }
       const text = r.ok ? r.data?.transcript?.trim() : "";
-      return text ? { text, display: r.data?.display?.trim() || undefined } : null;
+      return text ? { text } : null;
     } catch {
       return null;
     } finally {
@@ -747,7 +754,7 @@ export function createSession(host: Host) {
       const sarvam = worthSending ? await transcribe(rec!.blob, rec!.seconds, early ?? undefined) : null;
       const text = sarvam?.text ?? heard.trim();
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
-      if (text) await hear(text, sarvam?.display);
+      if (text) await hear(text);
       else if (denied) return add({ who: "error", text: state.ui.micDenied });
       else if (tap) return add({ who: "nischay", ...line("holdLonger") });
       else add({ who: "nischay", ...line("notHeard") });

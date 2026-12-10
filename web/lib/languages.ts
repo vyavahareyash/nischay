@@ -33,7 +33,6 @@ export const isLanguage = (x: unknown): x is Language => typeof x === "string" &
 export const UI_EN = {
   greeting: "Understood the problem? Explain your approach, like you would to a friend. Any language mix works.",
   restated: "Here's what I understood",
-  confirmAsk: "Is that right? Say \"yes\" or \"no\".",
   confirmYes: "Yes, that's right",
   confirmNo: "No, fix it",
   whichPart: "Which part is wrong? Just tell me that part.",
@@ -72,7 +71,6 @@ export type Ui = typeof UI_EN;
 const UI_HINGLISH_ROMAN: Ui = {
   greeting: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
   restated: "Maine yeh samjha",
-  confirmAsk: "Sahi hai? \"Haan\" ya \"nahi\" bolo.",
   confirmYes: "Haan, sahi hai",
   confirmNo: "Nahi, fix karo",
   whichPart: "Kaunsa part galat hai? Bas woh part batao.",
@@ -110,7 +108,6 @@ const UI_HINGLISH_ROMAN: Ui = {
 const UI_HINGLISH: Ui = {
   greeting: "Problem समझ आया? अपना approach बोलो, जैसे दोस्त को समझाते हो. Hindi, English, mix, सब चलेगा.",
   restated: "मैंने यह समझा",
-  confirmAsk: 'सही है? "हाँ" या "नहीं" बोलो.',
   confirmYes: "हाँ, सही है",
   confirmNo: "नहीं, fix करो",
   whichPart: "कौन सा part गलत है? बस वो part बताओ.",
@@ -148,7 +145,6 @@ const UI_HINGLISH: Ui = {
 const UI_MARATHI: Ui = {
   greeting: "Problem समजला? तुमचा approach सांगा, जसं मित्राला सांगता. Marathi, English, mix - सगळं चालेल.",
   restated: "मला हे समजलं",
-  confirmAsk: "बरोबर आहे का? \"हो\" किंवा \"नाही\" सांगा.",
   confirmYes: "हो, बरोबर आहे",
   confirmNo: "नाही, बदलायचं आहे",
   whichPart: "कोणता भाग चुकीचा आहे? तोच सांगा.",
@@ -186,7 +182,6 @@ const UI_MARATHI: Ui = {
 const UI_TAMIL: Ui = {
   greeting: "Problem புரிந்ததா? உங்கள் approach சொல்லுங்கள், நண்பனிடம் சொல்வது போல். Tamil, English, mix - எல்லாம் சரிதான்.",
   restated: "நான் இதை புரிந்துகொண்டேன்",
-  confirmAsk: "சரியா? \"ஆமா\" அல்லது \"இல்ல\" சொல்லுங்கள்.",
   confirmYes: "ஆமா, சரிதான்",
   confirmNo: "இல்ல, சரிபண்ணுங்கள்",
   whichPart: "எந்த part தப்பு? அதை மட்டும் சொல்லுங்கள்.",
@@ -224,7 +219,6 @@ const UI_TAMIL: Ui = {
 const UI_TELUGU: Ui = {
   greeting: "Problem అర్థమైందా? మీ approach చెప్పండి, స్నేహితుడికి చెప్పినట్టు. Telugu, English, mix - అన్నీ ఓకే.",
   restated: "నేను ఇది అర్థం చేసుకున్నాను",
-  confirmAsk: "సరిగ్గా ఉందా? \"అవును\" లేదా \"లేదు\" చెప్పండి.",
   confirmYes: "అవును, సరిగ్గా ఉంది",
   confirmNo: "లేదు, మార్చండి",
   whichPart: "ఏ part తప్పు? అది మాత్రమే చెప్పండి.",
@@ -262,7 +256,6 @@ const UI_TELUGU: Ui = {
 const UI_KANNADA: Ui = {
   greeting: "Problem ಅರ್ಥವಾಯಿತಾ? ನಿಮ್ಮ approach ಹೇಳಿ, ಸ್ನೇಹಿತನಿಗೆ ಹೇಳುವಂತೆ. Kannada, English, mix - ಎಲ್ಲಾ ಆಗುತ್ತೆ.",
   restated: "ನಾನು ಇದನ್ನು ಅರ್ಥ ಮಾಡಿಕೊಂಡೆ",
-  confirmAsk: "ಸರಿಯಾಗಿದೆಯಾ? \"ಹೌದು\" ಅಥವಾ \"ಇಲ್ಲ\" ಹೇಳಿ.",
   confirmYes: "ಹೌದು, ಸರಿಯಾಗಿದೆ",
   confirmNo: "ಇಲ್ಲ, ಬದಲಾಯಿಸಿ",
   whichPart: "ಯಾವ part ತಪ್ಪಿದೆ? ಅದನ್ನು ಮಾತ್ರ ಹೇಳಿ.",
@@ -300,7 +293,6 @@ const UI_KANNADA: Ui = {
 const UI_BENGALI: Ui = {
   greeting: "Problem বুঝলে? তোমার approach বলো, যেমন বন্ধুকে বলতে। Bengali, English, mix - সব চলবে।",
   restated: "আমি এটা বুঝলাম",
-  confirmAsk: "ঠিক আছে? \"হ্যাঁ\" বা \"না\" বলো।",
   confirmYes: "হ্যাঁ, ঠিক আছে",
   confirmNo: "না, ঠিক করো",
   whichPart: "কোন part ভুল? শুধু সেটা বলো।",
@@ -355,7 +347,6 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
   marathi: {
     greeting: "Problem samajla? Tumcha approach sanga, jasa mitrala sangta. Marathi, English, mix - sagla chalel.",
     restated: "Mala he samajla",
-    confirmAsk: "Barobar aahe ka? \"Ho\" kinva \"nahi\" sanga.",
     confirmYes: "Ho, barobar aahe",
     confirmNo: "Nahi, badlaycha aahe",
     whichPart: "Konta bhaag chukicha aahe? Toch sanga.",
@@ -392,7 +383,6 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
   tamil: {
     greeting: "Problem purindhatha? Ungal approach sollungal, nanbanidam solvadhu pola. Tamil, English, mix - ellam sari thaan.",
     restated: "Naan idhai purindhukondaen",
-    confirmAsk: "\"Sariya?\" \"Aama\" allathu \"Illa\" sollungal.",
     confirmYes: "Aama, sari thaan",
     confirmNo: "Illa, saripannungal",
     whichPart: "Endha part thappu? Adhai mattum sollungal.",
@@ -429,7 +419,6 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
   telugu: {
     greeting: "Problem artham aindaa? Mee approach cheppandi, snehithudiki cheppinattu. Telugu, English, mix - anni okay.",
     restated: "Nenu idi artham chesukunnanu",
-    confirmAsk: "\"Sarigga undaa?\" \"Avunu\" leda \"ledu\" cheppandi.",
     confirmYes: "Avunu, sarigga undi",
     confirmNo: "Ledu, maarchandi",
     whichPart: "E part tappu? Adi matrame cheppandi.",
@@ -466,7 +455,6 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
   kannada: {
     greeting: "Problem artha aayitaa? Nimma approach heli, snehitanige helodante. Kannada, English, mix - ellaa aagutte.",
     restated: "Naanu idannu artha maadikonde",
-    confirmAsk: "\"Sariyaagideyaa?\" \"Houdu\" athava \"illa\" heli.",
     confirmYes: "Houdu, sariyaagide",
     confirmNo: "Illa, badalaayisi",
     whichPart: "Yaava part tappide? Adannu maatra heli.",
@@ -503,7 +491,6 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
   bengali: {
     greeting: "Problem bujhle? Tomar approach bolo, jemon bondhuke bolte. Bengali, English, mix - sob cholbe.",
     restated: "Ami eta bujhlam",
-    confirmAsk: "\"Thik ache?\" \"Hyan\" ba \"na\" bolo.",
     confirmYes: "Hyan, thik ache",
     confirmNo: "Na, thik koro",
     whichPart: "Kon part bhul? Shudhu seta bolo.",

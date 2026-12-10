@@ -8,13 +8,13 @@ Decision:
 
 - **Native script everywhere the machines read.** Gemini writes every Language Mix reply in the language's own script, English words (technical terms especially) in Latin letters. Text-to-speech receives that text. Speech-to-text returns native script too (Sarvam `codemix`), so the transcript Gemini reads is native. English is its own Language Mix and has no Script choice.
 - **Script is a setting**: Native (default) or Roman, sent as `script` to `/api/coach` and `/api/transcribe`.
-- **Roman is display only, and never on the voice path.** For Roman and a non-English language, the route converts `message` (coach) or `transcript` (transcribe) after the reply is known and, for the coach, after the last `{ speak }` line went out. The reply carries `display` beside the native text; the Session shows `display` and speaks the native text. Score replies are English and get none.
+- **Roman is display only, and never on the voice path.** For Roman and a non-English language, `/api/transcribe` returns the native transcript at once. `/api/coach` converts the reply `message` and the Student's line (`heard`) in parallel after the last `{ speak }` line went out, and the final line carries `display` and `heard_display`. The Session shows the Student's line native first, swaps in `heard_display` when it arrives, shows `display` for the reply and speaks the native text. The fixed lines (`gapFallback`, `shareProblem`) take `display` from the committed Roman sets, with no conversion. Score replies are English and get none.
 - **Gemini does the conversion, with validation.** The spec chose Sarvam's `/transliterate` first, Gemini as fallback. Sarvam's output was unusable in testing: Tamil drifted into other words, and Marathi looped. So Sarvam is not used for this. `voice.transliterate` asks Gemini, splits long text at sentence ends into pieces of at most 1000 characters, and accepts the result only if it is Latin letters, of a plausible length, with no runaway repeats (`validRoman`).
-- **Failure is quiet.** Any failure, or text over 2000 characters, omits `display`; the card shows the native text, with no error and no delay to the voice.
+- **Failure is quiet.** Any failure, a wait over 2.5 s, or text over 2000 characters omits the display text; the card shows the native text, with no error.
 - **Cost** of the conversion is logged server-side with route `transliterate` (ADR 0013), never sent to the client.
 
 ## Consequences
 
-- At most one extra Gemini call per Roman turn, after the voice has started.
+- Up to two extra Gemini calls per Roman turn (the Student's line and the reply), in parallel with the coach call and after the voice has started; none for the fixed lines. A conversion longer than 2.5 s holds the final line, and so the next Hands-free listen, for that long at most.
 - Roman text is a machine rewrite and can be imperfect; the native text is what is spoken and what Gemini sees on later turns.
-- A Roman student's reply card appears with native text first if the conversion is slow or fails.
+- A Roman student's own line shows native for a moment and turns Roman with the final line; the reply card appears with the final line, with native text if the conversion is slow or fails.

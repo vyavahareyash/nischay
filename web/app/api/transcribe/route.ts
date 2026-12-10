@@ -1,7 +1,6 @@
 import { transcribe } from "@/lib/voice";
 import { limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
-import { romanDisplay } from "@/lib/display";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +12,6 @@ export async function POST(req: Request) {
   const seconds = Math.min(Math.max(Number(data?.get("seconds")) || 0, 0), 30); // client-reported; only feeds the cost log
   const r = await transcribe(data?.get("audio"), data?.get("language"), keys, seconds);
   logCost("transcribe", req, r.cost);
-  const display = r.status === 200 ? await romanDisplay(req, data?.get("language"), data?.get("script"), r.data.transcript) : undefined;
-  return Response.json(display ? { ...r.data, display } : r.data, { status: r.status });
+  // No Roman conversion here: it would sit before the first spoken word. /api/coach converts the line (input.heard).
+  return Response.json(r.data, { status: r.status });
 }

@@ -164,7 +164,6 @@ function cardEl(c: Card, s: State) {
   el.className = `card ${c.who}`;
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
   el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
-  if (c.speak) el.append(listen(c.say ?? c.text, s, c.english));
   if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
   return el;
 }

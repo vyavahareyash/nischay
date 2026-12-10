@@ -12,10 +12,13 @@ export type Score = { attempt: boolean; score: number; strength: string; improve
 
 // The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said,
 // unless MAX_HINTS were already given (loop guard: the prompt then restates, filling in the unsaid steps).
-export function gate(u: Understanding, asked: number, hints: number, ui: Ui): Understanding {
+// shown: the same fixed lines in the chosen Script, so the reply carries its own display and needs no conversion.
+export function gate(u: Understanding, asked: number, hints: number, ui: Ui, shown: Ui = ui): Understanding {
+  // a question past the cap is a Hint, whatever the schema allowed (belt and braces for the Gap Question cap)
+  if (u.move === "question" && asked >= MAX_GAP_QUESTIONS && hints < MAX_HINTS) return { ...u, move: "hint" };
   // an empty checklist never restates: a model that skips it doesn't get to skip the gate
   if (u.move !== "restate" || (u.steps.length > 0 && u.steps.every((s) => s.said)) || hints >= MAX_HINTS) return u;
-  return { ...u, move: asked < MAX_GAP_QUESTIONS ? "question" : "hint", message: ui.gapFallback, pseudocode: [], interview: "" };
+  return { ...u, move: asked < MAX_GAP_QUESTIONS ? "question" : "hint", message: ui.gapFallback, display: shown.gapFallback, pseudocode: [], interview: "" };
 }
 
 // From a partly streamed reply, the finished sentences of message so far, to be spoken while Gemini writes the rest.
@@ -75,15 +78,16 @@ export async function coach(
   const hints = clamp(body?.hints_given, MAX_HINTS);
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
-  const script: Script = isScript(body?.script) ? body.script : DEFAULT_SCRIPT; // read here; the Roman display conversion (next task) uses it
+  const script: Script = isScript(body?.script) ? body.script : DEFAULT_SCRIPT;
   if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
     return { status: 400, data: { error: "bad request" } };
 
   const problemObj = readProblem(body?.problem);
   const ui = uiFor(language, "native"); // spoken text is always native script
+  const shown = uiFor(language, script); // fixed lines come with their committed display text, no Gemini call
 
   if (step === "understand" && !problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
-    const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, pseudocode: [], interview: "" };
+    const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, display: shown.shareProblem, pseudocode: [], interview: "" };
     return { status: 200, data: share };
   }
 
@@ -96,7 +100,7 @@ export async function coach(
       config: {
         systemInstruction: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
         responseMimeType: "application/json",
-        responseJsonSchema: step === "understand" ? understandSchema(hints) : SCHEMAS.score,
+        responseJsonSchema: step === "understand" ? understandSchema(asked, hints) : SCHEMAS.score,
       },
     });
     let text = "";
@@ -115,7 +119,7 @@ export async function coach(
     const parsed = JSON.parse(text);
     if (step === "score") return { status: 200, data: parsed as Score, cost };
     const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional
-    return { status: 200, data: gate(u, asked, hints, ui), cost };
+    return { status: 200, data: gate(u, asked, hints, ui, shown), cost };
   } catch (e) {
     return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };
   }
