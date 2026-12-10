@@ -63,6 +63,47 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
   return words.length >= 2;
 }
 
+const CONFIRM_CORE = new Set([
+  "yes", "yeah", "yep", "yup", "yea", "ya", "right", "correct", "exactly", "ok", "okay", "sure", "agreed", "agree", "perfect", "good", "fine",
+  "haan", "ha", "han", "haanji", "sahi", "bilkul", "theek", "thik", "ho", "hoy", "barobar",
+  "aama", "aam", "aamaam", "sari", "seri", "avunu", "avnu", "sare", "houdu", "howdu", "hyan",
+  "हाँ", "हां", "सही", "बिल्कुल", "ठीक", "हो", "होय", "बरोबर", "ஆமா", "ஆம்", "ஆமாம்", "சரி", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "হ্যাঁ", "ঠিক",
+]);
+const CONFIRM_WORDS = new Set([
+  ...CONFIRM_CORE,
+  "thats", "that", "its", "it", "is", "this", "sounds", "looks", "good", "all", "fine", "got", "you", "thanks", "thank",
+  "ji", "hai", "aahe", "ache", "achhe", "जी", "है", "आहे", "ঠিক", "আছে",
+]);
+const REJECT_CORE = new Set([
+  "no", "nope", "nah", "na", "wrong", "incorrect", "nahi", "galat", "nako", "naahi", "illa", "ledu", "kadu",
+  "नहीं", "नाही", "गलत", "இல்ல", "இல்லை", "లేదు", "ಇಲ್ಲ", "না",
+]);
+const REJECT_WORDS = new Set([...REJECT_CORE, "thats", "that", "its", "it", "is", "this", "hai", "है"]);
+const REJECT_PHRASES = new Set([
+  "not right", "not correct", "thats not right", "that is not right", "its not right", "it is not right",
+  "thats not correct", "that is not correct", "its not correct", "it is not correct", "no not right", "no not correct",
+]);
+
+// Plain agreements/disagreements to a Restatement are handled deterministically so phrases like
+// "Yes, right." or "It's correct" never trigger another restatement loop (#69).
+export function classifyRestatementReply(transcript: string): "confirmed" | "rejected" | null {
+  const last = transcript.split("\n").map((l) => l.trim()).filter(Boolean).at(-1) ?? "";
+  const m = /^Student \(reply to restatement\):\s*(.+)$/i.exec(last);
+  if (!m) return null;
+  const reply = m[1].replace(/[‌‍]/g, ""); // joiners sit inside Indic conjuncts: drop them, don't split the word
+  const norm = reply.normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  if (!norm) return null; // a "?" is no signal: speech-to-text adds it to a rising "yes?"; real questions start with "is" below
+  if (REJECT_PHRASES.has(norm)) return "rejected";
+  const words = norm.split(" ");
+  if (words.length > 5 || words[0] === "is") return null; // "is it correct" with no "?" from speech-to-text is still a question
+  if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return "confirmed";
+  // two different reject words in one clause ("galat nahi") can be a double negative: let the LLM decide.
+  // "Nahi, galat hai" (two clauses) is a plain rejection.
+  const doubleNegative = reply.split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);
+  if (words.every((w) => REJECT_WORDS.has(w)) && words.some((w) => REJECT_CORE.has(w)) && !doubleNegative) return "rejected";
+  return null;
+}
+
 // Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
 // onSpeak gets each finished sentence of message (spokenSentences) while the rest of the reply is still being generated.
 export async function coach(
@@ -71,7 +112,8 @@ export async function coach(
   onSpeak?: (text: string) => void,
 ): Promise<{ status: number; data: any; cost?: Cost }> {
   const step: string = body?.step;
-  const transcript = typeof body?.transcript === "string" ? body.transcript.slice(0, 8000).trim() : "";
+  // keep the tail: the Student's latest line is last
+  const transcript = typeof body?.transcript === "string" ? body.transcript.slice(-8000).trim() : "";
   const clamp = (x: unknown, max: number) => Math.min(Math.max(Number.parseInt(x as string, 10) || 0, 0), max);
   const asked = clamp(body?.questions_asked, MAX_GAP_QUESTIONS);
   const hints = clamp(body?.hints_given, MAX_HINTS);
@@ -85,9 +127,13 @@ export async function coach(
   const ui = uiFor(language, "native"); // spoken text is always native script
   const shown = uiFor(language, script); // fixed lines come with their committed display text, no Gemini call
 
-  if (step === "understand" && !problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
-    const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, display: shown.shareProblem, pseudocode: [], interview: "" };
-    return { status: 200, data: share };
+  if (step === "understand") {
+    const replyMove = classifyRestatementReply(transcript);
+    if (replyMove) return { status: 200, data: { steps: [], move: replyMove, message: "", pseudocode: [], interview: "" } };
+    if (!problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
+      const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, display: shown.shareProblem, pseudocode: [], interview: "" };
+      return { status: 200, data: share };
+    }
   }
 
   let cost: Cost | undefined; // kept when the reply fails to parse: the call was still billed
