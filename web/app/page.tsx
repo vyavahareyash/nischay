@@ -134,36 +134,41 @@ export default function Home() {
             </select>
           </label>
           <span className="tools">
-            {s.language !== "english" && ( // Script is the only setting, and English has none
-              <button
-                className="icon"
-                aria-label="Settings"
-                aria-expanded={settings}
-                aria-controls="settings-row"
-                onClick={() => setSettings(!settings)}
-              >
-                <Icon d={SETTINGS} />
-              </button>
-            )}
+            <button
+              className="icon"
+              aria-label="Settings"
+              aria-expanded={settings}
+              aria-controls="settings-row"
+              onClick={() => setSettings(!settings)}
+            >
+              <Icon d={SETTINGS} />
+            </button>
             <button className="icon" aria-label={s.ui.startOver} title={s.ui.startOver} onClick={restart}>
               <Icon d={RESTART} />
             </button>
           </span>
         </header>
-        <div className="settings" id="settings-row" hidden={!settings || s.language === "english"}>
-          {s.language !== "english" && (
-            <select
-              aria-label={s.ui.script}
-              value={s.script}
-              onChange={(e) => {
-                session.current?.setScript(e.target.value as Script);
-                setCode(problem.starter);
-              }}
-            >
-              <option value="native">{s.ui.native}</option>
-              <option value="roman">{s.ui.roman}</option>
-            </select>
+        <div className="settings" id="settings-row" hidden={!settings}>
+          {s.language !== "english" && ( // English has no Script choice
+            <label className="switch">
+              <span>{s.ui.script}</span>
+              <select
+                aria-label={s.ui.script}
+                value={s.script}
+                onChange={(e) => {
+                  session.current?.setScript(e.target.value as Script);
+                  setCode(problem.starter);
+                }}
+              >
+                <option value="native">{s.ui.native}</option>
+                <option value="roman">{s.ui.roman}</option>
+              </select>
+            </label>
           )}
+          <label className="switch">
+            <span>{s.ui.handsFree}</span>
+            <input type="checkbox" role="switch" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
+          </label>
         </div>
         <ol className="stages">
           {s.ui.stages.map((label, i) => {
@@ -241,10 +246,6 @@ export default function Home() {
             <span>{micLabel(s)}</span>
             <kbd>Space</kbd>
           </button>
-          <label className="switch">
-            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
-            {s.ui.handsFree}
-          </label>
         </div>
       </section>
     </main>

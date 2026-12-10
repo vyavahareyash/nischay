@@ -1190,7 +1190,7 @@ ${ui.greeting}`;
     box-shadow: var(--shadow); font: 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
   button, select { font: inherit; color: inherit; }
   button { cursor: pointer; }
-  button:focus-visible, select:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
   svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   header { height: 48px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px;
     border-bottom: 1px solid var(--line); }
@@ -1247,7 +1247,12 @@ ${ui.greeting}`;
   .actions button:first-child { border-color: var(--prim); background: var(--prim); color: var(--on-prim); font-weight: 500; }
   .bar { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
   .switch { flex-shrink: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--t2); cursor: pointer; }
-  .switch input { accent-color: var(--acc); margin: 0; }
+  .switch input { appearance: none; position: relative; flex-shrink: 0; width: 28px; height: 16px; margin: 0; border-radius: 8px; background: var(--t3);
+    cursor: pointer; transition: background-color .15s var(--ease); }
+  .switch input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 6px; background: #fff;
+    transition: transform .15s var(--ease); }
+  .switch input:checked { background: var(--acc); }
+  .switch input:checked::before { transform: translateX(12px); }
   .mic { flex: 1; min-width: 0; height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 16px; border: 0; border-radius: 10px;
     background: var(--acc); color: #fff; font-size: 15px; font-weight: 500; user-select: none; touch-action: none;
     transition: background-color .15s var(--ease), transform .12s var(--ease); }
@@ -1289,12 +1294,12 @@ ${ui.greeting}`;
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><select id="script"></select></div>
+  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label></div>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <div class="bar"><button class="mic" aria-pressed="false"></button><label class="switch"><input type="checkbox" id="hands-free"><span></span></label></div>
+  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
   var $ = (sel) => root.querySelector(sel);
@@ -1381,14 +1386,13 @@ ${ui.greeting}`;
     feed.scrollTop = feed.scrollHeight;
     languageSelect.value = s.language;
     for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark;
-    settingsButton.hidden = s.language === "english";
-    if (settingsButton.hidden) $("#settings-row").hidden = true;
-    settingsButton.setAttribute("aria-expanded", String(!$("#settings-row").hidden));
+    $("#script-field").hidden = s.language === "english";
+    $("#script-field > span").textContent = s.ui.script;
     scriptSelect.setAttribute("aria-label", s.ui.script);
     for (const o of scriptSelect.options) o.textContent = s.ui[o.value];
     scriptSelect.value = s.script;
     handsFree.checked = s.handsFree;
-    $("#hands-free + span").textContent = s.ui.handsFree;
+    $("#hands-free-label").textContent = s.ui.handsFree;
     $("#restart").setAttribute("aria-label", s.ui.startOver);
     $("#restart").title = s.ui.startOver;
     mic.classList.toggle("on", s.listening);
