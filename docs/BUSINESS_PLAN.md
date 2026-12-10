@@ -215,8 +215,16 @@ flowchart LR
 ```mermaid
 flowchart LR
     H1["Horizon 1 (Months 1–6)<br/>PILOT & COST PROOF<br/>• 5 Tier-2 Colleges (1,000 Students)<br/>• 10,000 Chrome Installs<br/>• Cut COGS ₹4.50 → ₹2.00<br/>• Add GeeksforGeeks + Striver Links"] --> H2["Horizon 2 (Months 6–18)<br/>PLG FLYWHEEL & CAMPUS SAAS<br/>• 100k+ MAU · 5,000+ Pro Users<br/>• 25–50 Campus Licenses (₹50L–1.5Cr ARR)<br/>• Top-300 DSA Explanation SEO Hub<br/>• System Design + HR Mock Modes"]
-    H2 --> H3["Horizon 3 (Months 18–36)<br/>CAREER & GLOBAL EXPANSION<br/>• 500k+ Users · $2M–$5M+ ARR<br/>• Early-Career Standup & PR Co-Pilot<br/>• Global Vernaculars: Spanish, Bahasa,<br/>  Vietnamese, Arabic + English<br/>• Opt-In Recruiter Talent Network"]
+    H2 --> H3["Horizon 3 (Months 18–36)<br/>CAREER & GLOBAL EXPANSION<br/>• 500k+ Users · $2M–$5M+ ARR<br/>• Multi-Domain MCQ & Equation Engine<br/>  (MBBS, Physio, UPSC, JEE, MBA)<br/>• Early-Career Standup & PR Co-Pilot<br/>• Global Vernaculars + Talent Network"]
 ```
+
+### 10.1 Future Prospects: Multi-Domain Expansion Beyond Coding
+Beyond engineering DSA interviews, Nischay’s future roadmap generalizes its vernacular voice coaching and non-cheating Socratic engine into a **Context-Aware Multi-Question MCQ & Stepwise Equation Solver** (capturing 4–5 visible MCQs `Q1–Q5` on screen and coaching via *Concept Hint → Guided Step → Conceptual Reveal Fallback*):
+* **Medical (MBBS) & Physiotherapy (BPT/MPT):** Clinical vignette elimination hints, viva/OSCE oral rehearsal, biomechanics/modality reasoning, and regional patient-explanation coaching.
+* **UPSC Civil Services:** Prelims statement-pair elimination hints, voice-first Mains outlining, and Personality Test mock boards.
+* **JEE (Physics & Maths) & MBA (CAT Quants & LRDI):** Equation-by-equation Physics/Maths coaching without numeric dumps, exam-speed Quant heuristics, and shared-set `Q1–Q5` LRDI constraint-grid coaching.
+
+See the full architecture and domain specification in [FUTURE_PROSPECTS.md](FUTURE_PROSPECTS.md).
 
 ---
 
