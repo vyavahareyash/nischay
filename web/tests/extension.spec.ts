@@ -194,6 +194,47 @@ test("extension: a Hint writes no Pseudocode; confirming writes one block of one
   }
 });
 
+test("extension panel closes with no pill, gives the page its width back, stays closed, and the toolbar button reopens it as it was", async () => {
+  const ctx = await launch();
+  try {
+    await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    const panel = root.locator(".panel");
+    const pill = root.getByRole("button", { name: "Open Nischay" });
+    const htmlWidth = () => page.evaluate(() => document.documentElement.getBoundingClientRect().width);
+    // What the toolbar button's handler sends: Playwright can't click the toolbar itself
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    const toolbar = () =>
+      worker.evaluate(async () => {
+        const c = (globalThis as any).chrome;
+        for (const t of await c.tabs.query({})) await c.tabs.sendMessage(t.id, { type: "toggle" }).catch(() => {});
+      });
+
+    await root.getByRole("button", { name: "Dock as side panel" }).click();
+    expect(await htmlWidth()).toBe(1040);
+    await root.getByRole("button", { name: "Close" }).click();
+    await expect(panel).toBeHidden();
+    await expect(pill).toBeHidden();
+    expect(await htmlWidth()).toBe(1440);
+
+    await page.reload();
+    await expect(root.locator(".mic")).toBeAttached();
+    await expect(panel).toBeHidden();
+    await expect(pill).toBeHidden();
+
+    await toolbar();
+    await expect(panel).toBeVisible();
+    expect(await htmlWidth()).toBe(1040); // back as it was: docked
+    await toolbar();
+    await expect(panel).toBeHidden();
+  } finally {
+    await ctx.close();
+  }
+});
+
 test("extension panel docks to the right, narrows the page, resizes 320–720px and remembers it", async () => {
   const ctx = await launch();
   try {

@@ -16,7 +16,8 @@ const Icon = ({ d }: { d: string }) => (
 );
 const MIC = "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3";
 const VOLUME = "M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07";
-const SETTINGS = "M20 7h-9M14 17H5M20 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z";
+const PAUSE = "M9 5v14M15 5v14";
+const SETTINGS ="M20 7h-9M14 17H5M20 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z";
 const RESTART = "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
 
 // WhatsApp-style dots: someone is speaking or thinking. Visual only: the status line below the feed announces it.
@@ -133,21 +134,23 @@ export default function Home() {
             </select>
           </label>
           <span className="tools">
-            <button
-              className="icon"
-              aria-label="Settings"
-              aria-expanded={settings}
-              aria-controls="settings-row"
-              onClick={() => setSettings(!settings)}
-            >
-              <Icon d={SETTINGS} />
-            </button>
+            {s.language !== "english" && ( // Script is the only setting, and English has none
+              <button
+                className="icon"
+                aria-label="Settings"
+                aria-expanded={settings}
+                aria-controls="settings-row"
+                onClick={() => setSettings(!settings)}
+              >
+                <Icon d={SETTINGS} />
+              </button>
+            )}
             <button className="icon" aria-label={s.ui.startOver} title={s.ui.startOver} onClick={restart}>
               <Icon d={RESTART} />
             </button>
           </span>
         </header>
-        <div className="settings" id="settings-row" hidden={!settings}>
+        <div className="settings" id="settings-row" hidden={!settings || s.language === "english"}>
           {s.language !== "english" && (
             <select
               aria-label={s.ui.script}
@@ -161,10 +164,6 @@ export default function Home() {
               <option value="roman">{s.ui.roman}</option>
             </select>
           )}
-          <label>
-            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
-            {s.ui.handsFree}
-          </label>
         </div>
         <ol className="stages">
           {s.ui.stages.map((label, i) => {
@@ -218,15 +217,17 @@ export default function Home() {
         <div className="bar">
           <button
             className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
-            aria-pressed={s.listening}
-            disabled={s.busy}
+            aria-pressed={s.handsFree ? s.active : s.listening}
+            disabled={s.busy && !s.active /* running Hands-free: a press while thinking pauses it */}
             onPointerDown={() => session.current?.micDown()}
             onPointerUp={stop}
             onPointerLeave={stop}
             onPointerCancel={stop}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {s.listening || s.speaking ? (
+            {s.handsFree && s.active ? (
+              <Icon d={PAUSE} />
+            ) : s.listening || s.speaking ? (
               <span className="wave" aria-hidden="true">
                 <i />
                 <i />
@@ -240,6 +241,10 @@ export default function Home() {
             <span>{micLabel(s)}</span>
             <kbd>Space</kbd>
           </button>
+          <label className="switch">
+            <input type="checkbox" checked={s.handsFree} onChange={(e) => session.current?.setHandsFree(e.target.checked)} />
+            {s.ui.handsFree}
+          </label>
         </div>
       </section>
     </main>

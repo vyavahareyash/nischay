@@ -71,6 +71,7 @@ export type State = {
   script: Script; // how text is shown: native script or Roman letters (speech is always native)
   ui: Ui; // every fixed line the Student sees: their Language Mix if it has a reviewed set, else English
   handsFree: boolean; // silence ends the turn and listening resumes on its own (ADR 0012); off: hold-to-talk
+  active: boolean; // Hands-free is running: the mic button pauses it; off, the mic button starts it
 };
 type Reply = { ok: boolean; status: number; data: any };
 
@@ -121,6 +122,7 @@ const freshState = (language: Language, problem?: Problem, handsFree = true, scr
   script,
   ui: uiFor(language, script),
   handsFree,
+  active: false,
 });
 export const initialState = freshState(DEFAULT_LANGUAGE);
 
@@ -142,6 +144,8 @@ export const MAX_GAP_QUESTIONS = 2; // then a Hint, so a stuck Student is never 
 export const MAX_HINTS = 2; // then the coach restates anyway, filling in unsaid steps, so a stuck Student is never hinted in a loop
 const PASS_SCORE = 4;
 const MAX_ATTEMPTS = 3; // then on to Code anyway, so the Student is never scored in a loop
+// Hands-free: this many clips in a row that came back with no words (steady noise, #53), then it pauses
+export const MAX_EMPTY_ROUNDS = 3;
 
 // headers: sent with every request (the extension adds its install ID, ADR 0011)
 export const fetchApi = (base = "", headers: Record<string, string> = {}): Api => ({
@@ -315,6 +319,11 @@ export function createSession(host: Host) {
   // Hands-free is running: set by a mic press or the toggle, cleared by Start over, minimise and toggle-off.
   // A reply arriving after it's cleared is shown, but not spoken, and doesn't reopen the mic.
   let looping = false;
+  const loop = (on: boolean) => {
+    looping = on;
+    if (state.active !== on) set({ active: on });
+  };
+  let emptyRounds = 0; // Hands-free clips in a row with no words
   let disposed = false;
 
   const set = (patch: Partial<State>) => {
@@ -376,7 +385,8 @@ export function createSession(host: Host) {
     set({ handsFree: on });
     if (on) {
       unlock(); // the toggle is a tap: later replies can play
-      looping = true;
+      emptyRounds = 0;
+      loop(true);
       resume();
     } else stopLoop();
   }
@@ -388,15 +398,24 @@ export function createSession(host: Host) {
   }
 
   function stopLoop() {
-    looping = false;
+    loop(false);
     hush();
     dropClip();
   }
 
+  // The mic button's pause: like stopLoop, but a turn already sent is kept: its reply is shown, not spoken.
+  function pauseLoop() {
+    loop(false);
+    hush();
+    if (mic) dropClip();
+  }
+
   // Hands-free: listen again, unless the session is over, busy, speaking, or just failed (no tight retry loop).
   function resume() {
-    if (!disposed && looping && state.handsFree && !state.busy && !state.speaking && state.phase !== "done" && state.cards.at(-1)?.who !== "error")
-      record(true);
+    if (disposed || !looping || !state.handsFree || state.busy || state.speaking) return;
+    // over or failed: the loop stops, so the mic button offers play, not pause
+    if (state.phase === "done" || state.cards.at(-1)?.who === "error") return loop(false);
+    record(true);
   }
 
   // ---- voice output: on the Student's request, or every reply in Hands-free. Sarvam, cached per text and
@@ -772,10 +791,19 @@ export function createSession(host: Host) {
       const sarvam = worthSending ? await transcribe(rec!.blob, rec!.seconds, early ?? undefined) : null;
       const text = sarvam?.text ?? heard.trim();
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
-      if (text) await hear(text);
-      else if (denied) return add({ who: "error", text: state.ui.micDenied });
+      if (text) {
+        emptyRounds = 0;
+        await hear(text);
+      } else if (denied) return add({ who: "error", text: state.ui.micDenied });
       else if (tap) return add({ who: "nischay", ...line("holdLonger") });
-      else add({ who: "nischay", ...line("notHeard") });
+      // Hands-free: noise with no words (#53) adds nothing and listens again. After a few in a row it pauses and
+      // shows the line once, unspoken (no longer looping), so steady noise isn't sent to Sarvam forever.
+      else if (!auto) add({ who: "nischay", ...line("notHeard") });
+      else if (++emptyRounds >= MAX_EMPTY_ROUNDS) {
+        emptyRounds = 0;
+        loop(false);
+        add({ who: "nischay", ...line("notHeard") });
+      }
       if (myEpoch === epoch) resume(); // no-op in hold-to-talk
     });
   }
@@ -805,15 +833,21 @@ export function createSession(host: Host) {
     get state() {
       return state;
     },
-    // Hold-to-talk: press and release. Hands-free: a press starts listening (the loop never starts on its
-    // own, so a page load doesn't open the mic), or ends the turn now. Only a press stops Nischay's voice.
+    // Hold-to-talk: press and release. Hands-free: play/pause. A press starts listening (the loop never starts
+    // on its own, so a page load doesn't open the mic); a press while it listens, speaks or thinks pauses it,
+    // so a tap never just moves the loop on to its next step.
     micDown: () => {
       unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
-      if (state.handsFree && mic) return mic.stop();
+      if (state.handsFree && looping && (mic || state.speaking || state.busy)) return pauseLoop();
+      if (state.handsFree) {
+        hush();
+        emptyRounds = 0;
+        loop(true);
+        return record(true); // busy: a no-op; the reply on its way is spoken, then listening resumes
+      }
       if (mic || state.busy) return;
       hush();
-      looping = state.handsFree;
-      record(state.handsFree);
+      record(false);
     },
     pause: stopLoop, // the panel was minimised: Hands-free waits for the next press
     micUp: () => {

@@ -25,6 +25,12 @@ chrome.runtime.onInstalled.addListener((d: { reason: string }) => {
   }
 });
 
+// The toolbar button opens or closes the panel. A page without the panel (not a problem page) has no
+// listener: the message fails and nothing happens.
+chrome.action.onClicked.addListener((tab: { id?: number }) => {
+  if (tab.id !== undefined) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {});
+});
+
 const toDataUrl = async (blob: Blob) => {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let s = "";
