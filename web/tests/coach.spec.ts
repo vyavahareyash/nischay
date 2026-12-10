@@ -431,10 +431,10 @@ test("a Pseudocode step with a line break stays one comment line in the editor",
 
 test("the coach persona carries the Language Mix's name and tone rules", () => {
   const p = { title: "Two Sum", statement: "Given nums…" };
-  expect(persona(p, "tamil")).toContain("Tanglish (Tamil + English)");
-  expect(persona(p, "marathi")).toContain('"aahe" not "hai"'); // Marathi tone rules
-  expect(persona(p, "tamil")).not.toContain("aahe");
-  expect(persona(p, "hinglish")).toContain('Address the student as "tum"');
+  expect(persona(p, "tamil")).toContain("Tamil and English mix");
+  expect(persona(p, "marathi")).toContain('"आहे" not "है"'); // Marathi tone rules, in native script
+  expect(persona(p, "tamil")).not.toContain("आहे");
+  expect(persona(p, "hinglish")).toContain('Address the student as "तुम"');
 });
 
 test("rate limited: one friendly card, no crash", async ({ page }) => {
@@ -780,6 +780,7 @@ test("gate: a restatement with an unsaid core step becomes the fallback Gap Ques
   expect(gate({ ...u }, MAX_GAP_QUESTIONS, 0, ui).move).toBe("hint");
   expect(gate({ ...u }, 0, MAX_HINTS, ui).move).toBe("restate"); // loop guard: restates anyway
   expect(gate({ ...u, steps: [{ step: "x", said: true }] }, 0, 0, ui).move).toBe("restate");
+  expect(gate({ ...u, steps: [] }, 0, 0, ui).move).toBe("question"); // a skipped checklist never restates
 });
 
 test("spokenSentences: whole sentences only, numbers kept, last one once the string closes", () => {

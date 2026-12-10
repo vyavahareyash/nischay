@@ -8,13 +8,14 @@ import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
 // Everything in "message" is spoken by a voice (spec §4), so it is written to be heard, not read.
 const SPOKEN_STYLE = `Everything in "message" is read aloud by a voice, so write it to be heard: one or two short spoken sentences, no lists, no numbering, no brackets, no symbols or markdown, no labels like "Restatement:" or "Hint:". Say complexity in words, like "O of n" or "O of n log n", never "O(n)". Say numbers the way you would speak them.`;
 
-const SCRIPT_NAME: Record<Exclude<Language, "english">, string> = {
-  hinglish: "Devanagari script",
-  marathi: "Devanagari script",
-  tamil: "Tamil script",
-  telugu: "Telugu script",
-  kannada: "Kannada script",
-  bengali: "Bengali script",
+// The script each Language Mix is spoken from, and one example line in it (English words stay in Latin letters).
+const NATIVE: Record<Exclude<Language, "english">, { script: string; example: string }> = {
+  hinglish: { script: "Devanagari script", example: "पहले एक hash map बनाओ" },
+  marathi: { script: "Devanagari script", example: "आधी एक hash map बनवा" },
+  tamil: { script: "Tamil script", example: "நீங்க ஒரு hash map use பண்றீங்க" },
+  telugu: { script: "Telugu script", example: "ముందు ఒక hash map తీసుకోండి" },
+  kannada: { script: "Kannada script", example: "ಮೊದಲು ಒಂದು hash map ಮಾಡಿ" },
+  bengali: { script: "Bengali script", example: "প্রথমে একটা hash map বানাও" },
 };
 
 // The coach persona for the understand step (the score step has its own, SCORE_SYSTEM).
@@ -24,7 +25,7 @@ export const persona = (p: { title: string; statement: string }, lang: Language)
   const script =
     lang === "english"
       ? `Reply to the student in ${name}.`
-      : `Reply to the student in ${name}, written in native script: ${SCRIPT_NAME[lang]} for the Indian-language words, with English words, technical terms especially, in Latin letters, the way people really mix them ("hash map", "array", "O of n" stay in Latin letters). Never write the Indian-language words in Roman letters, even when the student's lines are in Roman letters, and never switch to another Indian language.`;
+      : `Reply to the student in ${name}, written in native script: ${NATIVE[lang].script} for the Indian-language words, with English words, technical terms especially, in Latin letters, the way people really mix them. For example: "${NATIVE[lang].example}". Never write the Indian-language words in Roman letters, even when the student's lines are in Roman letters, and never switch to another Indian language.`;
   const problemSection = p.statement
     ? `Problem (picked from the current window):
 ${p.title ? `Title: ${p.title}\n` : ""}${p.statement}`
@@ -39,7 +40,7 @@ The student's words come from speech-to-text (possibly in any Indian language or
 Never write real code.
 
 ${problemSection}
-Useful terms: ${DSA_TERMS.join(", ")}${lang === "english" ? "" : `\n\nRemember: "message" is in ${SCRIPT_NAME[lang]} with English words in Latin letters, whatever script the conversation is in.`}`;
+Useful terms: ${DSA_TERMS.join(", ")}${lang === "english" ? "" : `\n\nRemember: "message" is in ${NATIVE[lang].script} with English words in Latin letters, whatever script the conversation is in.`}`;
 };
 
 // Score is English only and has no Language Mix persona (spec §5).

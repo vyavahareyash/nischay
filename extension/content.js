@@ -3,22 +3,22 @@
   var LANGUAGES = {
     hinglish: {
       label: "Hinglish",
-      name: "Hinglish (Hindi + English)",
+      name: "Hindi and English mix",
       stt: "hi-IN",
       browser: "hi-IN",
-      tone: 'Address the student as "tum". Never use "tu", "Soch" or "Socho".'
+      tone: 'Address the student as "\u0924\u0941\u092E". Never use "\u0924\u0942", "\u0938\u094B\u091A" or "\u0938\u094B\u091A\u094B".'
     },
-    tamil: { label: "Tamil + English", name: "Tanglish (Tamil + English)", stt: "ta-IN", browser: "ta-IN" },
-    telugu: { label: "Telugu + English", name: "Telugu + English mix", stt: "te-IN", browser: "te-IN" },
-    kannada: { label: "Kannada + English", name: "Kannada + English mix", stt: "kn-IN", browser: "kn-IN" },
+    tamil: { label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN" },
+    telugu: { label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN" },
+    kannada: { label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN" },
     marathi: {
       label: "Marathi + English",
-      name: "Marathi + English mix",
+      name: "Marathi and English mix",
       stt: "mr-IN",
       browser: "mr-IN",
-      tone: 'Use Marathi words, never Hindi ones: "ani" not "aur", "aadhi"/"pahile" not "pehle", "sathi" not "ke liye", "cha/chi/che" not "ka/ki/ke", "aahe" not "hai", "sanga" not "batao".'
+      tone: 'Use Marathi words, never Hindi ones: "\u0906\u0923\u093F" not "\u0914\u0930", "\u0906\u0927\u0940"/"\u092A\u0939\u093F\u0932\u0947" not "\u092A\u0939\u0932\u0947", "\u0938\u093E\u0920\u0940" not "\u0915\u0947 \u0932\u093F\u090F", "\u091A/\u091A\u0940/\u091A\u0947" not "\u0915\u093E/\u0915\u0940/\u0915\u0947", "\u0906\u0939\u0947" not "\u0939\u0948", "\u0938\u093E\u0902\u0917\u093E" not "\u092C\u0924\u093E\u0913".'
     },
-    bengali: { label: "Bengali + English", name: "Bengali + English mix", stt: "bn-IN", browser: "bn-IN" },
+    bengali: { label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN" },
     english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" }
   };
   var DEFAULT_LANGUAGE = "english";

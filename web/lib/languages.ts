@@ -6,22 +6,22 @@
 export const LANGUAGES = {
   hinglish: {
     label: "Hinglish",
-    name: "Hinglish (Hindi + English)",
+    name: "Hindi and English mix",
     stt: "hi-IN",
     browser: "hi-IN",
-    tone: 'Address the student as "tum". Never use "tu", "Soch" or "Socho".',
+    tone: 'Address the student as "तुम". Never use "तू", "सोच" or "सोचो".',
   },
-  tamil: { label: "Tamil + English", name: "Tanglish (Tamil + English)", stt: "ta-IN", browser: "ta-IN" },
-  telugu: { label: "Telugu + English", name: "Telugu + English mix", stt: "te-IN", browser: "te-IN" },
-  kannada: { label: "Kannada + English", name: "Kannada + English mix", stt: "kn-IN", browser: "kn-IN" },
+  tamil: { label: "Tamil + English", name: "Tamil and English mix", stt: "ta-IN", browser: "ta-IN" },
+  telugu: { label: "Telugu + English", name: "Telugu and English mix", stt: "te-IN", browser: "te-IN" },
+  kannada: { label: "Kannada + English", name: "Kannada and English mix", stt: "kn-IN", browser: "kn-IN" },
   marathi: {
     label: "Marathi + English",
-    name: "Marathi + English mix",
+    name: "Marathi and English mix",
     stt: "mr-IN",
     browser: "mr-IN",
-    tone: 'Use Marathi words, never Hindi ones: "ani" not "aur", "aadhi"/"pahile" not "pehle", "sathi" not "ke liye", "cha/chi/che" not "ka/ki/ke", "aahe" not "hai", "sanga" not "batao".',
+    tone: 'Use Marathi words, never Hindi ones: "आणि" not "और", "आधी"/"पहिले" not "पहले", "साठी" not "के लिए", "च/ची/चे" not "का/की/के", "आहे" not "है", "सांगा" not "बताओ".',
   },
-  bengali: { label: "Bengali + English", name: "Bengali + English mix", stt: "bn-IN", browser: "bn-IN" },
+  bengali: { label: "Bengali + English", name: "Bengali and English mix", stt: "bn-IN", browser: "bn-IN" },
   english: { label: "English", name: "simple Indian English", stt: "en-IN", browser: "en-IN" },
 } as const;
 

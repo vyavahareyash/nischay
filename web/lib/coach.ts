@@ -13,7 +13,8 @@ export type Score = { attempt: boolean; score: number; strength: string; improve
 // The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said,
 // unless MAX_HINTS were already given (loop guard: the prompt then restates, filling in the unsaid steps).
 export function gate(u: Understanding, asked: number, hints: number, ui: Ui): Understanding {
-  if (u.move !== "restate" || u.steps.every((s) => s.said) || hints >= MAX_HINTS) return u;
+  // an empty checklist never restates: a model that skips it doesn't get to skip the gate
+  if (u.move !== "restate" || (u.steps.length > 0 && u.steps.every((s) => s.said)) || hints >= MAX_HINTS) return u;
   return { ...u, move: asked < MAX_GAP_QUESTIONS ? "question" : "hint", message: ui.gapFallback, pseudocode: [], interview: "" };
 }
 
@@ -108,7 +109,7 @@ export async function coach(
       const said = spokenSentences(text);
       if (said === undefined) continue;
       // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
-      if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false/.test(text)) quiet = true;
+      if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text)) quiet = true;
       else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
     }
     const parsed = JSON.parse(text);
