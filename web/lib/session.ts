@@ -827,17 +827,54 @@ export function createSession(host: Host) {
   };
 }
 
-// Hold Space to talk, except while typing in an input or code editor. Returns an unbind function.
-export function bindSpaceKey(session: Session, target: Window = window) {
-  const typing = (e: KeyboardEvent) =>
-    e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, select, [contenteditable], .monaco-editor"));
+const IGNORE_SPACE_TARGET =
+  "input, textarea, select, [contenteditable]:not([contenteditable='false']), .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, button, a[href], summary, [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio']";
+
+// Primary-button pointer press with capture so dragging outside the mic button doesn't stop hold-to-talk.
+export function micPointerHandlers(session: Pick<Session, "micDown" | "micUp">) {
+  let activePointer: number | null = null;
+  const end = (e: { pointerId: number; currentTarget?: EventTarget | null }) => {
+    if (activePointer === null || e.pointerId !== activePointer) return;
+    activePointer = null;
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    try {
+      (e.currentTarget as Element | null)?.releasePointerCapture?.(e.pointerId);
+    } catch {}
+    session.micUp();
+  };
+  return {
+    onPointerDown: (e: { button: number; pointerId: number; currentTarget: EventTarget | null }) => {
+      if (e.button !== 0 || activePointer !== null) return;
+      activePointer = e.pointerId;
+      try {
+        (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId);
+      } catch {}
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+      session.micDown();
+    },
+    onPointerUp: end,
+    onPointerCancel: end,
+  };
+}
+
+// Hold Space to talk, except while typing, activating an interactive control, or when the panel is inactive.
+export function bindSpaceKey(
+  session: Session,
+  target: Window = window,
+  opts?: { active?: () => boolean; mic?: Element | null },
+) {
+  const isActive = opts?.active ?? (() => true);
+  const ignore = (e: KeyboardEvent) =>
+    e.composedPath().some((n) => n instanceof HTMLElement && n !== opts?.mic && n.matches(IGNORE_SPACE_TARGET));
   const down = (e: KeyboardEvent) => {
-    if (e.code !== "Space" || typing(e)) return;
+    if (e.code !== "Space" || e.ctrlKey || e.metaKey || e.altKey || !isActive() || ignore(e)) return;
     e.preventDefault();
     if (!e.repeat) session.micDown();
   };
   const up = (e: KeyboardEvent) => {
-    if (e.code !== "Space" || typing(e)) return;
+    if (e.code !== "Space" || !isActive() || ignore(e)) return;
     e.preventDefault();
     session.micUp();
   };

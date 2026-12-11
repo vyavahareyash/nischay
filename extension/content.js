@@ -1069,15 +1069,46 @@
       }
     };
   }
-  function bindSpaceKey(session, target = window) {
-    const typing = (e) => e.composedPath().some((n) => n instanceof HTMLElement && n.matches("input, textarea, select, [contenteditable], .monaco-editor"));
+  var IGNORE_SPACE_TARGET = "input, textarea, select, [contenteditable]:not([contenteditable='false']), .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, button, a[href], summary, [role='button'], [role='link'], [role='menuitem'], [role='tab'], [role='switch'], [role='checkbox'], [role='radio']";
+  function micPointerHandlers(session) {
+    let activePointer = null;
+    const end = (e) => {
+      if (activePointer === null || e.pointerId !== activePointer) return;
+      activePointer = null;
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      try {
+        e.currentTarget?.releasePointerCapture?.(e.pointerId);
+      } catch {
+      }
+      session.micUp();
+    };
+    return {
+      onPointerDown: (e) => {
+        if (e.button !== 0 || activePointer !== null) return;
+        activePointer = e.pointerId;
+        try {
+          e.currentTarget?.setPointerCapture?.(e.pointerId);
+        } catch {
+        }
+        window.addEventListener("pointerup", end);
+        window.addEventListener("pointercancel", end);
+        session.micDown();
+      },
+      onPointerUp: end,
+      onPointerCancel: end
+    };
+  }
+  function bindSpaceKey(session, target = window, opts) {
+    const isActive = opts?.active ?? (() => true);
+    const ignore = (e) => e.composedPath().some((n) => n instanceof HTMLElement && n !== opts?.mic && n.matches(IGNORE_SPACE_TARGET));
     const down = (e) => {
-      if (e.code !== "Space" || typing(e)) return;
+      if (e.code !== "Space" || e.ctrlKey || e.metaKey || e.altKey || !isActive() || ignore(e)) return;
       e.preventDefault();
       if (!e.repeat) session.micDown();
     };
     const up = (e) => {
-      if (e.code !== "Space" || typing(e)) return;
+      if (e.code !== "Space" || !isActive() || ignore(e)) return;
       e.preventDefault();
       session.micUp();
     };
@@ -1210,7 +1241,14 @@
         ...s.busy ? [typingEl("nischay", s)] : []
       );
       status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
-      actions.replaceChildren(...actionsOf(s).map((a) => button(a.label, () => session[a.run]())));
+      actions.replaceChildren(
+        ...actionsOf(s).map(
+          (a) => button(a.label, () => {
+            session[a.run]();
+            if (a.run === "reject") mic.focus();
+          })
+        )
+      );
       feed.scrollTop = feed.scrollHeight;
       languageSelect.value = s.language;
       for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark;
@@ -1459,11 +1497,10 @@
         scheduleReclamp();
     });
     observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
-    const stop = () => session.micUp();
-    mic.addEventListener("pointerdown", () => session.micDown());
-    mic.addEventListener("pointerup", stop);
-    mic.addEventListener("pointerleave", stop);
-    mic.addEventListener("pointercancel", stop);
+    const micPointer = micPointerHandlers(session);
+    mic.addEventListener("pointerdown", micPointer.onPointerDown);
+    mic.addEventListener("pointerup", micPointer.onPointerUp);
+    mic.addEventListener("pointercancel", micPointer.onPointerCancel);
     mic.addEventListener("contextmenu", (e) => e.preventDefault());
     $("#restart").onclick = session.restart;
     const LAYOUT = "nischay.layout";
@@ -1575,7 +1612,8 @@
       if (!closed) (layout.mode === "min" ? pill : mic).focus();
     };
     $("#close").onclick = () => setClosed(true);
-    chrome.runtime.onMessage.addListener((m) => {
+    chrome.runtime.onMessage.addListener((m, _sender, reply) => {
+      if (m?.type === "ping") return reply({ ok: true });
       if (m?.type === "toggle") setClosed(!layout.closed);
       if (m?.type === "open") setClosed(false);
     });
@@ -1603,9 +1641,17 @@
       if (e.isTrusted) applyLayout();
     });
     applyLayout();
-    bindSpaceKey(session);
+    bindSpaceKey(session, window, { active: () => !layout.closed && layout.mode !== "min", mic });
     render(session.state);
     send({ type: "ready" }).catch(() => {
+    });
+    window.addEventListener("pageshow", () => {
+      send({ type: "ready" }).catch(() => {
+      });
+    });
+    window.addEventListener("pagehide", () => {
+      send({ type: "unloading" }).catch(() => {
+      });
     });
   }
 })();

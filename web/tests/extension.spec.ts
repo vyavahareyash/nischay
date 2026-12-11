@@ -574,3 +574,155 @@ test("main-world: Rust gets // comments, and an editor in an iframe beats a stra
   await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).__edits[0])).toBe("// Problem: Sum\n// 1. Loop\n\n");
   await expect(page.locator("#comment")).toHaveValue("");
 });
+
+test("extension hold-to-talk ignores right-click and keeps recording when pointer leaves .mic (#82)", async () => {
+  const ctx = await launch();
+  try {
+    const api = await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    const mic = root.locator(".mic");
+    await expect(mic).toBeVisible();
+
+    const box = (await mic.boundingBox())!;
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+
+    // Right-click must not start hold-to-talk
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: "right" });
+    await page.waitForTimeout(400);
+    await expect(root.locator(".mic.on")).toHaveCount(0);
+    await page.mouse.up({ button: "right" });
+    expect(api.requests).toEqual([]);
+
+    // Left-hold and drag outside .mic must stay active until pointerup
+    await page.mouse.move(cx, cy);
+    await page.mouse.down({ button: "left" });
+    await expect(root.locator(".mic.on")).toBeVisible();
+    await page.mouse.move(cx, box.y - 60);
+    await page.waitForTimeout(800);
+    await expect(root.locator(".mic.on")).toBeVisible();
+    await page.mouse.up({ button: "left" });
+    await expect(root.locator(".card.you")).toHaveText("main ek hash map banaunga");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("SPA/subframe loading keeps popup readiness cleared while real navigation away restores popup.html (#82)", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({ contentType: "text/html", body: `${FAKE_LEETCODE}<div id="host"></div>` }),
+    );
+    await ctx.route("https://example.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title>" }));
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    const extOrigin = worker.url().replace(/\/[^/]+$/, "");
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const getPopup = () =>
+      worker.evaluate(async () => {
+        const c = (globalThis as any).chrome;
+        const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+        return c.action.getPopup({ tabId: tab.id });
+      });
+    await expect.poll(getPopup).toBe("");
+
+    // SPA route change + iframe load trigger tab loading updates without tearing down content.js
+    await page.evaluate(() => {
+      history.pushState({}, "", "/problems/add-two-numbers/");
+      const f = document.createElement("iframe");
+      f.src = "https://leetcode.com/problems/two-sum/";
+      document.body.append(f);
+    });
+    await page.waitForTimeout(300);
+    await expect.poll(getPopup).toBe("");
+
+    // Full navigation to a non-problem page restores the quick-links popup
+    await page.goto("https://example.com/");
+    await expect.poll(getPopup).toBe(`${extOrigin}/popup.html`);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("Space shortcut is disabled when extension panel is closed/minimized and does not hijack focused buttons (#78)", async () => {
+  const ctx = await launch();
+  try {
+    const api = await mockApi(ctx, RESTATE);
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>1. Two Sum - LeetCode</title>
+          <div data-track-load="description_content">Given nums</div>
+          <button id="run" onclick="window.__runs=(window.__runs||0)+1">Run</button>
+          <a id="doclink" href="#top" onclick="window.__links=(window.__links||0)+1">Link</a>
+          <div id="rolebtn" role="button" tabindex="0" onkeydown="if(event.code==='Space'){event.preventDefault();window.__roles=(window.__roles||0)+1}">Role</div>
+          <div style="height:2400px">tall</div>`,
+      }),
+    );
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    await expect(root.locator(".mic")).toBeVisible();
+
+    // 1. Focused host buttons/links/role="button" must not trigger micDown
+    await page.locator("#run").focus();
+    await page.keyboard.press("Space");
+    await expect.poll(() => page.evaluate(() => (window as any).__runs)).toBe(1);
+    await expect(root.locator(".mic.on")).toHaveCount(0);
+
+    await page.locator("#rolebtn").focus();
+    await page.keyboard.press("Space");
+    await expect.poll(() => page.evaluate(() => (window as any).__roles)).toBe(1);
+    await expect(root.locator(".mic.on")).toHaveCount(0);
+
+    await page.locator("#doclink").focus();
+    await page.keyboard.down("Space");
+    await page.waitForTimeout(150);
+    await expect(root.locator(".mic.on")).toHaveCount(0);
+    await page.keyboard.up("Space");
+
+    // 2. Closed panel: Space must scroll page and never activate mic
+    await root.getByRole("button", { name: "Close" }).click();
+    await expect(root.locator(".panel")).toBeHidden();
+    await page.mouse.click(10, 10);
+    const y0 = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("Space");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y0);
+    expect(api.requests).toEqual([]);
+
+    // Reopen via toolbar and minimize: Space must scroll page and never activate mic
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    await worker.evaluate(async () => {
+      const c = (globalThis as any).chrome;
+      const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+      await c.tabs.sendMessage(tab.id, { type: "open" });
+    });
+    await root.getByRole("button", { name: "Float as card" }).click();
+    await root.getByRole("button", { name: "Minimise" }).click();
+    await expect(root.locator(".panel")).toBeHidden();
+    await page.mouse.click(10, 10);
+    const y1 = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press("Space");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y1);
+    expect(api.requests).toEqual([]);
+
+    // Restore from pill: active Space shortcut still works (including when .mic is focused)
+    await root.getByRole("button", { name: "Open Nischay" }).click();
+    await expect(root.locator(".panel")).toBeVisible();
+    await root.locator(".mic").focus();
+    await page.keyboard.down("Space");
+    await expect(root.locator(".mic.on")).toBeVisible();
+    await page.waitForTimeout(800);
+    await page.keyboard.up("Space");
+    await expect(root.locator(".card.you")).toHaveText("main ek hash map banaunga");
+  } finally {
+    await ctx.close();
+  }
+});

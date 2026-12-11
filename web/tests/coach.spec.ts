@@ -86,7 +86,11 @@ async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" 
 }
 
 async function speak(page: Page, text: string) {
-  await page.evaluate((t) => (window as unknown as { __said: string[] }).__said.push(t), text);
+  await page.evaluate((t) => {
+    (window as unknown as { __said: string[] }).__said.push(t);
+    if (document.activeElement instanceof HTMLElement && !document.activeElement.matches(".mic"))
+      document.activeElement.blur();
+  }, text);
   await page.keyboard.down("Space");
   await page.keyboard.up("Space");
 }
@@ -1565,4 +1569,50 @@ test("confirming by voice after hints inserts pseudocode into the editor without
   await speak(page, "Yes, right.");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+});
+
+test("web demo hold-to-talk ignores right-click and keeps recording when pointer leaves .mic (#82)", async ({ page }) => {
+  await fakeMic(page, "tone");
+  await mockCoach(page, [QUESTION]);
+  await page.goto("/");
+
+  const mic = page.locator(".mic");
+  const box = (await mic.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "right" });
+  await page.waitForTimeout(100);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await page.mouse.up({ button: "right" });
+
+  await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("hash map"));
+  await page.mouse.move(cx, cy);
+  await page.mouse.down({ button: "left" });
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.mouse.move(cx, box.y - 60);
+  await page.waitForTimeout(150);
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.mouse.up({ button: "left" });
+  await expect(page.locator(".card.you")).toHaveText("hash map");
+});
+
+test("web demo Space shortcut activates focused buttons natively instead of hijacking into mic (#78)", async ({ page }) => {
+  await fakeMic(page, "tone");
+  await mockCoach(page, [QUESTION]);
+  await page.goto("/");
+
+  const settings = page.getByRole("button", { name: "Settings" });
+  await settings.focus();
+  await page.keyboard.press("Space");
+  await expect(settings).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("hash map"));
+  await page.locator(".mic").focus();
+  await page.keyboard.down("Space");
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await page.keyboard.up("Space");
+  await expect(page.locator(".card.you")).toHaveText("hash map");
 });

@@ -25,10 +25,17 @@ chrome.runtime.onInstalled.addListener((d: { reason: string }) => {
   }
 });
 
-// Reset to the quick-links popup whenever a tab navigates; problem tabs clear it on mount ("ready")
-// so clicking the toolbar button toggles the panel directly with no popup flash.
-chrome.tabs.onUpdated.addListener((tabId: number, info: { status?: string }) => {
-  if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {});
+// Synchronize toolbar popup readiness with whether the content script is mounted, so SPA route changes
+// or iframe loads never reset the toolbar popup back to popup.html while the panel is alive.
+const syncPopup = (tabId: number) =>
+  chrome.tabs
+    .sendMessage(tabId, { type: "ping" })
+    .then(() => chrome.action.setPopup({ tabId, popup: "" }))
+    .catch(() => chrome.action.setPopup({ tabId, popup: "popup.html" }))
+    .catch(() => {});
+
+chrome.tabs.onUpdated.addListener((tabId: number, info: { status?: string; url?: string }) => {
+  if (info.status === "complete" || info.url) syncPopup(tabId);
 });
 
 // Only fires on tabs whose panel is mounted (it cleared the popup); popup.ts injects the panel on the others.
@@ -44,8 +51,9 @@ const toDataUrl = async (blob: Blob) => {
 };
 
 chrome.runtime.onMessage.addListener((msg: any, sender: { tab?: { id: number } }, reply: (r: object) => void) => {
-  if (msg?.type === "ready") {
-    if (sender.tab?.id !== undefined) chrome.action.setPopup({ tabId: sender.tab.id, popup: "" }).catch(() => {});
+  if (msg?.type === "ready" || msg?.type === "unloading") {
+    if (sender.tab?.id !== undefined)
+      chrome.action.setPopup({ tabId: sender.tab.id, popup: msg.type === "ready" ? "" : "popup.html" }).catch(() => {});
     reply({ ok: true });
     return false;
   }

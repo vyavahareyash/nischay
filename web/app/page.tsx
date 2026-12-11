@@ -1,10 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
 import { LANGUAGES, type Language, type Script } from "@/lib/languages";
-import { actionsOf, bindSpaceKey, createSession, fetchApi, initialState, micLabel, stageOf, type Session } from "@/lib/session";
+import { actionsOf, bindSpaceKey, createSession, fetchApi, initialState, micLabel, micPointerHandlers, stageOf, type Session } from "@/lib/session";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
@@ -39,6 +39,11 @@ export default function Home() {
   const [code, setCode] = useState(problem.starter);
   const session = useRef<Session | null>(null);
   const feed = useRef<HTMLDivElement>(null);
+  const micRef = useRef<HTMLButtonElement>(null);
+  const micPointer = useMemo(
+    () => micPointerHandlers({ micDown: () => session.current?.micDown(), micUp: () => session.current?.micUp() }),
+    [],
+  );
 
   useEffect(() => {
     const ses = createSession({
@@ -50,7 +55,7 @@ export default function Home() {
     });
     session.current = ses;
     setS(ses.state); // the saved language, if any
-    const unbind = bindSpaceKey(ses);
+    const unbind = bindSpaceKey(ses, window, { mic: micRef.current });
     return () => {
       unbind();
       ses.dispose();
@@ -78,7 +83,6 @@ export default function Home() {
     session.current?.restart();
     setCode(problem.starter);
   };
-  const stop = () => session.current?.micUp();
   const mark = LANGUAGES[s.language].mark;
   const listen = (text: string, english?: boolean) => (
     <button className="speak" disabled={s.voiceLoading === text} onClick={() => session.current?.say(text, english)}>
@@ -213,7 +217,13 @@ export default function Home() {
 
         <div className="actions">
           {actionsOf(s).map((a) => (
-            <button key={a.run} onClick={() => session.current?.[a.run]()}>
+            <button
+              key={a.run}
+              onClick={() => {
+                session.current?.[a.run]();
+                if (a.run === "reject") micRef.current?.focus();
+              }}
+            >
               {a.label}
             </button>
           ))}
@@ -221,13 +231,13 @@ export default function Home() {
 
         <div className="bar">
           <button
+            ref={micRef}
             className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
             aria-pressed={s.handsFree ? s.active : s.listening}
             disabled={s.busy && !s.active /* running Hands-free: a press while thinking pauses it */}
-            onPointerDown={() => session.current?.micDown()}
-            onPointerUp={stop}
-            onPointerLeave={stop}
-            onPointerCancel={stop}
+            onPointerDown={micPointer.onPointerDown}
+            onPointerUp={micPointer.onPointerUp}
+            onPointerCancel={micPointer.onPointerCancel}
             onContextMenu={(e) => e.preventDefault()}
           >
             {s.handsFree && s.active ? (

@@ -1,7 +1,7 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
 import { LANGUAGES, type Language, type Script } from "../../web/lib/languages";
-import { actionsOf, bindSpaceKey, createSession, micLabel, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
+import { actionsOf, bindSpaceKey, createSession, micLabel, micPointerHandlers, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 import { readerFor } from "./site";
 
 declare const chrome: any;
@@ -261,7 +261,14 @@ function render(s: State) {
     ...(s.busy ? [typingEl("nischay", s)] : []),
   );
   status.textContent = s.listening ? s.ui.listening : s.busy ? s.ui.thinking : "";
-  actions.replaceChildren(...actionsOf(s).map((a) => button(a.label, () => session[a.run]())));
+  actions.replaceChildren(
+    ...actionsOf(s).map((a) =>
+      button(a.label, () => {
+        session[a.run]();
+        if (a.run === "reject") mic.focus();
+      }),
+    ),
+  );
   feed.scrollTop = feed.scrollHeight; // after the actions render: they shrink the feed
   languageSelect.value = s.language;
   for (const m of root.querySelectorAll(".mark")) m.textContent = LANGUAGES[s.language].mark; // header chip and pill
@@ -316,11 +323,10 @@ const observer = new MutationObserver((mutations) => {
 });
 observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
 
-const stop = () => session.micUp();
-mic.addEventListener("pointerdown", () => session.micDown());
-mic.addEventListener("pointerup", stop);
-mic.addEventListener("pointerleave", stop);
-mic.addEventListener("pointercancel", stop);
+const micPointer = micPointerHandlers(session);
+mic.addEventListener("pointerdown", micPointer.onPointerDown);
+mic.addEventListener("pointerup", micPointer.onPointerUp);
+mic.addEventListener("pointercancel", micPointer.onPointerCancel);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
 $<HTMLButtonElement>("#restart").onclick = session.restart;
 
@@ -474,7 +480,8 @@ const setClosed = (closed: boolean) => {
   if (!closed) (layout.mode === "min" ? pill : mic).focus();
 };
 $<HTMLButtonElement>("#close").onclick = () => setClosed(true);
-chrome.runtime.onMessage.addListener((m: any) => {
+chrome.runtime.onMessage.addListener((m: any, _sender: any, reply: (r: object) => void) => {
+  if (m?.type === "ping") return reply({ ok: true });
   if (m?.type === "toggle") setClosed(!layout.closed);
   if (m?.type === "open") setClosed(false);
 });
@@ -519,7 +526,13 @@ window.addEventListener("resize", (e) => {
   if (e.isTrusted) applyLayout(); // keeps the card on screen and updates partition width; ignores our own resize ping
 });
 applyLayout();
-bindSpaceKey(session);
+bindSpaceKey(session, window, { active: () => !layout.closed && layout.mode !== "min", mic });
 render(session.state);
 send({ type: "ready" }).catch(() => {});
+window.addEventListener("pageshow", () => {
+  send({ type: "ready" }).catch(() => {});
+});
+window.addEventListener("pagehide", () => {
+  send({ type: "unloading" }).catch(() => {});
+});
 }

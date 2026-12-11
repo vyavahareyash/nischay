@@ -550,9 +550,10 @@
       chrome.storage.session.clear();
     }
   });
+  var syncPopup = (tabId) => chrome.tabs.sendMessage(tabId, { type: "ping" }).then(() => chrome.action.setPopup({ tabId, popup: "" })).catch(() => chrome.action.setPopup({ tabId, popup: "popup.html" })).catch(() => {
+  });
   chrome.tabs.onUpdated.addListener((tabId, info) => {
-    if (info.status === "loading") chrome.action.setPopup({ tabId, popup: "popup.html" }).catch(() => {
-    });
+    if (info.status === "complete" || info.url) syncPopup(tabId);
   });
   chrome.action.onClicked.addListener((tab) => {
     if (tab.id !== void 0) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {
@@ -565,9 +566,10 @@
     return `data:${blob.type || "audio/mpeg"};base64,${btoa(s)}`;
   };
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-    if (msg?.type === "ready") {
-      if (sender.tab?.id !== void 0) chrome.action.setPopup({ tabId: sender.tab.id, popup: "" }).catch(() => {
-      });
+    if (msg?.type === "ready" || msg?.type === "unloading") {
+      if (sender.tab?.id !== void 0)
+        chrome.action.setPopup({ tabId: sender.tab.id, popup: msg.type === "ready" ? "" : "popup.html" }).catch(() => {
+        });
       reply({ ok: true });
       return false;
     }
