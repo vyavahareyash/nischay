@@ -6,9 +6,10 @@ import { llmFromEnv } from "./llm";
 const MAX_CHARS = 2000;
 const TIMEOUT_MS = 2500;
 
-// Pure: does this text need a Roman display copy? Roman script, a non-English Language Mix, and a sane length.
+// Pure: does this text need a Roman display copy? Roman script, a non-English Language Mix, a sane length, and at least
+// one non-Latin letter: already-Roman text (an English answer) sent to the rewrite comes back translated, not as said.
 export function needsDisplay(language: unknown, script: unknown, text: unknown): text is string {
-  return script === "roman" && isLanguage(language) && language !== "english" && typeof text === "string" && !!text.trim() && text.length <= MAX_CHARS;
+  return script === "roman" && isLanguage(language) && language !== "english" && typeof text === "string" && text.length <= MAX_CHARS && /(?!\p{Script=Latin})\p{L}/u.test(text);
 }
 
 // Roman letters for the card, or undefined: any failure leaves the native text showing, never an error.
