@@ -510,8 +510,12 @@ export function createSession(host: Host) {
   }
 
   // One line per step, so every step becomes exactly one comment line in any editor
-  const writePseudocode = (steps: string[]) =>
-    host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
+  const normalizeSteps = (steps: unknown) =>
+    Array.isArray(steps) ? steps.map((s) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "")).filter(Boolean) : [];
+  const writePseudocode = (steps: string[]) => {
+    const clean = normalizeSteps(steps);
+    if (clean.length) host.writePseudocode(clean, problem?.title);
+  };
 
   // One Nischay card per turn (spec §3). The server applies the stage gate and both caps (schema and gate); the session trusts move.
   async function understand(heard: string) {
@@ -547,19 +551,25 @@ export function createSession(host: Host) {
       add(reply(state.ui.hintTitle)); // no Pseudocode: it would show the steps the Student must say
       return set({ phase: state.phase === "gap" ? "gap" : "explain" }); // an open Gap Question keeps its Hint button
     }
-    // restate: message already ends with the confirmation question
-    understood = u;
+    // restate: require non-empty steps and interview text before entering confirmation
+    const steps = normalizeSteps(u.pseudocode);
+    const interview = typeof u.interview === "string" ? u.interview.trim() : "";
+    if (!steps.length || !interview) return set({ phase: "explain" });
+    understood = { ...u, pseudocode: steps, interview };
     turns.push(`Nischay (restatement): ${u.message}`);
-    add({ ...reply(state.ui.restated), steps: u.pseudocode });
+    add({ ...reply(state.ui.restated), steps });
     set({ phase: "confirm" });
   }
 
   function accept() {
     if (!understood) return;
-    writePseudocode(understood.pseudocode);
+    const steps = normalizeSteps(understood.pseudocode);
+    const interview = typeof understood.interview === "string" ? understood.interview.trim() : "";
+    if (!steps.length || !interview) return set({ phase: "explain" });
+    writePseudocode(steps);
     attempts = 0;
     // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice
-    add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
+    add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: interview, english: true } });
     set({ phase: "repeat" });
   }
 

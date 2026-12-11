@@ -796,7 +796,11 @@
         set({ busy: false });
       }
     }
-    const writePseudocode = (steps) => host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
+    const normalizeSteps = (steps) => Array.isArray(steps) ? steps.map((s) => typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "").filter(Boolean) : [];
+    const writePseudocode = (steps) => {
+      const clean = normalizeSteps(steps);
+      if (clean.length) host.writePseudocode(clean, problem?.title);
+    };
     async function understand(heard) {
       const u = await coach({
         step: "understand",
@@ -828,16 +832,22 @@
         add(reply(state.ui.hintTitle));
         return set({ phase: state.phase === "gap" ? "gap" : "explain" });
       }
-      understood = u;
+      const steps = normalizeSteps(u.pseudocode);
+      const interview = typeof u.interview === "string" ? u.interview.trim() : "";
+      if (!steps.length || !interview) return set({ phase: "explain" });
+      understood = { ...u, pseudocode: steps, interview };
       turns.push(`Nischay (restatement): ${u.message}`);
-      add({ ...reply(state.ui.restated), steps: u.pseudocode });
+      add({ ...reply(state.ui.restated), steps });
       set({ phase: "confirm" });
     }
     function accept() {
       if (!understood) return;
-      writePseudocode(understood.pseudocode);
+      const steps = normalizeSteps(understood.pseudocode);
+      const interview = typeof understood.interview === "string" ? understood.interview.trim() : "";
+      if (!steps.length || !interview) return set({ phase: "explain" });
+      writePseudocode(steps);
       attempts = 0;
-      add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
+      add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: interview, english: true } });
       set({ phase: "repeat" });
     }
     const reject = () => add({ who: "nischay", ...line("whichPart") });

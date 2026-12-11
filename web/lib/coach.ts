@@ -10,30 +10,192 @@ export type Move = "question" | "hint" | "restate" | "confirmed" | "rejected" | 
 export type Understanding = { steps: Step[]; move: Move; message: string; pseudocode: string[]; interview: string; display?: string };
 export type Score = { attempt: boolean; score: number; strength: string; improve: string };
 
-// The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said,
-// unless MAX_HINTS were already given (loop guard: the prompt then restates, filling in the unsaid steps).
+const cleanPseudocode = (pseudocode: unknown) =>
+  Array.isArray(pseudocode)
+    ? pseudocode.map((s) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "")).filter(Boolean)
+    : [];
+
+const fallbackMove = (u: Understanding, asked: number, ui: Ui, shown: Ui): Understanding => ({
+  ...u,
+  move: asked < MAX_GAP_QUESTIONS ? "question" : "hint",
+  message: ui.gapFallback,
+  display: shown.gapFallback,
+  pseudocode: [],
+  interview: "",
+});
+
+// The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said
+// plus non-empty pseudocode and interview explanation, unless MAX_HINTS were already given (loop guard: synthesize
+// missing pseudocode/interview from checklist steps if available, while still rejecting completely empty restates).
 // shown: the same fixed lines in the chosen Script, so the reply carries its own display and needs no conversion.
 export function gate(u: Understanding, asked: number, hints: number, ui: Ui, shown: Ui = ui): Understanding {
   // a question past the cap is a Hint, whatever the schema allowed (belt and braces for the Gap Question cap)
   if (u.move === "question" && asked >= MAX_GAP_QUESTIONS && hints < MAX_HINTS) return { ...u, move: "hint" };
-  // an empty checklist never restates: a model that skips it doesn't get to skip the gate
-  if (u.move !== "restate" || (u.steps.length > 0 && u.steps.every((s) => s.said)) || hints >= MAX_HINTS) return u;
-  return { ...u, move: asked < MAX_GAP_QUESTIONS ? "question" : "hint", message: ui.gapFallback, display: shown.gapFallback, pseudocode: [], interview: "" };
+  if (u.move !== "restate") return u;
+  const message = u.message?.trim() ?? "";
+  const pseudocode = cleanPseudocode(u.pseudocode);
+  const interview = u.interview?.trim() ?? "";
+  if (hints < MAX_HINTS) {
+    // an empty checklist or incomplete restatement never restates
+    if (!message || u.steps.length === 0 || !u.steps.every((s) => s.said) || pseudocode.length === 0 || !interview)
+      return fallbackMove(u, asked, ui, shown);
+    return { ...u, message, pseudocode, interview };
+  }
+  const checklist = u.steps.map((s) => s.step?.trim() ?? "").filter(Boolean);
+  const safePseudocode = pseudocode.length ? pseudocode : checklist;
+  if (!message || safePseudocode.length === 0) return fallbackMove(u, asked, ui, shown);
+  const safeInterview = interview || `So, ${safePseudocode.join(", then ")}.`;
+  return { ...u, message, pseudocode: safePseudocode, interview: safeInterview };
+}
+
+// Parse complete top-level JSON fields from a partially streamed object (plus an unclosed "message" string).
+function scanTopLevelJson(json: string): { fields: Record<string, unknown>; messageRaw?: string; messageClosed: boolean } {
+  const fields: Record<string, unknown> = {};
+  let messageRaw: string | undefined;
+  let messageClosed = false;
+  let i = json.indexOf("{");
+  if (i < 0) return { fields, messageClosed };
+  i++;
+  const n = json.length;
+  const skipWs = () => {
+    while (i < n && /\s/.test(json[i])) i++;
+  };
+  const readStringEnd = (start: number): { end: number; closed: boolean } => {
+    let j = start + 1;
+    let esc = false;
+    while (j < n) {
+      const ch = json[j];
+      if (esc) esc = false;
+      else if (ch === "\\") esc = true;
+      else if (ch === '"') return { end: j + 1, closed: true };
+      j++;
+    }
+    return { end: n, closed: false };
+  };
+  while (i < n) {
+    skipWs();
+    if (i >= n || json[i] === "}") break;
+    if (json[i] === ",") {
+      i++;
+      continue;
+    }
+    if (json[i] !== '"') {
+      i++;
+      continue;
+    }
+    const keySpan = readStringEnd(i);
+    if (!keySpan.closed) break;
+    let key: string;
+    try {
+      key = JSON.parse(json.slice(i, keySpan.end));
+    } catch {
+      break;
+    }
+    i = keySpan.end;
+    skipWs();
+    if (json[i] !== ":") break;
+    i++;
+    skipWs();
+    if (i >= n) break;
+    const valStart = i;
+    const first = json[i];
+    if (first === '"') {
+      const strSpan = readStringEnd(i);
+      if (key === "message") {
+        messageRaw = json.slice(valStart + 1, strSpan.closed ? strSpan.end - 1 : strSpan.end);
+        messageClosed = strSpan.closed;
+      }
+      if (!strSpan.closed) break;
+      try {
+        fields[key] = JSON.parse(json.slice(valStart, strSpan.end));
+      } catch {}
+      i = strSpan.end;
+    } else if (first === "{" || first === "[") {
+      let depth = 0;
+      let j = i;
+      let closed = false;
+      while (j < n) {
+        const ch = json[j];
+        if (ch === '"') {
+          const s = readStringEnd(j);
+          j = s.end;
+          if (!s.closed) break;
+          continue;
+        }
+        if (ch === "{" || ch === "[") depth++;
+        else if (ch === "}" || ch === "]") {
+          depth--;
+          if (depth === 0) {
+            j++;
+            closed = true;
+            break;
+          }
+        }
+        j++;
+      }
+      if (!closed) break;
+      try {
+        fields[key] = JSON.parse(json.slice(valStart, j));
+      } catch {}
+      i = j;
+    } else {
+      let j = i;
+      while (j < n && json[j] !== "," && json[j] !== "}" && !/\s/.test(json[j])) j++;
+      const tok = json.slice(valStart, j);
+      const complete = j < n || tok === "true" || tok === "false" || tok === "null";
+      if (complete) {
+        try {
+          fields[key] = JSON.parse(tok);
+        } catch {}
+      }
+      if (j >= n) break;
+      i = j;
+    }
+  }
+  return { fields, messageRaw, messageClosed };
+}
+
+function restateGateState(fields: Record<string, unknown>, hints: number): "ready" | "wait" | "block" {
+  if (fields.move !== "restate") return "ready";
+  if (!Array.isArray(fields.steps)) return "wait";
+  if (fields.steps.length === 0) return "block";
+  if (hints < MAX_HINTS) {
+    if (fields.steps.some((s: any) => !s?.said)) return "block";
+    if (fields.pseudocode === undefined) return "wait";
+    if (cleanPseudocode(fields.pseudocode).length === 0) return "block";
+    if (fields.interview === undefined) return "wait";
+    if (typeof fields.interview !== "string" || !fields.interview.trim()) return "block";
+    return "ready";
+  }
+  const checklist = fields.steps.map((s: any) => (typeof s?.step === "string" ? s.step.trim() : "")).filter(Boolean);
+  if (fields.pseudocode === undefined && checklist.length === 0) return "wait";
+  return cleanPseudocode(fields.pseudocode).length > 0 || checklist.length > 0 ? "ready" : "block";
+}
+
+function sentencesFromScanned(scanned: ReturnType<typeof scanTopLevelJson>): string[] | undefined {
+  const { fields, messageRaw, messageClosed } = scanned;
+  const move = typeof fields.move === "string" ? fields.move : undefined;
+  if (move === undefined) return fields.attempt !== undefined ? [] : undefined;
+  if (move === "confirmed" || move === "rejected") return [];
+  if (messageRaw === undefined) return [];
+  let text: string;
+  try {
+    // drop a half-streamed escape (e.g. trailing \ or \u12) before parsing partial string
+    const safeRaw = messageClosed ? messageRaw : messageRaw.replace(/\\(?:u[0-9a-fA-F]{0,3})?$/, "");
+    text = JSON.parse(`"${safeRaw}"`) as string;
+  } catch {
+    return [];
+  }
+  const parts = text.split(/(?<=[.?!।॥])\s+/);
+  if (!messageClosed) parts.pop(); // still being written
+  return parts.map((s) => s.trim()).filter(Boolean);
 }
 
 // From a partly streamed reply, the finished sentences of message so far, to be spoken while Gemini writes the rest.
 // undefined: the move isn't known yet. []: nothing to say early (a yes/no, a Score). A sentence ends at . ? ! । or ॥
 // followed by whitespace (so "1.5" never splits); the last piece counts once the JSON string has closed.
 export function spokenSentences(json: string): string[] | undefined {
-  const move = /"move"\s*:\s*"(\w+)"/.exec(json)?.[1];
-  if (move === undefined) return /"attempt"\s*:/.test(json) ? [] : undefined;
-  if (move === "confirmed" || move === "rejected") return [];
-  const m = /"message"\s*:\s*"((?:[^"\\]|\\.)*)(")?/.exec(json);
-  if (!m) return [];
-  const text = JSON.parse(`"${m[1].replace(/\\u[0-9a-fA-F]{0,3}$/, "")}"`) as string; // drop a half-streamed \u escape
-  const parts = text.split(/(?<=[.?!।॥])\s+/);
-  if (!m[2]) parts.pop(); // still being written
-  return parts.map((s) => s.trim()).filter(Boolean);
+  return sentencesFromScanned(scanTopLevelJson(json));
 }
 
 // Called by the web app's /api/coach route with the server's key; the extension reaches it through that route (ADR 0011).
@@ -56,7 +218,7 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
   const allStudentText = studentLines.join(" ");
   const cleaned = allStudentText
     .replace(/\b(i('?m| am)?|not|understand(ing)?|understood|didn'?t|don'?t|can|could|you|please|help|me|with|this|the|problem|solve|solving|solution|stuck|kijiye|karo|batao|samajh|nahi|aa|raha|hai|pata|mujhe|yeh|ye|kya|karu|hint|do|give|tell|theriyala|puriyala|purila|solla|solle|theriyadhu|teliyadu|ardham|kaledu|gothilla)\b/gi, " ")
-    .replace(/[^\w\s]/g, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
     .trim();
 
   const words = cleaned.split(/\s+/).filter(Boolean);
@@ -64,15 +226,17 @@ export function hasStudentStatedProblemOrApproach(transcript: string): boolean {
 }
 
 const CONFIRM_CORE = new Set([
-  "yes", "yeah", "yep", "yup", "yea", "ya", "right", "correct", "exactly", "ok", "okay", "sure", "agreed", "agree", "perfect", "good", "fine",
+  "yes", "yeah", "yep", "yup", "yea", "ya", "right", "correct", "exactly", "ok", "okay", "sure", "agreed", "agree", "perfect", "good", "fine", "alright",
   "haan", "ha", "han", "haanji", "sahi", "bilkul", "theek", "thik", "ho", "hoy", "barobar",
-  "aama", "aam", "aamaam", "sari", "seri", "avunu", "avnu", "sare", "houdu", "howdu", "hyan",
-  "हाँ", "हां", "सही", "बिल्कुल", "ठीक", "हो", "होय", "बरोबर", "ஆமா", "ஆம்", "ஆமாம்", "சரி", "అవును", "సరే", "ಹೌದು", "ಸರಿ", "হ্যাঁ", "ঠিক",
+  "aama", "aam", "aamaam", "sari", "seri", "avunu", "avnu", "sare", "sarigga", "houdu", "howdu", "sariyaagide", "hyan",
+  "हाँ", "हां", "हाँजी", "हांजी", "सही", "बिल्कुल", "ठीक", "हो", "होय", "बरोबर",
+  "ஆமா", "ஆம்", "ஆமாம்", "சரி", "சரிதான்", "అవును", "సరే", "సరిగ్గా", "ಹೌದು", "ಸರಿ", "ಸರಿಯಾಗಿದೆ", "হ্যাঁ", "ঠিক",
 ]);
 const CONFIRM_WORDS = new Set([
   ...CONFIRM_CORE,
-  "thats", "that", "its", "it", "is", "this", "sounds", "looks", "good", "all", "fine", "got", "you", "thanks", "thank",
-  "ji", "hai", "aahe", "ache", "achhe", "जी", "है", "आहे", "ঠিক", "আছে",
+  "i", "thats", "that", "its", "it", "is", "this", "sounds", "looks", "good", "all", "fine", "got", "you", "youre", "go", "ahead", "please", "thanks", "thank",
+  "ji", "hai", "aahe", "ache", "achhe", "yeh", "ye", "thaan", "undi",
+  "जी", "है", "यह", "ये", "आहे", "ఉంది", "ঠিক", "আছে",
 ]);
 const REJECT_CORE = new Set([
   "no", "nope", "nah", "na", "wrong", "incorrect", "nahi", "galat", "nako", "naahi", "illa", "ledu", "kadu",
@@ -90,8 +254,8 @@ export function classifyRestatementReply(transcript: string): "confirmed" | "rej
   const last = transcript.split("\n").map((l) => l.trim()).filter(Boolean).at(-1) ?? "";
   const m = /^Student \(reply to restatement\):\s*(.+)$/i.exec(last);
   if (!m) return null;
-  const reply = m[1].replace(/[‌‍]/g, ""); // joiners sit inside Indic conjuncts: drop them, don't split the word
-  const norm = reply.normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const reply = m[1].replace(/[‌‍]/g, "").normalize("NFC"); // joiners sit inside Indic conjuncts: drop them, don't split the word
+  const norm = reply.toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
   if (!norm) return null; // a "?" is no signal: speech-to-text adds it to a rising "yes?"; real questions start with "is" below
   if (REJECT_PHRASES.has(norm)) return "rejected";
   const words = norm.split(" ");
@@ -99,18 +263,12 @@ export function classifyRestatementReply(transcript: string): "confirmed" | "rej
   if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return "confirmed";
   // two different reject words in one clause ("galat nahi") can be a double negative: let the LLM decide.
   // "Nahi, galat hai" (two clauses) is a plain rejection.
-  const doubleNegative = reply.split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);
+  const doubleNegative = reply.split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().replace(/['’]/g, "").split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);
   if (words.every((w) => REJECT_WORDS.has(w)) && words.some((w) => REJECT_CORE.has(w)) && !doubleNegative) return "rejected";
   return null;
 }
 
-// Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
-// onSpeak gets each finished sentence of message (spokenSentences) while the rest of the reply is still being generated.
-export async function coach(
-  body: any,
-  llm: Llm,
-  onSpeak?: (text: string) => void,
-): Promise<{ status: number; data: any; cost?: Cost }> {
+export function parseCoachInput(body: any) {
   const step: string = body?.step;
   // keep the tail: the Student's latest line is last
   const transcript = typeof body?.transcript === "string" ? body.transcript.slice(-8000).trim() : "";
@@ -120,8 +278,20 @@ export async function coach(
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
   const script: Script = isScript(body?.script) ? body.script : DEFAULT_SCRIPT;
-  if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
-    return { status: 400, data: { error: "bad request" } };
+  if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference)) return null;
+  return { step: step as "understand" | "score", transcript, asked, hints, reference, language, script };
+}
+
+// Returns the HTTP status and JSON body /api/coach sends, and what the Gemini call cost (logged, never sent).
+// onSpeak gets each finished sentence of message (spokenSentences) while the rest of the reply is still being generated.
+export async function coach(
+  body: any,
+  llm: Llm,
+  onSpeak?: (text: string) => void,
+): Promise<{ status: number; data: any; cost?: Cost }> {
+  const input = parseCoachInput(body);
+  if (!input) return { status: 400, data: { error: "bad request" } };
+  const { step, transcript, asked, hints, reference, language, script } = input;
 
   const problemObj = readProblem(body?.problem);
   const ui = uiFor(language, "native"); // spoken text is always native script
@@ -149,11 +319,17 @@ export async function coach(
       },
       (text) => {
         if (quiet) return;
-        const said = spokenSentences(text);
+        const scanned = scanTopLevelJson(text);
+        const said = sentencesFromScanned(scanned);
         if (said === undefined) return;
-        // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
-        if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text)) quiet = true;
-        else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
+        // Wait until restate prerequisites (steps, pseudocode, interview) pass gating regardless of JSON field order
+        const gateState = restateGateState(scanned.fields, hints);
+        if (gateState === "block") {
+          quiet = true;
+          return;
+        }
+        if (gateState === "wait") return;
+        for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
       },
     );
     cost = r.cost;

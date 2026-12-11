@@ -115,8 +115,8 @@ Return JSON:
   * restate: say the student's complete, working approach back to them, step by step, in 1-2 short spoken sentences (with any steps you had to fill in under rule 3), then end by asking whether that is right, so they answer yes or no. Like: "So you keep a hash map of the numbers you have seen, and for each number you check if target minus it is already in the map. Is that right?" Praise alone is not a restatement.
   * share_problem: the request for the problem statement.
   * confirmed or rejected: "".
-- pseudocode: only for restate: 3-7 short plain English steps of that complete approach, no code syntax, no numbering. Otherwise [].
-- interview: only for restate: 2-3 short spoken sentences in English explaining the approach as the student would in an interview. Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently". Otherwise "".`,
+- pseudocode: only for restate: 3-7 short plain English steps of that complete approach (never empty on restate), no code syntax, no numbering. Otherwise [].
+- interview: only for restate: 2-3 short spoken sentences in English explaining the approach as the student would in an interview (never empty on restate). Start with "So,", use simple words and "first", "then", "so", "because". Say complexity like "that's O of n time and O of n space". Avoid bookish words like "efficiently", "ensures", "utilize", "iterate", "thereby", "subsequently". Otherwise "".`,
   score: (t: string, ref: string) => `Model interview explanation:
 """${ref}"""
 

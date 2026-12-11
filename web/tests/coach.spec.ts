@@ -1,11 +1,13 @@
-import { coach, gate, spokenSentences, type Understanding } from "../lib/coach";
+import { coach, gate, hasStudentStatedProblemOrApproach, spokenSentences, type Understanding } from "../lib/coach";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
 import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, greetingCard, initialState, micLabel } from "../lib/session";
+import { POST as coachPost } from "../app/api/coach/route";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
 
 // Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
@@ -1565,4 +1567,218 @@ test("confirming by voice after hints inserts pseudocode into the editor without
   await speak(page, "Yes, right.");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+});
+
+test("gate rejects incomplete restatements (empty pseudocode or interview) and safely falls back at MAX_HINTS (#80)", () => {
+  const ui = uiFor("english");
+  const valid: Understanding = {
+    steps: [{ step: "store complement", said: true }],
+    move: "restate",
+    message: "So you keep a map. Is that right?",
+    pseudocode: ["Create map"],
+    interview: "So, I use a map.",
+  };
+
+  expect(gate({ ...valid, pseudocode: [] }, 0, 0, ui)).toMatchObject({ move: "question", message: ui.gapFallback, pseudocode: [], interview: "" });
+  expect(gate({ ...valid, pseudocode: ["   "] }, 0, 0, ui)).toMatchObject({ move: "question", message: ui.gapFallback, pseudocode: [], interview: "" });
+  expect(gate({ ...valid, interview: "  " }, 0, 0, ui)).toMatchObject({ move: "question", message: ui.gapFallback, pseudocode: [], interview: "" });
+
+  // At MAX_HINTS with valid checklist steps, synthesize fallback pseudocode & interview rather than returning empty arrays/strings
+  const atCap = gate({ ...valid, steps: [{ step: "store complement", said: false }], pseudocode: [], interview: "" }, 0, MAX_HINTS, ui);
+  expect(atCap.move).toBe("restate");
+  expect(atCap.pseudocode).toEqual(["store complement"]);
+  expect(atCap.interview.trim().length).toBeGreaterThan(0);
+
+  // At MAX_HINTS with no steps and no pseudocode (or blank message), cannot restate
+  expect(gate({ ...valid, steps: [], pseudocode: [], interview: "" }, 0, MAX_HINTS, ui).move).not.toBe("restate");
+  expect(gate({ ...valid, message: "   ", pseudocode: [], interview: "" }, 0, MAX_HINTS, ui).move).not.toBe("restate");
+});
+
+test("session refuses empty restatements and never renders a blank Listen button (#80)", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [
+    { steps: [{ step: "map", said: true }], move: "restate", message: "Use map?", pseudocode: ["   "], interview: "So, use a map." },
+    { steps: [{ step: "map", said: true }], move: "restate", message: "Use map?", pseudocode: ["Use map"], interview: "" },
+  ]);
+  await page.goto("/");
+
+  await speak(page, "hash map");
+  await expect(page.getByText("Maine yeh samjha")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Haan, sahi hai" })).toHaveCount(0);
+
+  await speak(page, "hash map");
+  await expect(page.getByText("Maine yeh samjha")).toHaveCount(0);
+  await expect(page.locator("button.speak")).toHaveCount(0);
+});
+
+test("voice confirmation fast-path covers all Nischay confirmYes labels and common agreements (#80)", async () => {
+  const noKey = { provider: "gemini", apiKey: "no-key", model: "m" } as const;
+  const prob = { title: "Two Sum", statement: "Given an array of integers nums..." };
+
+  const phrases = [
+    ...Object.keys(LANGUAGES).flatMap((lang) => [uiFor(lang as Language, "native").confirmYes, uiFor(lang as Language, "roman").confirmYes]),
+    "சரிதான்",
+    "sari thaan",
+    "సరిగ్గా ఉంది",
+    "sarigga undi",
+    "ಸರಿಯಾಗಿದೆ",
+    "sariyaagide",
+    "यह सही है",
+    "ये सही है",
+    "yeh sahi hai",
+    "ye sahi hai",
+    "हाँजी",
+    "I agree",
+    "You're right",
+    "Alright",
+    "Yes, go ahead",
+    "Yes, please",
+  ];
+  for (const phrase of phrases) {
+    const r = await coach(
+      { step: "understand", problem: prob, transcript: `Student: hash map\nNischay (restatement): Use a map. Is that right?\nStudent (reply to restatement): ${phrase}` },
+      noKey,
+    );
+    expect(r, phrase).toEqual({ status: 200, data: { steps: [], move: "confirmed", message: "", pseudocode: [], interview: "" } });
+  }
+});
+
+test("web demo prepends pseudocode without overwriting user editor edits (#80)", async ({ page }) => {
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+  await page.goto("/");
+
+  const editor = page.locator(".monaco-editor");
+  await expect(editor.locator(".view-lines")).toBeVisible({ timeout: 20_000 });
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("# user edit preserved");
+  await expect(editor.locator(".view-lines")).toContainText("# user edit preserved");
+  await page.getByRole("heading", { name: "Two Sum", exact: true }).click();
+
+  await speak(page, "hash map use karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await speak(page, "haan");
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await expect(editor.locator(".view-lines")).toContainText("# 1. Create an empty hash map");
+  await expect(editor.locator(".view-lines")).toContainText("# user edit preserved");
+});
+
+test("spokenSentences tolerates partial or malformed JSON chunks without throwing (#77)", () => {
+  expect(() => spokenSentences('{"move":"question","message":"Hello\\\'world. How are you? ')).not.toThrow();
+  expect(() => spokenSentences('{"move":"question","message":"Hello\nworld. How are you? ')).not.toThrow();
+  expect(() => spokenSentences('{"move":"question","message":"Hello\\x20world. ')).not.toThrow();
+  expect(() => spokenSentences('{"move":"question","message":"Hello\\')).not.toThrow();
+});
+
+test("OpenAI-compatible streaming gates restate speech regardless of JSON key ordering (#77)", async () => {
+  const chunksQueue: string[][] = [];
+  const server = createServer((req, res) => {
+    req.on("data", () => {});
+    req.on("end", () => {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      for (const c of chunksQueue.shift() ?? []) {
+        res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: c } }] })}\n\n`);
+      }
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, r));
+  try {
+    const { port } = server.address() as { port: number };
+    const llm = { provider: "openai" as const, apiKey: "k", model: "m", baseUrl: `http://localhost:${port}/v1` };
+    const prob = { title: "Two Sum", statement: "Given nums" };
+
+    // 1. Reordered invalid restate (message + move before steps with said:false): must NOT speak early
+    chunksQueue.push([
+      '{"interview":"So, first I use a map.",',
+      '"message":"You use a map. Is that right? ",',
+      '"move":"restate",',
+      '"pseudocode":["Use a map"],',
+      '"steps":[{"step":"check complement","said":false}]}',
+    ]);
+    const earlyBad: string[] = [];
+    const rBad = await coach({ step: "understand", problem: prob, transcript: "Student: use map" }, llm, (t) => earlyBad.push(t));
+    expect(earlyBad).toEqual([]);
+    expect(rBad.status).toBe(200);
+    expect(rBad.data.move).toBe("question");
+
+    // 2. Incomplete restate (empty pseudocode after message in Gemini order): must NOT speak early
+    chunksQueue.push([
+      '{"steps":[{"step":"check complement","said":true}],',
+      '"move":"restate",',
+      '"message":"You use a map. Is that right? ",',
+      '"pseudocode":[],',
+      '"interview":""}',
+    ]);
+    const earlyEmpty: string[] = [];
+    const rEmpty = await coach({ step: "understand", problem: prob, transcript: "Student: use map" }, llm, (t) => earlyEmpty.push(t));
+    expect(earlyEmpty).toEqual([]);
+    expect(rEmpty.status).toBe(200);
+    expect(rEmpty.data.move).toBe("question");
+
+    // 3. Valid reordered restate (steps, pseudocode, interview before move + message): speaks once validated
+    chunksQueue.push([
+      '{"steps":[{"step":"check complement","said":true}],',
+      '"pseudocode":["Use a map"],',
+      '"interview":"So, first I use a map.",',
+      '"move":"restate",',
+      '"message":"You use a map. ',
+      'Is that right?"}',
+    ]);
+    const earlyGood: string[] = [];
+    const rGood = await coach({ step: "understand", problem: prob, transcript: "Student: use map" }, llm, (t) => earlyGood.push(t));
+    expect(earlyGood).toEqual(["You use a map.", "Is that right?"]);
+    expect(rGood.status).toBe(200);
+    expect(rGood.data.move).toBe("restate");
+  } finally {
+    server.close();
+  }
+});
+
+test("hasStudentStatedProblemOrApproach preserves native-script words across Indian languages (#78)", () => {
+  for (const sample of [
+    "Student: मैं एक हैश मैप बनाऊंगा",
+    "Student: நான் ஒரு வரிசையை வரிசைப்படுத்துவேன்",
+    "Student: నేను ఒక మ్యాప్ ఉపయోగిస్తాను",
+    "Student: ನಾನು ಒಂದು ಹ್ಯಾಶ್ ಮ್ಯಾಪ್ ಬಳಸುತ್ತೇನೆ",
+    "Student: আমি একটি হ্যাশ ম্যাপ ব্যবহার করব",
+  ]) {
+    expect(hasStudentStatedProblemOrApproach(sample), sample).toBe(true);
+  }
+});
+
+test("/api/coach validates request before starting romanDisplay transliteration", async () => {
+  let llmHits = 0;
+  const server = createServer((req, res) => {
+    llmHits++;
+    req.on("data", () => {});
+    req.on("end", () => {
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "main ek map" } }] })}\n\n`);
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, r));
+  const prev = { ...process.env };
+  try {
+    const { port } = server.address() as { port: number };
+    process.env.LLM_PROVIDER = "openai";
+    process.env.LLM_API_KEY = "k";
+    process.env.LLM_MODEL = "m";
+    process.env.LLM_BASE_URL = `http://localhost:${port}/v1`;
+    const req = new Request("http://localhost/api/coach", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ step: "invalid", language: "hinglish", script: "roman", heard: "मैं एक मैप बनाऊंगा" }),
+    });
+    const res = await coachPost(req);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(res.status).toBe(400);
+    expect(llmHits).toBe(0);
+  } finally {
+    process.env = prev;
+    server.close();
+  }
 });

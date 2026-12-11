@@ -1,4 +1,4 @@
-import { coach } from "@/lib/coach";
+import { coach, parseCoachInput } from "@/lib/coach";
 import { limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
 import { llmFromEnv, llmKeyHint } from "@/lib/llm";
@@ -41,6 +41,7 @@ export async function POST(req: Request) {
     started();
   };
   const input = await req.json().catch(() => null);
+  if (!parseCoachInput(input)) return Response.json({ error: "bad request" }, { status: 400 });
   // The Student's line in Roman, converted alongside the coach call and awaited only after the last { speak } line
   const heard = romanDisplay(req, input?.language, input?.script, input?.heard);
   const reply = coach(input, llm, streams ? onSpeak : undefined).then((r) => {
