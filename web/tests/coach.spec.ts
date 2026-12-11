@@ -1383,6 +1383,9 @@ test("needsDisplay: only Roman, non-English, non-empty text of sane length", () 
   expect(needsDisplay("tamil", "roman", "  ")).toBe(false);
   expect(needsDisplay("tamil", "roman", "அ".repeat(2001))).toBe(false);
   expect(needsDisplay("tamil", "roman", undefined)).toBe(false);
+  // already Roman (an English answer in the Repeat step): the rewrite would translate it
+  expect(needsDisplay("marathi", "roman", "So, first we create a hash map. That is O of n time.")).toBe(false);
+  expect(needsDisplay("hinglish", "roman", "मैं एक hash map बनाऊंगा")).toBe(true);
 });
 
 // Cards fall back to the native message when display is missing
