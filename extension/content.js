@@ -1,4 +1,26 @@
 (() => {
+  // lib/base64.ts
+  function dataUrlToBlob(url) {
+    if (!/^data:/i.test(url)) return null;
+    const comma = url.indexOf(",");
+    if (comma < 0) return null;
+    const meta = url.slice(5, comma);
+    const payload = url.slice(comma + 1);
+    const isBase64 = /(?:^|;)base64$/i.test(meta);
+    const type = isBase64 ? meta.replace(/(?:^|;)base64$/i, "") : meta;
+    try {
+      if (isBase64) {
+        const bin = atob(payload);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type });
+      }
+      return new Blob([decodeURIComponent(payload)], { type });
+    } catch {
+      return null;
+    }
+  }
+
   // lib/languages.ts
   var LANGUAGES = {
     hinglish: {
@@ -524,29 +546,69 @@
   var MAX_ATTEMPTS = 3;
   var MAX_EMPTY_ROUNDS = 3;
   var once = (target, event, signal) => new Promise((ok, fail) => {
-    signal.throwIfAborted();
-    target.addEventListener(event, ok, { once: true });
-    signal.addEventListener("abort", () => fail(signal.reason), { once: true });
+    if (signal.aborted) return fail(signal.reason);
+    const onEvent = (e) => {
+      signal.removeEventListener("abort", onAbort);
+      ok(e);
+    };
+    const onAbort = () => {
+      target.removeEventListener(event, onEvent);
+      fail(signal.reason);
+    };
+    target.addEventListener(event, onEvent, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
   });
   async function streamed(r, signal, play) {
     if (!play || !r.body || !r.headers.get("Content-Type")?.startsWith("audio/mpeg")) return r.blob();
     const ms = new MediaSource();
     const src = URL.createObjectURL(ms);
     play(src);
-    await once(ms, "sourceopen", signal);
-    URL.revokeObjectURL(src);
+    try {
+      await once(ms, "sourceopen", signal);
+    } finally {
+      URL.revokeObjectURL(src);
+    }
     const buffer = ms.addSourceBuffer("audio/mpeg");
     const chunks = [];
     const reader = r.body.getReader();
     try {
       for (let c; !(c = await reader.read()).done; ) {
+        if (!c.value?.byteLength) continue;
         chunks.push(c.value);
+        signal.throwIfAborted();
         if (ms.readyState !== "open") continue;
         buffer.appendBuffer(c.value);
         await once(buffer, "updateend", signal);
       }
     } finally {
-      if (ms.readyState === "open") ms.endOfStream();
+      if (signal.aborted) {
+        reader.cancel().catch(() => {
+        });
+        if (ms.readyState === "open" && buffer.updating) {
+          try {
+            buffer.abort();
+          } catch {
+          }
+        }
+      } else if (ms.readyState === "open") {
+        if (buffer.updating) {
+          await new Promise((resolve) => {
+            const done = () => {
+              buffer.removeEventListener("updateend", done);
+              ms.removeEventListener("sourceclose", done);
+              ms.removeEventListener("sourceended", done);
+              signal.removeEventListener("abort", done);
+              resolve();
+            };
+            buffer.addEventListener("updateend", done, { once: true });
+            ms.addEventListener("sourceclose", done, { once: true });
+            ms.addEventListener("sourceended", done, { once: true });
+            signal.addEventListener("abort", done, { once: true });
+            if (!buffer.updating || ms.readyState !== "open" || signal.aborted) done();
+          });
+        }
+        if (!signal.aborted && ms.readyState === "open" && !buffer.updating) ms.endOfStream();
+      }
     }
     return new Blob(chunks, { type: "audio/mpeg" });
   }
@@ -927,9 +989,22 @@
           recorder.requestData();
         }
       };
-      const speech = SR ? new SR() : null;
+      let speech = null;
+      try {
+        speech = SR ? new SR() : null;
+      } catch {
+      }
+      let speechStarted = false;
+      let finishSpeech = () => {
+      };
       const speechDone = new Promise((resolve) => {
-        if (!speech) return resolve();
+        let done = false;
+        finishSpeech = () => {
+          if (done) return;
+          done = true;
+          resolve();
+        };
+        if (!speech) return finishSpeech();
         speech.lang = LANGUAGES[state.language].browser;
         speech.continuous = true;
         speech.interimResults = true;
@@ -939,34 +1014,45 @@
         speech.onerror = (e) => {
           if (e.error === "not-allowed") denied = true;
         };
-        speech.onend = () => resolve();
-        speech.start();
+        speech.onend = finishSpeech;
+        try {
+          speech.start();
+          speechStarted = true;
+        } catch (e) {
+          if (!canRecord && e?.name === "NotAllowedError") denied = true;
+          finishSpeech();
+        }
       });
       const audio = canRecord ? navigator.mediaDevices.getUserMedia({ audio: true }).then(
-        (stream) => new Promise((resolve) => {
-          const chunks = [];
-          const startedAt = Date.now();
-          const loudness = meter(stream, auto ? onLevel : void 0);
-          recorder = new MediaRecorder(stream);
-          recorder.ondataavailable = (e) => {
-            chunks.push(e.data);
-            if (!wantEarly || stopped) return;
-            wantEarly = false;
-            early2 = sttCall(new Blob(chunks, { type: recorder.mimeType }), (Date.now() - startedAt) / 1e3);
-            early2.catch(() => {
-            });
-          };
-          recorder.onstop = () => {
-            const peak = loudness();
+        (stream) => new Promise((resolve, reject2) => {
+          try {
+            const chunks = [];
+            const startedAt = Date.now();
+            const loudness = meter(stream, auto ? onLevel : void 0);
+            recorder = new MediaRecorder(stream);
+            recorder.ondataavailable = (e) => {
+              chunks.push(e.data);
+              if (!wantEarly || stopped) return;
+              wantEarly = false;
+              early2 = sttCall(new Blob(chunks, { type: recorder.mimeType }), (Date.now() - startedAt) / 1e3);
+              early2.catch(() => {
+              });
+            };
+            recorder.onstop = () => {
+              const peak = loudness();
+              stream.getTracks().forEach((t) => t.stop());
+              const seconds = (Date.now() - startedAt) / 1e3;
+              resolve({ blob: new Blob(chunks, { type: recorder.mimeType }), peak, seconds });
+            };
+            recorder.start();
+            if (stopped) recorder.stop();
+            else {
+              opened = true;
+              set({ listening: true, talking: !auto });
+            }
+          } catch (e) {
             stream.getTracks().forEach((t) => t.stop());
-            const seconds = (Date.now() - startedAt) / 1e3;
-            resolve({ blob: new Blob(chunks, { type: recorder.mimeType }), peak, seconds });
-          };
-          recorder.start();
-          if (stopped) recorder.stop();
-          else {
-            opened = true;
-            set({ listening: true, talking: !auto });
+            reject2(e);
           }
         })
       ).catch(() => {
@@ -982,16 +1068,33 @@
           if (stopped) return;
           stopped = true;
           clearTimeout(limit);
-          speech?.stop();
+          if (speechStarted) {
+            try {
+              speech?.stop();
+            } catch {
+              finishSpeech();
+            }
+          }
           if (recorder?.state === "recording") recorder.stop();
         }
       };
-      if (!canRecord) set({ listening: true, talking: !auto });
-      Promise.all([speechDone, audio]).then(async ([, rec]) => {
-        mic = null;
-        set({ listening: false, talking: false });
+      if (!canRecord && speechStarted) set({ listening: true, talking: !auto });
+      (async () => {
+        let rec = null;
+        try {
+          [, rec] = await Promise.all([speechDone, audio]);
+        } catch {
+        } finally {
+          clearTimeout(limit);
+          mic = null;
+          set({ listening: false, talking: false });
+        }
         if (myEpoch !== epoch) return;
-        if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : void 0;
+        if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) {
+          if (timedOut) return resume();
+          if (!rec && !speechStarted) loop(false);
+          return;
+        }
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
         const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds, early2 ?? void 0) : null;
@@ -1009,7 +1112,7 @@
           add({ who: "nischay", ...line("notHeard") });
         }
         if (myEpoch === epoch) resume();
-      });
+      })();
     }
     function reset(language) {
       stopLoop();
@@ -1158,7 +1261,7 @@
     transcribe: async (audio, language, seconds, script) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script }),
     speak: async (text, language) => {
       const r = await send({ type: "speak", text, language });
-      return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
+      return r.ok && r.audio ? dataUrlToBlob(r.audio) : null;
     }
   };
   var site = readerFor(window.location.hostname);

@@ -8,8 +8,8 @@ import { isInjectableUrl, isProblemUrl } from "../../extension/src/urls";
 
 // A steady 440 Hz tone as a 16-bit mono WAV, so the fake mic is reliably "speaking" (Chromium's own
 // fake device only beeps now and then, which the silence check rightly skips).
-function toneWav(file: string, seconds = 2, rate = 16000) {
-  const n = seconds * rate;
+function wavBuffer(seconds = 2, rate = 16000) {
+  const n = Math.round(seconds * rate);
   const pcm = Buffer.alloc(n * 2);
   for (let i = 0; i < n; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / rate) * 12000), i * 2);
   const h = Buffer.alloc(44);
@@ -25,7 +25,11 @@ function toneWav(file: string, seconds = 2, rate = 16000) {
   h.writeUInt16LE(16, 34);
   h.write("data", 36);
   h.writeUInt32LE(pcm.length, 40);
-  writeFileSync(file, Buffer.concat([h, pcm]));
+  return Buffer.concat([h, pcm]);
+}
+
+function toneWav(file: string, seconds = 2, rate = 16000) {
+  writeFileSync(file, wavBuffer(seconds, rate));
   return file;
 }
 
@@ -573,4 +577,132 @@ test("main-world: Rust gets // comments, and an editor in an iframe beats a stra
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
   await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).__edits[0])).toBe("// Problem: Sum\n// 1. Loop\n\n");
   await expect(page.locator("#comment")).toHaveValue("");
+});
+
+test("extension speak plays large audio under strict connect-src 'self' CSP without fetch(data:)", async ({ page }) => {
+  const largeWav = wavBuffer(2.5); // > 80 KB so multi-chunk encoding & decoding are exercised
+
+  // 1. Direct CSP enforcement check against the built content.js bundle under connect-src 'self'
+  const contentBundle = readFileSync(path.resolve(__dirname, "../../extension/content.js"), "utf8");
+  const dataUrl = `data:audio/wav;base64,${largeWav.toString("base64")}`;
+  const cspConsoleErrors: string[] = [];
+  const cspPageErrors: string[] = [];
+  page.on("pageerror", (e) => cspPageErrors.push(e.message));
+  page.on("console", (m) => {
+    if (m.type() === "error") cspConsoleErrors.push(m.text());
+  });
+  await page.route("https://leetcode.com/problems/two-sum/", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      headers: { "Content-Security-Policy": "connect-src 'self'" },
+      body: FAKE_LEETCODE,
+    }),
+  );
+  await page.addInitScript((audioDataUrl) => {
+    localStorage.setItem("nischay.language", "hinglish");
+    localStorage.setItem("nischay.handsFree", "false");
+    localStorage.setItem("nischay.script", "roman");
+    const w = window as unknown as Record<string, unknown> & { __plays: string[]; __synth: number; __said: string[] };
+    w.__plays = [];
+    w.__synth = 0;
+    w.__said = ["hash map"];
+    speechSynthesis.speak = () => {
+      w.__synth++;
+    };
+    const origPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      const p = origPlay.call(this);
+      if (this.src.startsWith("blob:")) p.then(() => w.__plays.push("play:ok"), (e: Error) => w.__plays.push(`play:${e.name}`));
+      return p;
+    };
+    class FakeRecognition {
+      onresult?: (e: unknown) => void;
+      onend?: () => void;
+      start() {}
+      stop() {
+        const t = w.__said.shift();
+        if (t) this.onresult?.({ results: [[{ transcript: t }]] });
+        setTimeout(() => this.onend?.(), 0);
+      }
+    }
+    w.SpeechRecognition = FakeRecognition;
+    w.webkitSpeechRecognition = FakeRecognition;
+    Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
+    w.chrome = {
+      runtime: {
+        onMessage: { addListener() {}, removeListener() {} },
+        sendMessage: async (msg: { type: string }) => {
+          if (msg.type === "ready") return { ok: true };
+          if (msg.type === "coach")
+            return {
+              ok: true,
+              status: 200,
+              data: {
+                steps: [{ step: "complement", said: true }],
+                move: "restate",
+                message: "Hash map use karo. Sahi hai?",
+                pseudocode: ["Create map"],
+                interview: "I use a hash map.",
+              },
+            };
+          if (msg.type === "speak") return { ok: true, status: 200, audio: audioDataUrl };
+          return { ok: false, status: 400 };
+        },
+      },
+    };
+  }, dataUrl);
+  await page.goto("https://leetcode.com/problems/two-sum/");
+  await page.addScriptTag({ content: contentBundle });
+
+  const root = page.locator("#nischay-root");
+  await holdSpace(page);
+  await root.getByRole("button", { name: "Haan, sahi hai" }).click();
+  await root.getByRole("button", { name: /Suno/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __plays: string[] }).__plays)).toEqual(["play:ok"]);
+  expect(await page.evaluate(() => (window as unknown as { __synth: number }).__synth)).toBe(0);
+  expect(cspConsoleErrors).toEqual([]);
+  expect(cspPageErrors).toEqual([]);
+
+  // 2. End-to-end real extension (background.ts toDataUrl -> content.ts api.speak) with large WAV under CSP
+  const ctx = await launch();
+  try {
+    let speakCalls = 0;
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        headers: { "Content-Security-Policy": "connect-src 'self'" },
+        body: FAKE_LEETCODE,
+      }),
+    );
+    for (const provider of ["https://generativelanguage.googleapis.com/**", "https://api.sarvam.ai/**"])
+      await ctx.route(provider, (r) => r.abort());
+    await ctx.route(`${API}/api/**`, (r) => {
+      const p = new URL(r.request().url()).pathname;
+      if (p === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (p === "/api/speak") {
+        speakCalls++;
+        return r.fulfill({ body: largeWav, contentType: "audio/wav" });
+      }
+      return r.fulfill({ json: RESTATE });
+    });
+
+    const extPage = await ctx.newPage();
+    await extPage.goto("https://leetcode.com/problems/two-sum/");
+    const panel = extPage.locator("#nischay-root");
+    await holdSpace(extPage);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
+    await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+
+    const suno = panel.getByRole("button", { name: /Suno/ });
+    await suno.click();
+    await expect(panel.locator(".mic.speaking")).toBeVisible();
+    await expect(panel.locator(".mic.speaking")).toHaveCount(0, { timeout: 6000 });
+    await suno.click();
+    await expect(panel.locator(".mic.speaking")).toBeVisible();
+    await expect(panel.locator(".mic.speaking")).toHaveCount(0, { timeout: 6000 });
+    expect(speakCalls).toBe(1);
+  } finally {
+    await ctx.close();
+  }
 });

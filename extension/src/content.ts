@@ -1,5 +1,6 @@
 // Nischay panel on LeetCode problem pages. Same coaching Session as the web app; this file only
 // supplies the LeetCode-specific parts: reading the Problem, the editor bridge, and the API relay.
+import { dataUrlToBlob } from "../../web/lib/base64";
 import { LANGUAGES, type Language, type Script } from "../../web/lib/languages";
 import { actionsOf, bindSpaceKey, createSession, micLabel, stageOf, type Api, type Card, type Problem, type State } from "../../web/lib/session";
 import { readerFor } from "./site";
@@ -28,7 +29,7 @@ const api: Api = {
     send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script }) as Promise<Required<Reply>>,
   speak: async (text, language) => {
     const r = await send({ type: "speak", text, language });
-    return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
+    return r.ok && r.audio ? dataUrlToBlob(r.audio) : null;
   },
 };
 

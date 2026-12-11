@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { bytesToBase64 } from "./base64";
 import { DEFAULT_MODEL, generate, type Llm } from "./llm";
 import { geminiCost, type Cost } from "./cost";
 import { LANGUAGES, isLanguage, type Language } from "./languages";
@@ -14,8 +15,7 @@ const fail = (e: unknown) => ({ status: 502, data: { error: e instanceof Error ?
 export async function transcribe(audio: Blob, language: unknown, apiKey: string, model = DEFAULT_MODEL): Promise<{ status: number; data: any; cost?: Cost }> {
   const name = isLanguage(language) ? LANGUAGES[language].name : LANGUAGES.hinglish.name;
   // shortcut: audio input is priced at the text rate, so this undercounts. Fine while this is only the fallback.
-  let bin = "";
-  for (const b of new Uint8Array(await audio.arrayBuffer())) bin += String.fromCharCode(b);
+  const data = bytesToBase64(new Uint8Array(await audio.arrayBuffer()));
 
   let cost: Cost | undefined; // kept if reading the reply throws: the call was still billed
   try {
@@ -25,7 +25,7 @@ export async function transcribe(audio: Blob, language: unknown, apiKey: string,
         {
           role: "user",
           parts: [
-            { inlineData: { mimeType: audio.type.split(";")[0] || "audio/webm", data: btoa(bin) } },
+            { inlineData: { mimeType: audio.type.split(";")[0] || "audio/webm", data } },
             {
               text: transcribePrompt(name),
             },

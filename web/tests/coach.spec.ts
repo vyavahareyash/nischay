@@ -1,9 +1,11 @@
 import { coach, gate, spokenSentences, type Understanding } from "../lib/coach";
+import { bytesToBase64, dataUrlToBlob } from "../lib/base64";
+import { transcribe as geminiTranscribe } from "../lib/geminiVoice";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
-import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, greetingCard, initialState, micLabel } from "../lib/session";
+import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, greetingCard, initialState, micLabel, streamed } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -1565,4 +1567,233 @@ test("confirming by voice after hints inserts pseudocode into the editor without
   await speak(page, "Yes, right.");
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+});
+
+test("speech.start() throwing synchronously does not cause unhandled rejection or lock out future mic presses", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await fakeMic(page, "tone");
+  await page.addInitScript(() => {
+    const w = window as unknown as { SpeechRecognition: new () => { start(): void } };
+    const origStart = w.SpeechRecognition.prototype.start;
+    let first = true;
+    w.SpeechRecognition.prototype.start = function () {
+      if (first) {
+        first = false;
+        throw new DOMException("recognition already started", "InvalidStateError");
+      }
+      return origStart.call(this);
+    };
+  });
+  let turn = 0;
+  await page.route("**/api/transcribe", (route) => route.fulfill({ json: { transcript: ++turn === 1 ? "first turn" : "second turn" } }));
+  await mockCoach(page, [QUESTION, UNDERSTOOD]);
+  await page.goto("/");
+
+  await holdSilently(page, 500);
+  await expect(page.locator(".card.you")).toHaveText(["first turn"]);
+
+  await holdSilently(page, 500);
+  await expect(page.locator(".card.you")).toHaveText(["first turn", "second turn"]);
+  expect(errors).toEqual([]);
+});
+
+test("speech.start() throwing synchronously without MediaRecorder recovers mic state for subsequent presses", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await fakeMic(page, false);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", { value: undefined, configurable: true });
+    const w = window as unknown as { SpeechRecognition: new () => { start(): void } };
+    const origStart = w.SpeechRecognition.prototype.start;
+    let first = true;
+    w.SpeechRecognition.prototype.start = function () {
+      if (first) {
+        first = false;
+        throw new DOMException("recognition failed", "InvalidStateError");
+      }
+      return origStart.call(this);
+    };
+  });
+  await mockCoach(page, [QUESTION]);
+  await page.goto("/");
+
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await speak(page, "hash map");
+  await expect(page.locator(".card.you")).toHaveText(["hash map"]);
+  expect(errors).toEqual([]);
+});
+
+test("streamed voice: interrupting while SourceBuffer is updating never calls endOfStream while updating", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await fakeMic(page);
+  await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
+  const { plays, count } = await streamSpeak(page);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __endOfStreamCalls: { updating: boolean; error?: string }[]; __abortedDuringUpdate?: boolean };
+    w.__endOfStreamCalls = [];
+    const origAppend = SourceBuffer.prototype.appendBuffer;
+    SourceBuffer.prototype.appendBuffer = function (data) {
+      origAppend.call(this, data);
+      if (!w.__abortedDuringUpdate) {
+        w.__abortedDuringUpdate = true;
+        queueMicrotask(() => {
+          const btn = document.querySelector<HTMLButtonElement>("button.speak");
+          btn?.click();
+        });
+      }
+    };
+    const origEnd = MediaSource.prototype.endOfStream;
+    MediaSource.prototype.endOfStream = function (...args) {
+      const updating = Array.from(this.sourceBuffers).some((b) => b.updating);
+      try {
+        return origEnd.apply(this, args);
+      } catch (e) {
+        w.__endOfStreamCalls.push({ updating, error: e instanceof Error ? `${e.name}: ${e.message}` : String(e) });
+        throw e;
+      }
+    };
+  });
+  await toModelExplanation(page);
+
+  await page.getByRole("button", { name: /Suno/ }).click();
+  await expect.poll(() => plays.at(-1)).toBe("play:ok");
+  await expect.poll(() => plays.length).toBe(2);
+  const calls = await page.evaluate(() => (window as unknown as { __endOfStreamCalls: { updating: boolean; error?: string }[] }).__endOfStreamCalls);
+  expect(calls).toEqual([]);
+  expect(errors).toEqual([]);
+  expect((await count()).__synth).toBe(0);
+});
+
+test("geminiVoice.transcribe encodes large multi-chunk binary audio to valid base64 without byte corruption", async () => {
+  const bytes = new Uint8Array(300_000);
+  for (let i = 0; i < bytes.length; i++) bytes[i] = i & 0xff;
+  const realFetch = globalThis.fetch;
+  let capturedMime = "";
+  let capturedData = "";
+  globalThis.fetch = (async (_url, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    const part = body.contents?.[0]?.parts?.[0]?.inlineData;
+    capturedMime = part?.mimeType ?? "";
+    capturedData = part?.data ?? "";
+    return new Response(
+      JSON.stringify({ candidates: [{ content: { parts: [{ text: "hash map" }] } }] }),
+      { status: 200, headers: { "Content-Type": "application/json" } },
+    );
+  }) as typeof fetch;
+  try {
+    const r = await geminiTranscribe(new Blob([bytes], { type: "audio/webm;codecs=opus" }), "hinglish", "test-key");
+    expect(r.status).toBe(200);
+    expect(r.data.transcript).toBe("hash map");
+    expect(capturedMime).toBe("audio/webm");
+    const decoded = Buffer.from(capturedData, "base64");
+    expect(decoded.length).toBe(bytes.length);
+    expect(decoded.equals(Buffer.from(bytes))).toBe(true);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("bytesToBase64 and dataUrlToBlob round-trip chunk boundaries and MIME types without Buffer", async () => {
+  for (const size of [0, 1, 32767, 32768, 32769, 100_000]) {
+    const src = new Uint8Array(size);
+    for (let i = 0; i < size; i++) src[i] = (i * 131 + 17) & 0xff;
+    const expected = Buffer.from(src).toString("base64");
+    expect(bytesToBase64(src)).toBe(expected);
+
+    // Exercise the browser/service-worker chunked btoa path too (Buffer absent)
+    const origBuffer = globalThis.Buffer;
+    (globalThis as unknown as { Buffer?: typeof Buffer }).Buffer = undefined;
+    try {
+      expect(bytesToBase64(src)).toBe(expected);
+    } finally {
+      globalThis.Buffer = origBuffer;
+    }
+
+    const blob = dataUrlToBlob(`data:audio/webm;codecs=opus;base64,${expected}`);
+    expect(blob).not.toBeNull();
+    expect(blob!.type).toBe("audio/webm;codecs=opus");
+    expect(Buffer.from(await blob!.arrayBuffer())).toEqual(Buffer.from(src));
+  }
+
+  expect(dataUrlToBlob("https://example.com/a.mp3")).toBeNull();
+  expect(dataUrlToBlob("data:audio/mpeg;base64,!!!not-base64!!!")).toBeNull();
+  const plain = dataUrlToBlob("data:text/plain,hello%20world");
+  expect(plain?.type).toBe("text/plain");
+  expect(await plain?.text()).toBe("hello world");
+});
+
+test("streamed aborts SourceBuffer cleanly instead of calling endOfStream while buffer.updating", async () => {
+  const g = globalThis as unknown as { MediaSource?: unknown; URL?: { createObjectURL: (o: unknown) => string; revokeObjectURL: (u: string) => void } };
+  const origMS = g.MediaSource;
+  const origCreate = URL.createObjectURL;
+  const origRevoke = URL.revokeObjectURL;
+  const events: string[] = [];
+
+  class FakeBuffer extends EventTarget {
+    updating = false;
+    aborted = false;
+    appendBuffer() {
+      this.updating = true;
+    }
+    abort() {
+      this.aborted = true;
+      this.updating = false;
+    }
+  }
+  class FakeMediaSource extends EventTarget {
+    readyState: ReadyState = "closed";
+    buf = new FakeBuffer();
+    addSourceBuffer() {
+      return this.buf;
+    }
+    endOfStream() {
+      events.push(`end:${this.buf.updating}`);
+      if (this.buf.updating) throw new DOMException("updating", "InvalidStateError");
+      this.readyState = "ended";
+    }
+  }
+
+  let currentMs!: FakeMediaSource;
+  g.MediaSource = class extends FakeMediaSource {
+    constructor() {
+      super();
+      currentMs = this;
+    }
+  };
+  URL.createObjectURL = () => "blob:test";
+  URL.revokeObjectURL = () => {};
+
+  try {
+    const ac = new AbortController();
+    const res = new Response(
+      new ReadableStream({
+        start(c) {
+          c.enqueue(new Uint8Array([1, 2, 3]));
+        },
+      }),
+      { headers: { "Content-Type": "audio/mpeg" } },
+    );
+
+    const p = streamed(res, ac.signal, () => {
+      queueMicrotask(() => {
+        currentMs.readyState = "open";
+        currentMs.dispatchEvent(new Event("sourceopen"));
+      });
+    });
+
+    await expect.poll(() => currentMs?.buf.updating).toBe(true);
+    ac.abort(new DOMException("stopped", "AbortError"));
+    await expect(p).rejects.toMatchObject({ name: "AbortError" });
+    expect(currentMs.buf.aborted).toBe(true);
+    expect(events).toEqual([]);
+  } finally {
+    g.MediaSource = origMS;
+    URL.createObjectURL = origCreate;
+    URL.revokeObjectURL = origRevoke;
+  }
 });

@@ -1,4 +1,15 @@
 (() => {
+  // lib/base64.ts
+  var CHUNK = 32768;
+  function bytesToBase64(bytes) {
+    if (typeof Buffer !== "undefined") return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("base64");
+    const parts = [];
+    for (let i = 0; i < bytes.length; i += CHUNK) {
+      parts.push(String.fromCharCode(...bytes.subarray(i, i + CHUNK)));
+    }
+    return btoa(parts.join(""));
+  }
+
   // lib/languages.ts
   var DEFAULT_LANGUAGE = "english";
   var UI_EN = {
@@ -558,12 +569,7 @@
     if (tab.id !== void 0) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {
     });
   });
-  var toDataUrl = async (blob) => {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let s = "";
-    for (const b of bytes) s += String.fromCharCode(b);
-    return `data:${blob.type || "audio/mpeg"};base64,${btoa(s)}`;
-  };
+  var toDataUrl = async (blob) => `data:${blob.type || "audio/mpeg"};base64,${bytesToBase64(new Uint8Array(await blob.arrayBuffer()))}`;
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg?.type === "ready") {
       if (sender.tab?.id !== void 0) chrome.action.setPopup({ tabId: sender.tab.id, popup: "" }).catch(() => {

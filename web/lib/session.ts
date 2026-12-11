@@ -180,32 +180,70 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
 // Resolves on the event; rejects if the voice is stopped first.
 const once = (target: EventTarget, event: string, signal: AbortSignal) =>
   new Promise((ok, fail) => {
-    signal.throwIfAborted();
-    target.addEventListener(event, ok, { once: true });
-    signal.addEventListener("abort", () => fail(signal.reason), { once: true });
+    if (signal.aborted) return fail(signal.reason);
+    const onEvent = (e: Event) => {
+      signal.removeEventListener("abort", onAbort);
+      ok(e);
+    };
+    const onAbort = () => {
+      target.removeEventListener(event, onEvent);
+      fail(signal.reason);
+    };
+    target.addEventListener(event, onEvent, { once: true });
+    signal.addEventListener("abort", onAbort, { once: true });
   });
 
 // Plays an MP3 reply through MediaSource from its first bytes (`play` gets the element's source), and returns the
 // whole file once it ends. Any other reply (Gemini's WAV), or no `play` (a prefetch), is just read whole.
-async function streamed(r: Response, signal: AbortSignal, play?: (src: string) => void): Promise<Blob> {
+export async function streamed(r: Response, signal: AbortSignal, play?: (src: string) => void): Promise<Blob> {
   if (!play || !r.body || !r.headers.get("Content-Type")?.startsWith("audio/mpeg")) return r.blob();
   const ms = new MediaSource();
   const src = URL.createObjectURL(ms);
   play(src);
-  await once(ms, "sourceopen", signal);
-  URL.revokeObjectURL(src);
+  try {
+    await once(ms, "sourceopen", signal);
+  } finally {
+    URL.revokeObjectURL(src);
+  }
   const buffer = ms.addSourceBuffer("audio/mpeg");
   const chunks: Uint8Array[] = [];
   const reader = r.body.getReader();
   try {
     for (let c; !(c = await reader.read()).done; ) {
+      if (!c.value?.byteLength) continue;
       chunks.push(c.value);
+      signal.throwIfAborted();
       if (ms.readyState !== "open") continue; // a decode error ended it: still download the rest for the cache
       buffer.appendBuffer(c.value);
       await once(buffer, "updateend", signal);
     }
   } finally {
-    if (ms.readyState === "open") ms.endOfStream(); // also on a failed download: what arrived plays to its end
+    if (signal.aborted) {
+      reader.cancel().catch(() => {});
+      if (ms.readyState === "open" && buffer.updating) {
+        try {
+          buffer.abort();
+        } catch {}
+      }
+    } else if (ms.readyState === "open") {
+      if (buffer.updating) {
+        await new Promise<void>((resolve) => {
+          const done = () => {
+            buffer.removeEventListener("updateend", done);
+            ms.removeEventListener("sourceclose", done);
+            ms.removeEventListener("sourceended", done);
+            signal.removeEventListener("abort", done);
+            resolve();
+          };
+          buffer.addEventListener("updateend", done, { once: true });
+          ms.addEventListener("sourceclose", done, { once: true });
+          ms.addEventListener("sourceended", done, { once: true });
+          signal.addEventListener("abort", done, { once: true });
+          if (!buffer.updating || ms.readyState !== "open" || signal.aborted) done();
+        });
+      }
+      if (!signal.aborted && ms.readyState === "open" && !buffer.updating) ms.endOfStream(); // also on a failed download: what arrived plays to its end
+    }
   }
   return new Blob(chunks as BlobPart[], { type: "audio/mpeg" });
 }
@@ -663,9 +701,20 @@ export function createSession(host: Host) {
       }
     };
 
-    const speech = SR ? new SR() : null;
+    let speech: any = null;
+    try {
+      speech = SR ? new SR() : null;
+    } catch {}
+    let speechStarted = false;
+    let finishSpeech = () => {};
     const speechDone = new Promise<void>((resolve) => {
-      if (!speech) return resolve();
+      let done = false;
+      finishSpeech = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      if (!speech) return finishSpeech();
       speech.lang = LANGUAGES[state.language].browser;
       speech.continuous = true;
       speech.interimResults = true;
@@ -675,8 +724,14 @@ export function createSession(host: Host) {
       speech.onerror = (e: any) => {
         if (e.error === "not-allowed") denied = true;
       };
-      speech.onend = () => resolve();
-      speech.start();
+      speech.onend = finishSpeech;
+      try {
+        speech.start();
+        speechStarted = true;
+      } catch (e) {
+        if (!canRecord && (e as { name?: string })?.name === "NotAllowedError") denied = true;
+        finishSpeech();
+      }
     });
 
     const audio: Promise<{ blob: Blob; peak: number; seconds: number } | null> = canRecord
@@ -684,30 +739,35 @@ export function createSession(host: Host) {
           .getUserMedia({ audio: true })
           .then(
             (stream) =>
-              new Promise<{ blob: Blob; peak: number; seconds: number }>((resolve) => {
-                const chunks: Blob[] = [];
-                const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
-                const loudness = meter(stream, auto ? onLevel : undefined);
-                recorder = new MediaRecorder(stream);
-                recorder.ondataavailable = (e) => {
-                  chunks.push(e.data);
-                  if (!wantEarly || stopped) return;
-                  wantEarly = false;
-                  // its own length prices the call; every chunk from the start makes a valid webm
-                  early = sttCall(new Blob(chunks, { type: recorder!.mimeType }), (Date.now() - startedAt) / 1000);
-                  early.catch(() => {}); // a dropped call's failure isn't an unhandled rejection
-                };
-                recorder.onstop = () => {
-                  const peak = loudness();
+              new Promise<{ blob: Blob; peak: number; seconds: number }>((resolve, reject) => {
+                try {
+                  const chunks: Blob[] = [];
+                  const startedAt = Date.now(); // the recorder starts just below; `seconds` prices the clip
+                  const loudness = meter(stream, auto ? onLevel : undefined);
+                  recorder = new MediaRecorder(stream);
+                  recorder.ondataavailable = (e) => {
+                    chunks.push(e.data);
+                    if (!wantEarly || stopped) return;
+                    wantEarly = false;
+                    // its own length prices the call; every chunk from the start makes a valid webm
+                    early = sttCall(new Blob(chunks, { type: recorder!.mimeType }), (Date.now() - startedAt) / 1000);
+                    early.catch(() => {}); // a dropped call's failure isn't an unhandled rejection
+                  };
+                  recorder.onstop = () => {
+                    const peak = loudness();
+                    stream.getTracks().forEach((t) => t.stop());
+                    const seconds = (Date.now() - startedAt) / 1000;
+                    resolve({ blob: new Blob(chunks, { type: recorder!.mimeType }), peak, seconds });
+                  };
+                  recorder.start();
+                  if (stopped) recorder.stop(); // released before the mic opened
+                  else {
+                    opened = true;
+                    set({ listening: true, talking: !auto }); // only now, so the Student doesn't start talking into a closed mic
+                  }
+                } catch (e) {
                   stream.getTracks().forEach((t) => t.stop());
-                  const seconds = (Date.now() - startedAt) / 1000;
-                  resolve({ blob: new Blob(chunks, { type: recorder!.mimeType }), peak, seconds });
-                };
-                recorder.start();
-                if (stopped) recorder.stop(); // released before the mic opened
-                else {
-                  opened = true;
-                  set({ listening: true, talking: !auto }); // only now, so the Student doesn't start talking into a closed mic
+                  reject(e);
                 }
               }),
           )
@@ -726,19 +786,37 @@ export function createSession(host: Host) {
         if (stopped) return;
         stopped = true;
         clearTimeout(limit);
-        speech?.stop();
+        if (speechStarted) {
+          try {
+            speech?.stop();
+          } catch {
+            finishSpeech();
+          }
+        }
         if (recorder?.state === "recording") recorder.stop();
       },
     };
-    if (!canRecord) set({ listening: true, talking: !auto });
+    if (!canRecord && speechStarted) set({ listening: true, talking: !auto });
 
-    Promise.all([speechDone, audio]).then(async ([, rec]) => {
-      mic = null;
-      set({ listening: false, talking: false });
+    (async () => {
+      let rec: { blob: Blob; peak: number; seconds: number } | null = null;
+      try {
+        [, rec] = await Promise.all([speechDone, audio]);
+      } catch {
+        // already handled below; finally guarantees mic state resets
+      } finally {
+        clearTimeout(limit);
+        mic = null;
+        set({ listening: false, talking: false });
+      }
       if (myEpoch !== epoch) return; // Start over, a new language or Problem, or Hands-free off: drop the clip
       // Hands-free heard nothing: listen again after the time limit; a tap to stop just stops.
       // A meter that never ran (peak Infinity) can't tell, so that clip goes on as a hold would.
-      if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) return timedOut ? resume() : undefined;
+      if (auto && !heardSpeech && !denied && !heard.trim() && rec?.peak !== Infinity) {
+        if (timedOut) return resume();
+        if (!rec && !speechStarted) loop(false);
+        return;
+      }
       // a tap, or released before the mic opened: either way nothing usable was recorded
       const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || (canRecord && !opened && !denied));
       // Only pay Sarvam for clips that could contain speech; silence and taps go nowhere.
@@ -761,7 +839,7 @@ export function createSession(host: Host) {
         add({ who: "nischay", ...line("notHeard") });
       }
       if (myEpoch === epoch) resume(); // no-op in hold-to-talk
-    });
+    })();
   }
 
   // Stops Hands-free too: the Student taps the mic to start talking again.

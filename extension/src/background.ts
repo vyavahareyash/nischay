@@ -1,6 +1,7 @@
 // Relays the panel's coach, transcribe and speak calls to our hosted API, which holds the keys (ADR 0011).
 // Content scripts are bound by LeetCode's CORS rules, so the calls go through this worker. Each carries a
 // random install ID so the API can rate limit per install. Audio crosses the message channel as data URLs.
+import { bytesToBase64 } from "../../web/lib/base64";
 import { fetchApi } from "../../web/lib/session";
 
 declare const chrome: any;
@@ -36,12 +37,8 @@ chrome.action.onClicked.addListener((tab: { id?: number }) => {
   if (tab.id !== undefined) chrome.tabs.sendMessage(tab.id, { type: "toggle" }).catch(() => {});
 });
 
-const toDataUrl = async (blob: Blob) => {
-  const bytes = new Uint8Array(await blob.arrayBuffer());
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return `data:${blob.type || "audio/mpeg"};base64,${btoa(s)}`;
-};
+const toDataUrl = async (blob: Blob) =>
+  `data:${blob.type || "audio/mpeg"};base64,${bytesToBase64(new Uint8Array(await blob.arrayBuffer()))}`;
 
 chrome.runtime.onMessage.addListener((msg: any, sender: { tab?: { id: number } }, reply: (r: object) => void) => {
   if (msg?.type === "ready") {
