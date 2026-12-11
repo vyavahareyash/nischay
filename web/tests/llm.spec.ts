@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import path from "node:path";
 import { generate, llmFromEnv, portableSchema } from "../lib/llm";
 
 // The OpenAI-compatible adapter against a local fake server: no real key, no network, no cost.
@@ -11,6 +13,18 @@ test("llmFromEnv: Gemini by default; openai needs key, base URL and model", () =
   expect(llmFromEnv({ LLM_PROVIDER: "openai", LLM_API_KEY: "k", LLM_MODEL: "m", LLM_BASE_URL: "http://x/v1", LLM_IN_USD_PER_M: "1", LLM_OUT_USD_PER_M: "2" })).toEqual({
     provider: "openai", apiKey: "k", model: "m", baseUrl: "http://x/v1", usdPerM: [1, 2],
   });
+});
+
+test(".env.example defaults to Gemini when only GEMINI_API_KEY is supplied", () => {
+  const raw = readFileSync(path.resolve(__dirname, "../../.env.example"), "utf8");
+  const env: Record<string, string> = {};
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq > 0) env[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+  }
+  expect(llmFromEnv({ ...env, GEMINI_API_KEY: "k" })).toMatchObject({ provider: "gemini", apiKey: "k" });
 });
 
 test("portableSchema drops Gemini's propertyOrdering at any depth", () => {
