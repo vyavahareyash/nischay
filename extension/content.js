@@ -1104,38 +1104,79 @@
     '[class*="challenge-body" i]',
     '[class*="statement" i]'
   ];
+  var GENERIC_TITLE_SELECTORS = [
+    'h1[class*="problem" i]',
+    '[class*="problem-title" i]',
+    '[class*="question-title" i]',
+    "main h1",
+    "article h1",
+    '[role="main"] h1',
+    'h1[class*="title" i]',
+    "h1"
+  ];
+  var IGNORE_CHROMELESS = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [class*="modal" i], [class*="dialog" i], [class*="popup" i], [class*="drawer" i], [class*="overlay" i], [hidden], [aria-hidden="true"], #nischay-root';
+  var IGNORE_LANDMARK = `${IGNORE_CHROMELESS}, nav, footer, aside`;
+  var STRIP_EMBEDDED = "script, style, noscript, template, select, datalist, textarea, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, #nischay-root";
+  var STRIP_CONTAINER = `nav, header, footer, aside, dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [class*="modal" i], [class*="dialog" i], button, input, ${STRIP_EMBEDDED}`;
   var cleanText = (raw) => (raw ?? "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  var isHidden = (doc, el) => {
+    const win = doc.defaultView;
+    if (!win) return false;
+    for (let cur = el; cur; cur = cur.parentElement) {
+      const cs = win.getComputedStyle(cur);
+      if (cs.display === "none" || cur === el && cs.visibility === "hidden") return true;
+    }
+    return false;
+  };
+  var firstHeading = (doc, selectors, ignoreLandmarks = false) => {
+    const ignore = ignoreLandmarks ? IGNORE_LANDMARK : IGNORE_CHROMELESS;
+    for (const sel of selectors) {
+      for (const el of doc.querySelectorAll(sel)) {
+        if (el.closest(ignore)) continue;
+        if (ignoreLandmarks && el.closest("header") && !el.closest("main, article, [role='main']") && !sel.includes("problem")) continue;
+        if (isHidden(doc, el)) continue;
+        const text = el.textContent?.trim();
+        if (text) return text;
+      }
+    }
+    return "";
+  };
+  var textWithout = (el, stripSelector) => {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll(stripSelector).forEach((n) => n.remove());
+    return cleanText(clone.textContent);
+  };
   var on = (hostname, domain) => hostname === domain || hostname.endsWith(`.${domain}`);
   function readerFor(hostname, doc = document) {
     if (on(hostname, "leetcode.com"))
       return {
-        title: () => doc.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || doc.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
+        title: () => firstHeading(doc, ['[data-e2e-locator="question-title"]']) || doc.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
         statement: () => cleanText(
           doc.querySelector('[data-track-load="description_content"]')?.textContent || doc.querySelector("[data-qd-rendered-description]")?.textContent
         )
       };
     if (on(hostname, "hackerrank.com"))
       return {
-        title: () => doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
+        title: () => firstHeading(doc, [".challenge-page-label", "h1.ui-icon-label", "h1"]) || doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
         statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent)
       };
     if (on(hostname, "codechef.com"))
       return {
-        title: () => doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
+        title: () => firstHeading(doc, ["h1[class*='problem-title']", "h1"]) || doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
         statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent)
       };
     return {
-      title: () => doc.querySelector('h1[class*="problem" i], h1[class*="title" i], [class*="problem-title" i], [class*="question-title" i], main h1, article h1, h1')?.textContent?.trim() || doc.title.replace(/\s*[-|–]\s*[^-|–]+$/, "").trim() || doc.title.trim(),
+      title: () => firstHeading(doc, GENERIC_TITLE_SELECTORS, true) || doc.title.replace(/\s*[-|–]\s*[^-|–]+$/, "").trim() || doc.title.trim(),
       statement: () => {
         for (const sel of GENERIC_STATEMENT_SELECTORS) {
-          const t = cleanText(doc.querySelector(sel)?.textContent);
-          if (t) return t;
+          for (const el of doc.querySelectorAll(sel)) {
+            if (el.closest(IGNORE_LANDMARK) || isHidden(doc, el)) continue;
+            const t = textWithout(el, STRIP_EMBEDDED);
+            if (t) return t;
+          }
         }
         const container = doc.querySelector("main, article, [role='main']") || doc.body;
-        if (!container) return "";
-        const clone = container.cloneNode(true);
-        clone.querySelectorAll("nav, header, footer, aside, script, style, noscript, textarea, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, #nischay-root").forEach((n) => n.remove());
-        return cleanText(clone.textContent);
+        return container ? textWithout(container, STRIP_CONTAINER) : "";
       }
     };
   }
@@ -1239,17 +1280,21 @@
       if (reclampTimer) return;
       reclampTimer = setTimeout(() => {
         reclampTimer = void 0;
-        if (layout.mode === "dock" && !layout.closed) clampPartition(layout.w);
+        if (layout.mode === "dock" && !layout.closed) clampPartition(dockWidth());
       }, 200);
     }, applyLayout = function() {
       const dock = layout.mode === "dock" && !layout.closed;
       panel.hidden = layout.mode === "min" || !!layout.closed;
       pill.hidden = layout.mode !== "min" || !!layout.closed;
       panel.classList.toggle("dock", dock);
-      layout.w = clamp(layout.w, 320, 720);
-      grip.setAttribute("aria-valuenow", String(layout.w));
-      panel.style.width = dock ? `${layout.w}px` : "";
-      const avail = dock ? clampPartition(layout.w) : (restorePartition(), window.innerWidth);
+      layout.w = clamp(layout.w, MIN_DOCK, MAX_DOCK);
+      const { min, max } = dockBounds();
+      const dockW = clamp(layout.w, min, max);
+      grip.setAttribute("aria-valuemin", String(min));
+      grip.setAttribute("aria-valuemax", String(max));
+      grip.setAttribute("aria-valuenow", String(dockW));
+      panel.style.width = dock ? `${dockW}px` : "";
+      const avail = dock ? clampPartition(dockW) : (restorePartition(), window.innerWidth);
       const partitionKey = dock ? `dock:${avail}` : "free";
       if (partitionKey !== lastPartitionKey && (dock || lastPartitionKey)) window.dispatchEvent(new Event("resize"));
       lastPartitionKey = partitionKey;
@@ -1444,6 +1489,11 @@
       if (e.source === window && e.data?.nischay === "pseudocode-failed")
         session.note({ who: "error", text: session.state.ui.editorMissing });
     });
+    const IGNORE_MUTATION = "#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor";
+    const isPageMutation = (m) => {
+      const el = m.target instanceof Element ? m.target : m.target.parentElement;
+      return !el?.closest(IGNORE_MUTATION);
+    };
     let lastTitle = "";
     const checkProblem = () => {
       const title = site.title();
@@ -1454,11 +1504,24 @@
     };
     checkProblem();
     const observer = new MutationObserver((mutations) => {
+      if (!mutations.some(isPageMutation)) return;
       checkProblem();
-      if (layout.mode === "dock" && !layout.closed && mutations.some((m) => !m.target?.closest?.("#nischay-root, .view-lines, .CodeMirror-code, .ace_content")))
-        scheduleReclamp();
+      if (layout.mode === "dock" && !layout.closed) scheduleReclamp();
     });
-    observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+    observer.observe(document.body || document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "style", "hidden"]
+    });
+    const withoutObserving = (fn) => {
+      if (observer.takeRecords().some(isPageMutation)) checkProblem();
+      try {
+        return fn();
+      } finally {
+        observer.takeRecords();
+      }
+    };
     const stop = () => session.micUp();
     mic.addEventListener("pointerdown", () => session.micDown());
     mic.addEventListener("pointerup", stop);
@@ -1489,57 +1552,104 @@
       overflowX: docEl.style.overflowX
     };
     const origBody = document.body ? { width: document.body.style.width, maxWidth: document.body.style.maxWidth, minWidth: document.body.style.minWidth } : null;
+    const INLINE_PROPS = ["max-width", "right", "min-width"];
     const clamped = /* @__PURE__ */ new Map();
     const SKIP_CLAMP = "#nischay-root, pre, code, table, svg, .view-lines, .lines-content, .ace_content, .CodeMirror-code, .cm-content";
+    const setImportant = (el, prop, val) => el.style.setProperty(prop, val, "important");
+    const snapshotInline = (el) => Object.fromEntries(INLINE_PROPS.map((p) => [p, [el.style.getPropertyValue(p), el.style.getPropertyPriority(p)]]));
     const restoreClamped = () => {
       for (const [el, { was, set }] of clamped) {
-        if (el.style.maxWidth === set.maxWidth) el.style.maxWidth = was.maxWidth;
-        if (el.style.right === set.right) el.style.right = was.right;
-        if (el.style.minWidth === set.minWidth) el.style.minWidth = was.minWidth;
+        for (const p of INLINE_PROPS) {
+          if ((set[p][0] !== was[p][0] || set[p][1] !== was[p][1]) && el.style.getPropertyValue(p) === set[p][0]) {
+            el.style.setProperty(p, was[p][0], was[p][1]);
+          }
+        }
       }
       clamped.clear();
     };
-    const clampPartition = (dockW) => {
+    const clampPartition = (dockW) => withoutObserving(() => {
       restoreClamped();
-      const avail = Math.max(0, window.innerWidth - dockW);
-      docEl.style.setProperty("width", `calc(100% - ${dockW}px)`, "important");
-      docEl.style.setProperty("max-width", `calc(100% - ${dockW}px)`, "important");
-      docEl.style.setProperty("min-width", "0", "important");
-      docEl.style.setProperty("overflow-x", "clip", "important");
+      const vw = window.innerWidth;
+      const avail = Math.max(0, vw - dockW);
+      setImportant(docEl, "width", `calc(100% - ${dockW}px)`);
+      setImportant(docEl, "max-width", `calc(100% - ${dockW}px)`);
+      setImportant(docEl, "min-width", "0");
+      setImportant(docEl, "overflow-x", "clip");
       if (document.body) {
-        document.body.style.setProperty("width", "100%", "important");
-        document.body.style.setProperty("max-width", "100%", "important");
-        document.body.style.setProperty("min-width", "0", "important");
+        setImportant(document.body, "width", "100%");
+        setImportant(document.body, "max-width", "100%");
+        setImportant(document.body, "min-width", "0");
       }
       if (!document.body) return avail;
-      const todo = [];
-      for (const node of document.body.querySelectorAll("*")) {
-        const el = node;
-        if (!el.style || el.closest(SKIP_CLAMP)) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0 || r.right <= avail + 1 || r.left >= avail) continue;
-        const cs = getComputedStyle(el);
-        const fixed = cs.position === "fixed";
-        if (!fixed && (cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
-        todo.push({ el, fixed, left: r.left, width: r.width, right: cs.right === "auto" ? NaN : parseFloat(cs.right) || 0 });
-      }
-      for (const { el, fixed, left, width, right } of todo) {
-        const was = { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth };
-        if (fixed && left <= 2 && !isNaN(right)) {
-          el.style.setProperty("right", `${dockW}px`, "important");
-          el.style.setProperty("max-width", `${avail}px`, "important");
-          el.style.setProperty("min-width", "0", "important");
-        } else if (fixed && !isNaN(right) && width < avail) {
-          el.style.setProperty("right", `${right + dockW}px`, "important");
-        } else {
-          el.style.setProperty("max-width", `${Math.max(0, avail - Math.max(0, left))}px`, "important");
-          el.style.setProperty("min-width", "0", "important");
+      const triedRight = /* @__PURE__ */ new Map();
+      const done = /* @__PURE__ */ new Set();
+      for (let pass = 0; pass < 8; pass++) {
+        const todo = [];
+        const passRoots = /* @__PURE__ */ new Set();
+        const hasQueuedAncestor = (el) => {
+          for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+            if (passRoots.has(p)) return true;
+          }
+          return false;
+        };
+        for (const node of document.body.querySelectorAll("*")) {
+          const el = node;
+          if (!el.style || done.has(el) || el.closest(SKIP_CLAMP) || hasQueuedAncestor(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) continue;
+          const prior = triedRight.get(el);
+          if (prior) {
+            done.add(el);
+            if (r.right <= avail + 1) {
+              if (prior.origLeft >= 0 && r.left < 0) {
+                passRoots.add(el);
+                todo.push({ el, kind: "clampMax", left: 0, rightCss: Math.max(0, prior.origRightCss) });
+              }
+              continue;
+            }
+            passRoots.add(el);
+            if (r.left >= avail) {
+              todo.push({ el, kind: "revertRight", left: r.left, rightCss: 0 });
+            } else if (Math.abs(r.right - prior.prevRightRect) < 0.5) {
+              todo.push({ el, kind: "revertRight", left: r.left, rightCss: 0 });
+              todo.push({ el, kind: "clampMax", left: r.left, rightCss: 0 });
+            } else {
+              todo.push({ el, kind: "clampMax", left: r.left, rightCss: Math.max(0, prior.origRightCss) });
+            }
+            continue;
+          }
+          if (r.right <= avail + 1) continue;
+          const cs = getComputedStyle(el);
+          const fixed = cs.position === "fixed";
+          if (!fixed && (r.left >= avail || cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
+          if (fixed && r.left >= vw) continue;
+          passRoots.add(el);
+          const rightCss = cs.right === "auto" ? NaN : parseFloat(cs.right);
+          if (fixed && !isNaN(rightCss)) {
+            triedRight.set(el, { prevRightRect: r.right, origLeft: r.left, origRightCss: rightCss });
+            todo.push({ el, kind: "shiftRight", left: r.left, rightCss });
+          } else {
+            done.add(el);
+            todo.push({ el, kind: "clampMax", left: r.left, rightCss: 0 });
+          }
         }
-        clamped.set(el, { was, set: { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth } });
+        if (!todo.length) break;
+        for (const { el, kind, left, rightCss } of todo) {
+          const was = clamped.get(el)?.was ?? snapshotInline(el);
+          if (kind === "shiftRight") {
+            setImportant(el, "right", `${Math.max(0, rightCss) + dockW}px`);
+          } else if (kind === "revertRight") {
+            el.style.setProperty("right", was.right[0], was.right[1]);
+          } else {
+            setImportant(el, "max-width", `${Math.max(0, avail - Math.max(0, left) - rightCss)}px`);
+            setImportant(el, "min-width", "0");
+          }
+          clamped.set(el, { was, set: snapshotInline(el) });
+        }
       }
       return avail;
-    };
-    const restorePartition = () => {
+    });
+    const restorePartition = () => withoutObserving(() => {
       restoreClamped();
       docEl.style.width = origHtml.width;
       docEl.style.maxWidth = origHtml.maxWidth;
@@ -1550,10 +1660,20 @@
         document.body.style.maxWidth = origBody.maxWidth;
         document.body.style.minWidth = origBody.minWidth;
       }
-    };
+    });
     let reclampTimer;
     let lastPartitionKey = "";
     const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+    const MIN_DOCK = 320;
+    const MAX_DOCK = 720;
+    const dockBounds = () => {
+      const max = Math.max(1, Math.min(MAX_DOCK, Math.floor(window.innerWidth * 0.6)));
+      return { min: Math.min(MIN_DOCK, max), max };
+    };
+    const dockWidth = () => {
+      const { min, max } = dockBounds();
+      return clamp(layout.w, min, max);
+    };
     const pill = $(".pill");
     const grip = $(".grip");
     const setMode = (mode) => {
@@ -1590,12 +1710,16 @@
       },
       (m) => (layout.x = m.clientX - grab.x, layout.y = m.clientY - grab.y)
     );
-    drag(grip, () => true, (m) => layout.w = document.documentElement.clientWidth - m.clientX);
+    drag(grip, () => true, (m) => {
+      const { min, max } = dockBounds();
+      layout.w = clamp(window.innerWidth - m.clientX, min, max);
+    });
     grip.onkeydown = (e) => {
       const step = { ArrowLeft: 16, ArrowRight: -16 }[e.key];
       if (!step) return;
       e.preventDefault();
-      layout.w += step;
+      const { min, max } = dockBounds();
+      layout.w = clamp(dockWidth() + step, min, max);
       applyLayout();
       save();
     };

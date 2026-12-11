@@ -574,3 +574,266 @@ test("main-world: Rust gets // comments, and an editor in an iframe beats a stra
   await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).__edits[0])).toBe("// Problem: Sum\n// 1. Loop\n\n");
   await expect(page.locator("#comment")).toHaveValue("");
 });
+
+test("partition layout (Bug 81): grip resizes accurately in Quirks mode when clientWidth drops to clamped width", async () => {
+  const ctx = await launch();
+  try {
+    // Quirks mode (no <!doctype html>): docEl.clientWidth reflects clamped <html> width (1040), not viewport (1440)
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<html><title>1. Two Sum - LeetCode</title><div data-track-load="description_content">Given an array.</div></html>`,
+      }),
+    );
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    expect(await page.evaluate(() => document.compatMode)).toBe("BackCompat");
+    const panel = page.locator("#nischay-root .panel");
+    const grip = page.locator("#nischay-root").getByRole("separator", { name: "Resize panel" });
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(400);
+    expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(1040);
+    expect(await page.evaluate(() => window.innerWidth)).toBe(1440);
+
+    const g = (await grip.boundingBox())!;
+    await page.mouse.move(g.x + 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(990, g.y + g.height / 2);
+    await page.mouse.up();
+    await expect.poll(async () => Math.round((await panel.boundingBox())!.width)).toBe(450);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("partition layout (Bug 81): fixed FAB, split pane #ed, #left-fixed, #full-banner, and un-clamped #drawer", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>1. Two Sum - LeetCode</title>
+          <style>
+            .ide-fixed { position: fixed; inset: 0; display: flex; }
+            .ide-vw { width: 100vw; display: flex; }
+            .pane { flex: 1; min-width: 0; }
+            #fab { position: fixed; right: 20px; bottom: 20px; width: 200px; height: 40px; }
+            #left-fixed { position: fixed; top: 0; left: 100px; width: 980px; height: 40px; }
+            #full-banner { position: fixed; top: 48px; left: 0; right: 16px; height: 32px; }
+          </style>
+          <div class="ide-fixed"><div class="ide-vw"><div class="pane" data-track-load="description_content">Given an array.</div><div class="pane" id="ed">Editor</div></div></div>
+          <div id="fab">FAB</div>
+          <div id="left-fixed">Left Fixed</div>
+          <div id="full-banner">Banner</div>
+          <div id="drawer" style="position:absolute;top:0;left:1200px;width:200px;height:40px">drawer</div>`,
+      }),
+    );
+
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const root = page.locator("#nischay-root");
+    await expect(root.locator(".panel")).toBeVisible();
+
+    await expect.poll(() => page.locator("#ed").evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(520);
+    await expect.poll(() => page.locator("#ed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1040);
+
+    await expect.poll(() => page.locator("#fab").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1020);
+    expect(await page.locator("#fab").evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(200);
+
+    await expect.poll(() => page.locator("#left-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1040);
+    expect(await page.locator("#left-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().left))).toBe(100);
+
+    await expect.poll(() => page.locator("#full-banner").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1024);
+    expect(await page.locator("#full-banner").evaluate((el) => (el as HTMLElement).style.right)).toBe("416px");
+
+    expect(await page.locator("#drawer").evaluate((el) => (el as HTMLElement).style.maxWidth)).toBe("");
+
+    await root.getByRole("button", { name: "Float as card" }).click();
+    await expect.poll(() => page.locator("#fab").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1420);
+    await expect.poll(() => page.locator("#left-fixed").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1080);
+    await expect.poll(() => page.locator("#full-banner").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(1424);
+    await expect.poll(() => page.locator("#ed").evaluate((el) => Math.round(el.getBoundingClientRect().width))).toBe(720);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("partition layout (Bug 81): caps docked width on narrow viewports without collapsing the page", async () => {
+  const ctx = await launch();
+  try {
+    await mockApi(ctx, RESTATE);
+    await ctx.addInitScript(() => {
+      localStorage.setItem("nischay.layout", JSON.stringify({ mode: "dock", w: 720 }));
+    });
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 600, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root .panel");
+    await expect(panel).toBeVisible();
+
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBeLessThan(600);
+    await expect.poll(() => page.evaluate(() => Math.round(document.documentElement.getBoundingClientRect().width))).toBeGreaterThanOrEqual(200);
+
+    // Widening back to desktop restores the user's saved 720px preference
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect.poll(async () => (await panel.boundingBox())!.width).toBe(720);
+    await expect.poll(() => page.evaluate(() => Math.round(document.documentElement.getBoundingClientRect().width))).toBe(720);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("observer (Bug 76 + Bug 81): reclamps style/class-toggled drawers without self-triggering or reacting to editor cursors", async () => {
+  const ctx = await launch();
+  try {
+    await ctx.route("https://leetcode.com/problems/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><title>1. Two Sum - LeetCode</title>
+          <style>.hidden-drawer { display: none; }</style>
+          <div data-track-load="description_content">Given an array.</div>
+          <div id="wide" style="position:absolute;top:0;left:0;width:1200px;height:20px">wide</div>
+          <div id="drawer" style="display:none;position:fixed;top:30px;left:0;width:1200px;height:30px">drawer</div>
+          <div id="class-drawer" class="hidden-drawer" style="position:absolute;top:70px;left:0;width:1200px;height:30px">class</div>
+          <div class="monaco-editor"><div class="cursors-layer"><div class="cursor"></div></div><div class="view-lines"></div></div>
+          <div class="ace_editor"><div class="ace_layer"><div class="ace_cursor"></div></div></div>
+          <div class="CodeMirror"><div class="CodeMirror-cursors"></div></div>
+          <div class="cm-editor"><div class="cm-scroller"><div class="cm-cursor"></div></div></div>`,
+      }),
+    );
+
+    const page = await ctx.newPage();
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    await expect(page.locator("#nischay-root .panel")).toBeVisible();
+    await expect.poll(() => page.locator("#wide").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBe(800);
+
+    await page.evaluate(() => {
+      (window as any).__wideStyleWrites = 0;
+      new MutationObserver(() => {
+        (window as any).__wideStyleWrites++;
+      }).observe(document.getElementById("wide")!, { attributes: true, attributeFilter: ["style"] });
+    });
+
+    // Editor mutations (Monaco cursors-layer, Ace, CodeMirror 5/6) must not trigger reclamp
+    await page.evaluate(() => {
+      const c = document.querySelector(".monaco-editor .cursors-layer") as HTMLElement;
+      c.style.visibility = "hidden";
+      c.classList.toggle("blink");
+      c.append(document.createElement("span"));
+      (document.querySelector(".ace_editor .ace_layer") as HTMLElement).style.opacity = "0.5";
+      (document.querySelector(".CodeMirror .CodeMirror-cursors") as HTMLElement).style.visibility = "hidden";
+      (document.querySelector(".cm-editor .cm-cursor") as HTMLElement).style.left = "10px";
+    });
+    await page.waitForTimeout(350);
+    expect(await page.evaluate(() => (window as any).__wideStyleWrites)).toBe(0);
+
+    // Style-toggled and class-toggled drawers must be reclamped when revealed
+    await page.evaluate(() => {
+      document.getElementById("drawer")!.style.display = "block";
+      document.getElementById("class-drawer")!.classList.remove("hidden-drawer");
+    });
+    await expect.poll(() => page.locator("#drawer").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(800);
+    await expect.poll(() => page.locator("#class-drawer").evaluate((el) => Math.round(el.getBoundingClientRect().right))).toBeLessThanOrEqual(800);
+
+    // After clampPartition finishes, it must not self-trigger another reclamp loop
+    await page.evaluate(() => {
+      (window as any).__wideStyleWrites = 0;
+    });
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as any).__wideStyleWrites)).toBe(0);
+  } finally {
+    await ctx.close();
+  }
+});
+
+async function openGenericProblem(ctx: BrowserContext, html: string) {
+  const coachCalls: any[] = [];
+  await ctx.route("https://customjudge.example/**", (r) => r.fulfill({ contentType: "text/html", body: html }));
+  const page = await ctx.newPage();
+  await page.exposeFunction("__mockRelay", (msg: any) => {
+    if (msg.type === "transcribe") return { ok: true, status: 200, data: { transcript: "main ek hash map banaunga" } };
+    if (msg.type === "coach") {
+      coachCalls.push(msg.body);
+      return { ok: true, status: 200, data: RESTATE };
+    }
+    return { ok: true, status: 200 };
+  });
+  await page.addInitScript(() => {
+    (window as any).chrome = {
+      runtime: {
+        sendMessage: (msg: any) => (window as any).__mockRelay(msg),
+        onMessage: { addListener() {}, removeListener() {} },
+      },
+    };
+  });
+  await page.goto("https://customjudge.example/problems/array-sum");
+  await page.addScriptTag({ path: path.resolve(__dirname, "../../extension/content.js") });
+  return { page, coachCalls };
+}
+
+test("generic site (Bug 76): modal/title hijack does not reset live session", async () => {
+  const ctx = await launch();
+  try {
+    const { page } = await openGenericProblem(
+      ctx,
+      `<!doctype html><title>Array Sum - CustomJudge</title>
+        <main>
+          <h1>Array Sum</h1>
+          <p>Given an array of integers, return its sum.</p>
+        </main>`,
+    );
+
+    const panel = page.locator("#nischay-root");
+    await expect(panel.locator(".card.nischay h3").first()).toHaveText("Problem: Array Sum");
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+
+    // Injecting modal headings must not hijack site.title() and reset the active session
+    await page.evaluate(() => {
+      const m = document.createElement("h1");
+      m.className = "modal-title";
+      m.textContent = "Sign In";
+      document.body.prepend(m);
+
+      const d = document.createElement("div");
+      d.setAttribute("role", "dialog");
+      d.innerHTML = "<h1>Account Login</h1>";
+      document.body.append(d);
+    });
+    await page.waitForTimeout(300);
+
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await expect(panel.locator(".card.nischay h3").first()).toHaveText("Problem: Array Sum");
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("generic site (Bug 76): statement() excludes <select> options", async () => {
+  const ctx = await launch();
+  try {
+    const { page, coachCalls } = await openGenericProblem(
+      ctx,
+      `<!doctype html><title>Array Sum - CustomJudge</title>
+        <main>
+          <h1>Array Sum</h1>
+          <p>Given an array of integers, return its sum.</p>
+          <select aria-label="Language"><option>Python 3</option><option>C++</option></select>
+          <textarea style="width:400px;height:200px"></textarea>
+        </main>`,
+    );
+
+    await expect(page.locator("#nischay-root .card.nischay h3").first()).toHaveText("Problem: Array Sum");
+    await holdSpace(page);
+
+    await expect(page.locator("#nischay-root").getByText("Maine yeh samjha")).toBeVisible();
+    expect(coachCalls[0].problem.title).toBe("Array Sum");
+    expect(coachCalls[0].problem.statement).toContain("Given an array of integers");
+    expect(coachCalls[0].problem.statement).not.toContain("Python 3");
+    expect(coachCalls[0].problem.statement).not.toContain("C++");
+  } finally {
+    await ctx.close();
+  }
+});

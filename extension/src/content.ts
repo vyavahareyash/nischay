@@ -300,6 +300,12 @@ window.addEventListener("message", (e) => {
     session.note({ who: "error", text: session.state.ui.editorMissing });
 });
 
+const IGNORE_MUTATION = "#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor";
+const isPageMutation = (m: MutationRecord) => {
+  const el = m.target instanceof Element ? m.target : m.target.parentElement;
+  return !el?.closest(IGNORE_MUTATION);
+};
+
 let lastTitle = "";
 const checkProblem = () => {
   const title = site.title(); // cheap: runs on every DOM change, including each editor keystroke
@@ -310,11 +316,25 @@ const checkProblem = () => {
 };
 checkProblem();
 const observer = new MutationObserver((mutations) => {
+  if (!mutations.some(isPageMutation)) return;
   checkProblem();
-  if (layout.mode === "dock" && !layout.closed && mutations.some((m) => !(m.target as Element)?.closest?.("#nischay-root, .view-lines, .CodeMirror-code, .ace_content")))
-    scheduleReclamp();
+  if (layout.mode === "dock" && !layout.closed) scheduleReclamp();
 });
-observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+observer.observe(document.body || document.documentElement, {
+  childList: true,
+  subtree: true,
+  attributes: true,
+  attributeFilter: ["class", "style", "hidden"],
+});
+const withoutObserving = <T>(fn: () => T): T => {
+  // Flush pending page mutations first so checkProblem doesn't drop a title change, then discard our own style writes.
+  if (observer.takeRecords().some(isPageMutation)) checkProblem();
+  try {
+    return fn();
+  } finally {
+    observer.takeRecords();
+  }
+};
 
 const stop = () => session.micUp();
 mic.addEventListener("pointerdown", () => session.micDown());
@@ -351,84 +371,158 @@ const origHtml = {
 const origBody = document.body
   ? { width: document.body.style.width, maxWidth: document.body.style.maxWidth, minWidth: document.body.style.minWidth }
   : null;
-type Inline = { maxWidth: string; right: string; minWidth: string };
+const INLINE_PROPS = ["max-width", "right", "min-width"] as const;
+type Inline = Record<(typeof INLINE_PROPS)[number], [string, string]>;
 const clamped = new Map<HTMLElement, { was: Inline; set: Inline }>();
 const SKIP_CLAMP = "#nischay-root, pre, code, table, svg, .view-lines, .lines-content, .ace_content, .CodeMirror-code, .cm-content";
+const setImportant = (el: HTMLElement, prop: string, val: string) => el.style.setProperty(prop, val, "important");
+const snapshotInline = (el: HTMLElement): Inline =>
+  Object.fromEntries(INLINE_PROPS.map((p) => [p, [el.style.getPropertyValue(p), el.style.getPropertyPriority(p)]])) as Inline;
 const restoreClamped = () => {
   for (const [el, { was, set }] of clamped) {
     // only undo what we wrote: the page may have set its own value since
-    if (el.style.maxWidth === set.maxWidth) el.style.maxWidth = was.maxWidth;
-    if (el.style.right === set.right) el.style.right = was.right;
-    if (el.style.minWidth === set.minWidth) el.style.minWidth = was.minWidth;
+    for (const p of INLINE_PROPS) {
+      if ((set[p][0] !== was[p][0] || set[p][1] !== was[p][1]) && el.style.getPropertyValue(p) === set[p][0]) {
+        el.style.setProperty(p, was[p][0], was[p][1]);
+      }
+    }
   }
   clamped.clear();
 };
-const clampPartition = (dockW: number) => {
-  restoreClamped();
-  const avail = Math.max(0, window.innerWidth - dockW);
-  docEl.style.setProperty("width", `calc(100% - ${dockW}px)`, "important");
-  docEl.style.setProperty("max-width", `calc(100% - ${dockW}px)`, "important");
-  docEl.style.setProperty("min-width", "0", "important");
-  docEl.style.setProperty("overflow-x", "clip", "important");
-  if (document.body) {
-    document.body.style.setProperty("width", "100%", "important");
-    document.body.style.setProperty("max-width", "100%", "important");
-    document.body.style.setProperty("min-width", "0", "important");
-  }
-  if (!document.body) return avail;
-  // Constrain 100vw and position:fixed page shells (e.g. HackerRank/LeetCode IDE views) into the left partition.
-  // Read everything first, then write: interleaving forces a layout per element.
-  const todo: { el: HTMLElement; fixed: boolean; left: number; width: number; right: number }[] = [];
-  for (const node of document.body.querySelectorAll("*")) {
-    const el = node as HTMLElement;
-    if (!el.style || el.closest(SKIP_CLAMP)) continue;
-    const r = el.getBoundingClientRect();
-    // left >= avail: parked off-screen (drawer, menu); squeezing it would leave it empty when it slides in
-    if (r.width === 0 || r.height === 0 || r.right <= avail + 1 || r.left >= avail) continue;
-    const cs = getComputedStyle(el);
-    const fixed = cs.position === "fixed";
-    if (!fixed && (cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
-    todo.push({ el, fixed, left: r.left, width: r.width, right: cs.right === "auto" ? NaN : parseFloat(cs.right) || 0 });
-  }
-  for (const { el, fixed, left, width, right } of todo) {
-    const was = { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth };
-    if (fixed && left <= 2 && !isNaN(right)) {
-      el.style.setProperty("right", `${dockW}px`, "important");
-      el.style.setProperty("max-width", `${avail}px`, "important");
-      el.style.setProperty("min-width", "0", "important");
-    } else if (fixed && !isNaN(right) && width < avail) {
-      el.style.setProperty("right", `${right + dockW}px`, "important");
-    } else {
-      el.style.setProperty("max-width", `${Math.max(0, avail - Math.max(0, left))}px`, "important");
-      el.style.setProperty("min-width", "0", "important");
+const clampPartition = (dockW: number) =>
+  withoutObserving(() => {
+    restoreClamped();
+    const vw = window.innerWidth;
+    const avail = Math.max(0, vw - dockW);
+    setImportant(docEl, "width", `calc(100% - ${dockW}px)`);
+    setImportant(docEl, "max-width", `calc(100% - ${dockW}px)`);
+    setImportant(docEl, "min-width", "0");
+    setImportant(docEl, "overflow-x", "clip");
+    if (document.body) {
+      setImportant(document.body, "width", "100%");
+      setImportant(document.body, "max-width", "100%");
+      setImportant(document.body, "min-width", "0");
     }
-    clamped.set(el, { was, set: { maxWidth: el.style.maxWidth, right: el.style.right, minWidth: el.style.minWidth } });
-  }
-  return avail;
-};
-const restorePartition = () => {
-  restoreClamped();
-  docEl.style.width = origHtml.width;
-  docEl.style.maxWidth = origHtml.maxWidth;
-  docEl.style.minWidth = origHtml.minWidth;
-  docEl.style.overflowX = origHtml.overflowX;
-  if (document.body && origBody) {
-    document.body.style.width = origBody.width;
-    document.body.style.maxWidth = origBody.maxWidth;
-    document.body.style.minWidth = origBody.minWidth;
-  }
-};
+    if (!document.body) return avail;
+
+    // Constrain 100vw and position:fixed page shells into the left partition.
+    // Multiple top-down passes (reads batched before writes in each pass) ensure outer shells shrink
+    // before measuring inner flex/split panes (#ed), and detect over-constrained fixed elements (#left-fixed).
+    const triedRight = new Map<HTMLElement, { prevRightRect: number; origLeft: number; origRightCss: number }>();
+    const done = new Set<HTMLElement>();
+
+    for (let pass = 0; pass < 8; pass++) {
+      type Task = { el: HTMLElement; kind: "shiftRight" | "clampMax" | "revertRight"; left: number; rightCss: number };
+      const todo: Task[] = [];
+      const passRoots = new Set<HTMLElement>();
+      const hasQueuedAncestor = (el: HTMLElement) => {
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          if (passRoots.has(p)) return true;
+        }
+        return false;
+      };
+
+      for (const node of document.body.querySelectorAll("*")) {
+        const el = node as HTMLElement;
+        if (!el.style || done.has(el) || el.closest(SKIP_CLAMP) || hasQueuedAncestor(el)) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) continue;
+
+        const prior = triedRight.get(el);
+        if (prior) {
+          done.add(el);
+          if (r.right <= avail + 1) {
+            // Right-anchored element wider than avail shifted off the left edge: cap width to keep it inside [0..avail].
+            if (prior.origLeft >= 0 && r.left < 0) {
+              passRoots.add(el);
+              todo.push({ el, kind: "clampMax", left: 0, rightCss: Math.max(0, prior.origRightCss) });
+            }
+            continue;
+          }
+          passRoots.add(el);
+          if (r.left >= avail) {
+            // Fixed element pinned off-screen via `left` + `width`: restore `right` and leave it un-squeezed.
+            todo.push({ el, kind: "revertRight", left: r.left, rightCss: 0 });
+          } else if (Math.abs(r.right - prior.prevRightRect) < 0.5) {
+            // `left` + `width` over-constrained `right` so shifting `right` had no effect: revert `right` and clamp width.
+            todo.push({ el, kind: "revertRight", left: r.left, rightCss: 0 });
+            todo.push({ el, kind: "clampMax", left: r.left, rightCss: 0 });
+          } else {
+            todo.push({ el, kind: "clampMax", left: r.left, rightCss: Math.max(0, prior.origRightCss) });
+          }
+          continue;
+        }
+
+        if (r.right <= avail + 1) continue;
+        const cs = getComputedStyle(el);
+        const fixed = cs.position === "fixed";
+        // Non-fixed left >= avail: parked off-screen (drawer, menu); squeezing it would leave it empty when it slides in.
+        if (!fixed && (r.left >= avail || cs.overflowX === "auto" || cs.overflowX === "scroll")) continue;
+        // Fixed elements parked completely past the viewport right edge stay untouched until visible.
+        if (fixed && r.left >= vw) continue;
+
+        passRoots.add(el);
+        const rightCss = cs.right === "auto" ? NaN : parseFloat(cs.right);
+        if (fixed && !isNaN(rightCss)) {
+          triedRight.set(el, { prevRightRect: r.right, origLeft: r.left, origRightCss: rightCss });
+          todo.push({ el, kind: "shiftRight", left: r.left, rightCss });
+        } else {
+          done.add(el);
+          todo.push({ el, kind: "clampMax", left: r.left, rightCss: 0 });
+        }
+      }
+
+      if (!todo.length) break;
+      for (const { el, kind, left, rightCss } of todo) {
+        const was = clamped.get(el)?.was ?? snapshotInline(el);
+        if (kind === "shiftRight") {
+          setImportant(el, "right", `${Math.max(0, rightCss) + dockW}px`);
+        } else if (kind === "revertRight") {
+          el.style.setProperty("right", was.right[0], was.right[1]);
+        } else {
+          setImportant(el, "max-width", `${Math.max(0, avail - Math.max(0, left) - rightCss)}px`);
+          setImportant(el, "min-width", "0");
+        }
+        clamped.set(el, { was, set: snapshotInline(el) });
+      }
+    }
+    return avail;
+  });
+const restorePartition = () =>
+  withoutObserving(() => {
+    restoreClamped();
+    docEl.style.width = origHtml.width;
+    docEl.style.maxWidth = origHtml.maxWidth;
+    docEl.style.minWidth = origHtml.minWidth;
+    docEl.style.overflowX = origHtml.overflowX;
+    if (document.body && origBody) {
+      document.body.style.width = origBody.width;
+      document.body.style.maxWidth = origBody.maxWidth;
+      document.body.style.minWidth = origBody.minWidth;
+    }
+  });
 let reclampTimer: ReturnType<typeof setTimeout> | undefined;
 function scheduleReclamp() {
   // throttled, not debounced: a page that changes its DOM every <200 ms would otherwise never be re-clamped
   if (reclampTimer) return;
   reclampTimer = setTimeout(() => {
     reclampTimer = undefined;
-    if (layout.mode === "dock" && !layout.closed) clampPartition(layout.w);
+    if (layout.mode === "dock" && !layout.closed) clampPartition(dockWidth());
   }, 200);
 }
 let lastPartitionKey = "";
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+const MIN_DOCK = 320;
+const MAX_DOCK = 720;
+const dockBounds = () => {
+  // On narrow viewports, leave at least 40% of the viewport for the page so documentElement never collapses to 0.
+  const max = Math.max(1, Math.min(MAX_DOCK, Math.floor(window.innerWidth * 0.6)));
+  return { min: Math.min(MIN_DOCK, max), max };
+};
+const dockWidth = () => {
+  const { min, max } = dockBounds();
+  return clamp(layout.w, min, max);
+};
 const pill = $<HTMLButtonElement>(".pill");
 const grip = $<HTMLElement>(".grip");
 
@@ -437,10 +531,14 @@ function applyLayout() {
   panel.hidden = layout.mode === "min" || !!layout.closed;
   pill.hidden = layout.mode !== "min" || !!layout.closed;
   panel.classList.toggle("dock", dock);
-  layout.w = clamp(layout.w, 320, 720);
-  grip.setAttribute("aria-valuenow", String(layout.w));
-  panel.style.width = dock ? `${layout.w}px` : "";
-  const avail = dock ? clampPartition(layout.w) : (restorePartition(), window.innerWidth);
+  layout.w = clamp(layout.w, MIN_DOCK, MAX_DOCK);
+  const { min, max } = dockBounds();
+  const dockW = clamp(layout.w, min, max);
+  grip.setAttribute("aria-valuemin", String(min));
+  grip.setAttribute("aria-valuemax", String(max));
+  grip.setAttribute("aria-valuenow", String(dockW));
+  panel.style.width = dock ? `${dockW}px` : "";
+  const avail = dock ? clampPartition(dockW) : (restorePartition(), window.innerWidth);
   const partitionKey = dock ? `dock:${avail}` : "free";
   if (partitionKey !== lastPartitionKey && (dock || lastPartitionKey)) window.dispatchEvent(new Event("resize"));
   lastPartitionKey = partitionKey;
@@ -506,12 +604,16 @@ drag(
   },
   (m) => ((layout.x = m.clientX - grab.x), (layout.y = m.clientY - grab.y)),
 );
-drag(grip, () => true, (m) => (layout.w = document.documentElement.clientWidth - m.clientX));
+drag(grip, () => true, (m) => {
+  const { min, max } = dockBounds();
+  layout.w = clamp(window.innerWidth - m.clientX, min, max);
+});
 grip.onkeydown = (e) => {
   const step = ({ ArrowLeft: 16, ArrowRight: -16 } as Record<string, number>)[e.key];
   if (!step) return;
   e.preventDefault();
-  layout.w += step;
+  const { min, max } = dockBounds();
+  layout.w = clamp(dockWidth() + step, min, max);
   applyLayout();
   save();
 };
