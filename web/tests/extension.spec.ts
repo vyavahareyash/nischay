@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { uiFor } from "../lib/languages";
 import { runPopup } from "../../extension/src/popup";
-import { GENERIC_STATEMENT_SELECTORS, probeCodingPage, readerFor } from "../../extension/src/site";
+import { PROBE_STATEMENT_SELECTORS, probeCodingPage, readerFor } from "../../extension/src/site";
 import { isInjectableUrl, isProblemUrl } from "../../extension/src/urls";
 
 // A steady 440 Hz tone as a 16-bit mono WAV, so the fake mic is reliably "speaking" (Chromium's own
@@ -446,9 +446,13 @@ test("isProblemUrl matches only supported problem pages", () => {
   expect(isProblemUrl("https://leetcode.com/")).toBe(false);
   expect(isProblemUrl("https://leetcode.com/problemset/")).toBe(false);
   expect(isProblemUrl("https://www.hackerrank.com/domains/algorithms")).toBe(false);
+  expect(isProblemUrl("https://www.hackerrank.com/challenges/")).toBe(false);
+  expect(isProblemUrl("https://www.hackerrank.com/contests/w1/challenges/")).toBe(false);
+  expect(isProblemUrl("https://www.codechef.com/problems/")).toBe(false);
   expect(isProblemUrl("https://www.codechef.com/blogs/arrays")).toBe(false);
   expect(isProblemUrl("https://www.geeksforgeeks.org/")).toBe(false);
   expect(isProblemUrl("https://codeforces.com/problemset")).toBe(false);
+  expect(isProblemUrl("https://codeforces.com/contest/1000/problem/")).toBe(false);
   expect(isProblemUrl("https://example.com/")).toBe(false);
   expect(isProblemUrl("chrome://extensions/")).toBe(false);
   expect(isProblemUrl(undefined)).toBe(false);
@@ -462,13 +466,19 @@ test("probeCodingPage detects coding pages and rejects non-coding pages with pla
         const fn = eval(`(${fnSrc})`);
         return fn(selectors, document);
       },
-      { fnSrc: probeCodingPage.toString(), selectors: [...GENERIC_STATEMENT_SELECTORS] },
+      { fnSrc: probeCodingPage.toString(), selectors: [...PROBE_STATEMENT_SELECTORS] },
     );
   };
 
   expect(await probe(`<p>Hello world</p><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
+  expect(await probe(`<p>Comment</p><div contenteditable="true" style="width:400px;height:200px"></div>`)).toBe(false);
+  expect(await probe(`<div class="privacy-statement">We use cookies.</div><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
   expect(await probe(`<div class="problem-statement"></div><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
+  expect(await probe(`<div class="problem-statement">Find sum.</div><textarea readonly style="width:400px;height:200px"></textarea>`)).toBe(false);
+  expect(await probe(`<div class="problem-statement">Find sum.</div><textarea style="width:100px;height:40px"></textarea>`)).toBe(false);
+  expect(await probe(`<div class="monaco-editor" style="display:none;width:400px;height:300px"></div>`)).toBe(false);
   expect(await probe(`<div class="problem-statement">Find the sum.</div><textarea style="width:400px;height:200px"></textarea>`)).toBe(true);
+  expect(await probe(`<div class="problem-statement">Find the sum.</div><div contenteditable="true" style="width:400px;height:200px"></div>`)).toBe(true);
   expect(await probe(`<div class="monaco-editor" style="width:400px;height:300px"></div>`)).toBe(true);
   expect(await probe(`<iframe srcdoc="<div class='cm-editor' style='width:300px;height:200px'></div>"></iframe>`)).toBe(true);
 });
@@ -476,7 +486,13 @@ test("probeCodingPage detects coding pages and rejects non-coding pages with pla
 test("clicking extension on non-coding pages opens quick-links popup; coding pages inject/toggle directly", async () => {
   const ctx = await launch();
   try {
-    await ctx.route("https://example.com/**", (r) =>
+    await ctx.route("https://example.com/privacy", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>Privacy</title><div class='privacy-statement'>Cookies</div><textarea style='width:400px;height:200px'></textarea>",
+      }),
+    );
+    await ctx.route("https://example.com/", (r) =>
       r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title><textarea style='width:400px;height:200px'></textarea>" }),
     );
     await ctx.route("https://leetcode.com/problemset/**", (r) =>
@@ -536,7 +552,7 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
     };
 
     // Non-coding pages: popup stays open with links; nothing injected
-    for (const url of ["https://example.com/", "https://leetcode.com/problemset/"]) {
+    for (const url of ["https://example.com/", "https://example.com/privacy", "https://leetcode.com/problemset/"]) {
       const page = await ctx.newPage();
       await page.goto(url);
       const r = await runAgainstPage(page, url);
@@ -548,12 +564,35 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
       await page.close();
     }
 
-    // Restricted URL: popup stays open without scripting
-    const restricted = await runAgainstPage(null, "chrome://extensions/");
-    expect(restricted.result).toBe("popup");
-    expect(restricted.bodyHidden).toBe(false);
-    expect(restricted.probed).toBe(false);
-    expect(restricted.injectedFiles).toEqual([]);
+    // Restricted URLs & scripting failure: popup stays open without injecting
+    for (const url of ["chrome://extensions/", "https://chromewebstore.google.com/"]) {
+      const restricted = await runAgainstPage(null, url);
+      expect(restricted.result).toBe("popup");
+      expect(restricted.bodyHidden).toBe(false);
+      expect(restricted.probed).toBe(false);
+      expect(restricted.injectedFiles).toEqual([]);
+    }
+
+    let failHidden = true;
+    let failClosed = false;
+    const failedProbe = await runPopup({
+      queryActiveTab: async () => ({ id: 1, url: "https://example.com/" }),
+      sendMessage: async () => {
+        throw new Error("no listener");
+      },
+      executeScript: async () => {
+        throw new Error("Cannot access contents of url");
+      },
+      showPopup: () => {
+        failHidden = false;
+      },
+      closePopup: () => {
+        failClosed = true;
+      },
+    });
+    expect(failedProbe).toBe("popup");
+    expect(failHidden).toBe(false);
+    expect(failClosed).toBe(false);
 
     // Unlisted third-party coding page: DOM probe succeeds and injects panel
     const custom = await ctx.newPage();
@@ -592,6 +631,8 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
       "href",
       "https://www.hackerrank.com/domains/algorithms",
     );
+    await expect(popup.getByRole("link", { name: /CodeChef/i }).first()).toHaveAttribute("href", "https://www.codechef.com/practice");
+    await expect(popup.getByRole("link", { name: /Web Demo/i }).first()).toHaveAttribute("href", "https://nischay-sage.vercel.app");
     await popup.close();
 
     const leetcode = await ctx.newPage();
