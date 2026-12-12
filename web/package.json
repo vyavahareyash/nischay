@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "test": "playwright test",
-    "build:extension": "esbuild ../extension/src/content.ts ../extension/src/background.ts ../extension/src/popup.ts --bundle --format=iife --target=chrome120 --outdir=../extension --define:API_BASE='\"https://nischay-sage.vercel.app\"'",
+    "build:extension": "esbuild ../extension/src/content.ts ../extension/src/background.ts ../extension/src/popup.ts --bundle --format=iife --target=chrome120 --outdir=../extension --define:API_BASE='\"https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com\"'",
     "brand": "node scripts/brand.mjs",
     "compare:stt": "esbuild scripts/compare-stt.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.compare-stt.mjs --log-level=warning && node --env-file=../.env scripts/.compare-stt.mjs",
     "latency": "esbuild scripts/latency.mts --bundle --platform=node --format=esm --packages=external --outfile=scripts/.latency.mjs --log-level=warning && node --env-file=../.env scripts/.latency.mjs",

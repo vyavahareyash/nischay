@@ -583,7 +583,7 @@
       await chrome.storage.local.set({ accessCode: code });
       return { ok: true, status: 200 };
     }
-    const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId(), ...accessCode && { "X-Nischay-Code": accessCode } });
+    const api = fetchApi("https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com", { "X-Nischay-Install": await installId(), ...accessCode && { "X-Nischay-Code": accessCode } });
     if (msg.type === "coach")
       return api.coach(msg.body, (text) => tab !== void 0 && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {
       }));

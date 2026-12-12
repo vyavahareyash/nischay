@@ -74,7 +74,7 @@ const launch = async ({ accessCode = "test-code" as string | null } = {}) => {
   return ctx;
 };
 
-const API = "https://nischay-sage.vercel.app";
+const API = "https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com";
 
 // A Restatement: message is the spoken Restatement, already ending with the confirmation question
 const RESTATE = {
