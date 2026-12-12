@@ -580,6 +580,11 @@
     if (msg.type === "setCode") {
       const code = typeof msg.code === "string" ? msg.code.trim() : "";
       if (!code) return { ok: false, status: 400, data: { error: "empty code" } };
+      const { status } = await fetch(`${"https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com"}/api/transcribe`, {
+        method: "POST",
+        headers: { "X-Nischay-Install": await installId(), "X-Nischay-Code": code }
+      });
+      if (status === 401 || status === 429 || status >= 500) return { ok: false, status };
       await chrome.storage.local.set({ accessCode: code });
       return { ok: true, status: 200 };
     }

@@ -10,7 +10,7 @@ type Reply = { ok: boolean; status: number; data?: any; audio?: string };
 let askForCode = () => {}; // set once the panel exists
 // Any 401 means the saved Access Code was changed or revoked (ADR 0016): ask for a new one
 const send = (msg: object): Promise<Reply> =>
-  chrome.runtime.sendMessage(msg).then((r: Reply) => (r?.status === 401 && askForCode(), r));
+  chrome.runtime.sendMessage(msg).then((r: Reply) => (r?.status === 401 && (msg as { type?: string }).type !== "setCode" && askForCode(), r));
 
 const toDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -161,6 +161,10 @@ root.innerHTML = `
   .gate input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px;
     background: var(--raised); color: var(--t1); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .gate button { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--prim); color: var(--on-prim); font-weight: 500; }
+  .gate button:disabled { opacity: .6; cursor: wait; }
+  .gate .cancel { border: 1px solid var(--line2); background: transparent; color: var(--t1); font-weight: 400; }
+  .gate .gate-error { padding: 8px 12px; border-radius: 8px; background: var(--err); color: var(--t1); }
+  .link { margin-left: auto; border: 0; background: none; padding: 0; color: var(--t2); font-size: 13px; text-decoration: underline; }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuemin="320" aria-valuemax="720" tabindex="0"></div>
@@ -174,9 +178,10 @@ root.innerHTML = `
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label></div>
+  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label><button type="button" class="link" id="change-code">Change Access Code</button></div>
   <form class="gate" hidden><label for="code">Access Code</label><p>Enter the Access Code you were given to start practising.</p>
-    <span><input id="code" autocomplete="off" spellcheck="false"><button>Save</button></span></form>
+    <span><input id="code" autocomplete="off" spellcheck="false"><button>Save</button><button type="button" class="cancel" hidden>Cancel</button></span>
+    <p class="gate-error" role="alert" hidden></p></form>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
@@ -538,19 +543,34 @@ render(session.state);
 // ---- Access Code (ADR 0016): asked for on first open and after a 401, then kept by the worker
 const gate = $<HTMLFormElement>(".gate");
 const codeField = $<HTMLInputElement>("#code");
-const lock = (locked: boolean) => {
+const saveButton = $<HTMLButtonElement>(".gate button");
+const cancelButton = $<HTMLButtonElement>(".gate .cancel");
+const codeError = $<HTMLElement>(".gate-error");
+const CODE_ERRORS: Record<number, string> = {
+  401: "That code didn't work. Check it and try again.",
+  429: "Too many tries. Please wait a minute, then try again.",
+};
+// cancellable: opened from Settings while a working code is saved, so the Student can keep it
+const lock = (locked: boolean, cancellable = false) => {
   panel.classList.toggle("locked", locked);
   gate.hidden = !locked;
+  cancelButton.hidden = !cancellable;
+  codeError.hidden = true;
+  codeField.value = "";
+  if (!locked) codeField.blur(); // else Space still counts as typing in the hidden field, and the mic won't start
 };
 askForCode = () => lock(true);
+$<HTMLButtonElement>("#change-code").onclick = () => (lock(true, true), codeField.focus());
+cancelButton.onclick = () => lock(false);
 gate.onsubmit = async (e) => {
   e.preventDefault();
   if (!codeField.value.trim()) return codeField.focus();
-  const r = await send({ type: "setCode", code: codeField.value });
-  if (!r.ok) return;
-  codeField.value = "";
-  codeField.blur(); // else Space still counts as typing in the hidden field, and the mic won't start
-  lock(false);
+  saveButton.disabled = true;
+  const r = await send({ type: "setCode", code: codeField.value }).catch(() => ({ ok: false, status: 0 }) as Reply);
+  saveButton.disabled = false;
+  if (r.ok) return lock(false);
+  codeError.textContent = CODE_ERRORS[r.status] ?? "Couldn't check the code right now. Please try again.";
+  codeError.hidden = false;
 };
 send({ type: "code" }).then((r) => lock(!r?.data?.saved), () => {});
 send({ type: "ready" }).catch(() => {});
