@@ -17,7 +17,7 @@ export const PROBE_STATEMENT_SELECTORS = [
 export const GENERIC_STATEMENT_SELECTORS = [...PROBE_STATEMENT_SELECTORS, '[class*="statement" i]'] as const;
 
 // Secondary DOM fallback for unlisted coding platforms. Kept free of module-level references
-// so chrome.scripting.executeScript({ func: probeCodingPage, args: [GENERIC_STATEMENT_SELECTORS] }) can serialize it.
+// so chrome.scripting.executeScript({ func: probeCodingPage, args: [[...PROBE_STATEMENT_SELECTORS]] }) can serialize it.
 export function probeCodingPage(statementSelectors: readonly string[], doc?: Document): boolean {
   const root = doc ?? document;
   const docs: Document[] = [root];
@@ -29,6 +29,9 @@ export function probeCodingPage(statementSelectors: readonly string[], doc?: Doc
 
   for (const d of docs) {
     const hasEditor = [...d.querySelectorAll(".monaco-editor, .ace_editor, .CodeMirror, .cm-editor")].some((el) => {
+      if (el.getAttribute("aria-readonly") === "true") return false;
+      if (el.classList.contains("CodeMirror-readonly") || el.classList.contains("ace_readOnly")) return false;
+      if (el.querySelector('[aria-readonly="true"], .cm-content[contenteditable="false" i], textarea[readonly]')) return false;
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     });
@@ -36,12 +39,18 @@ export function probeCodingPage(statementSelectors: readonly string[], doc?: Doc
   }
 
   const hasStatement = docs.some((d) =>
-    statementSelectors.some((sel) => (d.querySelector(sel)?.textContent ?? "").trim().length > 0),
+    statementSelectors.some((sel) =>
+      [...d.querySelectorAll(sel)].some((el) => {
+        if ((el.textContent ?? "").trim().length === 0) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      }),
+    ),
   );
   if (!hasStatement) return false;
 
   return docs.some((d) =>
-    [...d.querySelectorAll("textarea, [contenteditable='true']")].some((el) => {
+    [...d.querySelectorAll("textarea, [contenteditable]:not([contenteditable='false' i])")].some((el) => {
       if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
       if ("readOnly" in el && (el as HTMLTextAreaElement).readOnly) return false;
       if ("disabled" in el && (el as HTMLTextAreaElement).disabled) return false;

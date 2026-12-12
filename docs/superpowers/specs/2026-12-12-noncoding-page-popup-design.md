@@ -4,7 +4,7 @@ Date: 2026-12-12. Status: approved.
 
 ## Why
 
-Clicking the Nischay toolbar icon currently injects the voice coach panel on any `http:`/`https:` page (via `isInjectableUrl`), so the quick-links popup (`extension/popup.html` with links to LeetCode, HackerRank, CodeChef, and the Web Demo) never appears on non-coding websites.
+Clicking the Nischay toolbar icon currently injects the voice coach panel on any `http:`/`https:` page (via `isInjectableUrl`), so the quick-links popup (`extension/popup.html` with links to LeetCode, HackerRank, and CodeChef) never appears on non-coding websites.
 
 ## Goals / Non-goals / Anti-goals
 
@@ -23,6 +23,6 @@ Clicking the Nischay toolbar icon currently injects the voice coach panel on any
 - In `extension/src/popup.ts`, if `tab` already has the panel mounted (`chrome.tabs.sendMessage(tab.id, { type: "toggle" })` succeeds), toggle and close the popup.
 - Otherwise, if `isInjectableUrl(tab.url)`:
   - Launch (`main-world.js` + `content.js` + `{ type: "open" }` + `window.close()`) when `isProblemUrl(tab.url)` is `true` (primary domain/URL check), **or** when a lightweight DOM probe (`probeCodingPage` in `extension/src/site.ts`, executed via `chrome.scripting.executeScript`) returns `true` (secondary fallback).
-  - `isCodingPage(doc)` returns `true` when the page (or a same-origin `iframe`) has a visible code editor (`.monaco-editor`, `.ace_editor`, `.CodeMirror`, `.cm-editor`) **or** has a problem-statement element (reusing `GENERIC_STATEMENT_SELECTORS` from `extension/src/site.ts`) alongside an editable large `<textarea>` / `[contenteditable="true"]` (matching `main-world.js`'s `150x80` minimum size).
+  - `probeCodingPage(statementSelectors, doc?)` returns `true` when the page (or a same-origin `iframe`) has a visible, editable code editor (`.monaco-editor`, `.ace_editor`, `.CodeMirror`, `.cm-editor`) **or** has a visible problem-statement element (matching `PROBE_STATEMENT_SELECTORS` from `extension/src/site.ts`) alongside an editable large `<textarea>` / `[contenteditable]:not([contenteditable='false' i])` (matching `main-world.js`'s `150x80` minimum size).
 - On non-coding pages (probe returns `false`) or non-injectable pages, leave `popup.html` open by setting `document.body.hidden = false`.
 - Update `web/tests/extension.spec.ts` to verify `popup.html` stays visible on non-coding pages (e.g. `example.com`, `leetcode.com/problemset/`) and still injects on third-party coding pages.

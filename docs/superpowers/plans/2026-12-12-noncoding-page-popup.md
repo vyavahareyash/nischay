@@ -2,13 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Show `extension/popup.html` (with quick links to LeetCode, HackerRank, CodeChef, and the Web Demo) whenever the user clicks the extension icon on a non-coding page, while preserving panel launch/toggle on supported and third-party coding pages.
+**Goal:** Show `extension/popup.html` (with quick links to LeetCode, HackerRank, and CodeChef) whenever the user clicks the extension icon on a non-coding page, while preserving panel launch/toggle on supported and third-party coding pages.
 
 **Architecture:** Keep `isProblemUrl` in `extension/src/urls.ts` as the fast path for supported problem URLs, and add a self-contained `probeCodingPage(statementSelectors, doc?)` helper in `extension/src/site.ts` that `extension/src/popup.ts` executes in the active tab via `chrome.scripting.executeScript`. If neither `isProblemUrl` nor `probeCodingPage` identifies a coding page (or the URL is not injectable), `popup.ts` leaves `popup.html` visible instead of injecting `content.js`.
 
 **Tech Stack:** TypeScript, Chrome Extensions MV3 (`chrome.tabs`, `chrome.scripting`), esbuild (`npm run build:extension`), Playwright (`@playwright/test`).
 
-**Spec:** [2026-12-12-noncoding-page-popup-design.md](file:///Users/prime/Documents/Projects/nischay/docs/superpowers/specs/2026-12-12-noncoding-page-popup-design.md)
+**Spec:** [2026-12-12-noncoding-page-popup-design.md](../specs/2026-12-12-noncoding-page-popup-design.md)
 
 ## Global Constraints
 
@@ -35,10 +35,10 @@
 - Test: `web/tests/extension.spec.ts`
 
 **Interfaces:**
-- Consumes: `GENERIC_STATEMENT_SELECTORS` in `extension/src/site.ts`
+- Consumes: `PROBE_STATEMENT_SELECTORS` in `extension/src/site.ts`
 - Produces:
   - `export function isProblemUrl(url?: string): boolean` in `extension/src/urls.ts`
-  - `export const GENERIC_STATEMENT_SELECTORS: readonly string[]` in `extension/src/site.ts`
+  - `export const PROBE_STATEMENT_SELECTORS: readonly string[]` in `extension/src/site.ts`
   - `export function probeCodingPage(statementSelectors: readonly string[], doc?: Document): boolean` in `extension/src/site.ts`
 
 - [ ] **Step 1: Write the failing tests in `web/tests/extension.spec.ts`**
@@ -54,7 +54,7 @@ test("probeCodingPage detects coding pages and rejects non-coding pages with pla
         const fn = eval(`(${fnSrc})`);
         return fn(selectors, document);
       },
-      { fnSrc: probeCodingPage.toString(), selectors: [...GENERIC_STATEMENT_SELECTORS] },
+      { fnSrc: probeCodingPage.toString(), selectors: [...PROBE_STATEMENT_SELECTORS] },
     );
   };
 
@@ -77,8 +77,8 @@ Expected: FAIL (new platform URLs return false and `probeCodingPage` / `GENERIC_
 In `extension/src/urls.ts`, extend `isProblemUrl` to also match problem URLs on GeeksforGeeks (`/problems/[^/]+`), Codeforces (`/(problemset/problem|contest/[^/]+/problem|gym/[^/]+/problem)/`), AtCoder (`/contests/[^/]+/tasks/[^/]+`), NeetCode (`/problems/[^/]+`), and InterviewBit (`/problems/[^/]+`), while keeping homepages and list pages `false`.
 
 In `extension/src/site.ts`:
-- Export `GENERIC_STATEMENT_SELECTORS` (`export const GENERIC_STATEMENT_SELECTORS = [...] as const;`).
-- Export `probeCodingPage(statementSelectors: readonly string[], doc?: Document): boolean` with **zero** references to module-level helpers or constants (so `chrome.scripting.executeScript({ func: probeCodingPage, args: [GENERIC_STATEMENT_SELECTORS] })` can serialize it directly):
+- Export `PROBE_STATEMENT_SELECTORS` (`export const PROBE_STATEMENT_SELECTORS = [...] as const;`).
+- Export `probeCodingPage(statementSelectors: readonly string[], doc?: Document): boolean` with **zero** references to module-level helpers or constants (so `chrome.scripting.executeScript({ func: probeCodingPage, args: [[...PROBE_STATEMENT_SELECTORS]] })` can serialize it directly):
   - Collect `(doc ?? document)` plus any accessible same-origin `iframe.contentDocument`s.
   - Return `true` if any collected document has a visible dedicated code editor (`.monaco-editor, .ace_editor, .CodeMirror, .cm-editor` with `getBoundingClientRect()` `width > 0 && height > 0`).
   - Otherwise, check whether any collected document has both: (a) a problem-statement element matching one of `statementSelectors` with non-empty trimmed `textContent`, and (b) an editable visible `textarea, [contenteditable='true']` (excluding `#nischay-root` and editor widgets, not `readOnly`/`disabled`, `width >= 150 && height >= 80`).
@@ -108,7 +108,7 @@ git commit -m "feat: extend coding problem URL check and add DOM probe"
 **Interfaces:**
 - Consumes:
   - `isInjectableUrl`, `isProblemUrl` from `./urls`
-  - `GENERIC_STATEMENT_SELECTORS`, `probeCodingPage` from `./site`
+  - `PROBE_STATEMENT_SELECTORS`, `probeCodingPage` from `./site`
 - Produces: Updated `extension/src/popup.ts` and compiled `extension/popup.js`.
 
 - [ ] **Step 1: Update `web/tests/extension.spec.ts` to test real `popup.html` execution on non-coding vs coding tabs**
@@ -127,11 +127,11 @@ Expected: FAIL because `popup.ts` currently injects `#nischay-root` on every `is
 - [ ] **Step 3: Update `extension/src/popup.ts` and rebuild `extension/popup.js`**
 
 In `extension/src/popup.ts`:
-- Import `{ isInjectableUrl, isProblemUrl } from "./urls"` and `{ GENERIC_STATEMENT_SELECTORS, probeCodingPage } from "./site"`.
+- Import `{ isInjectableUrl, isProblemUrl } from "./urls"` and `{ PROBE_STATEMENT_SELECTORS, probeCodingPage } from "./site"`.
 - If `tab?.id !== undefined && isInjectableUrl(tab.url)`:
   1. Try `chrome.tabs.sendMessage(tab.id, { type: "toggle" })`; if it succeeds, `window.close(); return;`.
   2. Otherwise, check `let coding = isProblemUrl(tab.url);`.
-  3. If `!coding`, run `chrome.scripting.executeScript({ target: { tabId: tab.id }, func: probeCodingPage, args: [GENERIC_STATEMENT_SELECTORS] })` and set `coding = Boolean(results?.[0]?.result)`.
+  3. If `!coding`, run `chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: probeCodingPage, args: [[...PROBE_STATEMENT_SELECTORS]] })` and set `coding = results?.some((r) => Boolean(r?.result)) ?? false`.
   4. Only if `coding`: inject `main-world.js` (`world: "MAIN"`), inject `content.js`, send `{ type: "open" }`, and `window.close(); return;`.
 - Otherwise, fall through to `document.body.hidden = false;`.
 

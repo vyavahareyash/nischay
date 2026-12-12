@@ -7,7 +7,7 @@ export type PopupDeps = {
   queryActiveTab: () => Promise<{ id?: number; url?: string } | undefined>;
   sendMessage: (tabId: number, msg: { type: string }) => Promise<unknown>;
   executeScript: (opts: {
-    target: { tabId: number };
+    target: { tabId: number; allFrames?: boolean };
     files?: string[];
     world?: "MAIN";
     func?: (...args: any[]) => unknown;
@@ -42,11 +42,11 @@ export async function runPopup(deps: PopupDeps = defaultDeps()): Promise<"toggle
           let coding = isProblemUrl(tab.url);
           if (!coding) {
             const res = await deps.executeScript({
-              target: { tabId: tab.id },
+              target: { tabId: tab.id, allFrames: true },
               func: probeCodingPage,
               args: [[...PROBE_STATEMENT_SELECTORS]],
             });
-            coding = Boolean(res?.[0]?.result);
+            coding = res?.some((r) => Boolean(r?.result)) ?? false;
           }
           if (coding) {
             await deps.executeScript({ target: { tabId: tab.id }, files: ["main-world.js"], world: "MAIN" });

@@ -474,11 +474,19 @@ test("probeCodingPage detects coding pages and rejects non-coding pages with pla
   expect(await probe(`<p>Comment</p><div contenteditable="true" style="width:400px;height:200px"></div>`)).toBe(false);
   expect(await probe(`<div class="privacy-statement">We use cookies.</div><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
   expect(await probe(`<div class="problem-statement"></div><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
+  expect(await probe(`<div class="problem-statement" hidden>Find sum.</div><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
   expect(await probe(`<div class="problem-statement">Find sum.</div><textarea readonly style="width:400px;height:200px"></textarea>`)).toBe(false);
   expect(await probe(`<div class="problem-statement">Find sum.</div><textarea style="width:100px;height:40px"></textarea>`)).toBe(false);
   expect(await probe(`<div class="monaco-editor" style="display:none;width:400px;height:300px"></div>`)).toBe(false);
+  expect(await probe(`<div class="monaco-editor" aria-readonly="true" style="width:400px;height:300px"></div>`)).toBe(false);
+  expect(await probe(`<div class="monaco-editor" style="width:400px;height:300px"><textarea class="inputarea" readonly></textarea></div>`)).toBe(false);
+  expect(await probe(`<div class="cm-editor" style="width:300px;height:200px"><div class="cm-content" contenteditable="false"></div></div>`)).toBe(false);
+  expect(await probe(`<div class="ace_editor ace_readOnly" style="width:300px;height:200px"></div>`)).toBe(false);
+  expect(await probe(`<div class="CodeMirror CodeMirror-readonly" style="width:300px;height:200px"></div>`)).toBe(false);
   expect(await probe(`<div class="problem-statement">Find the sum.</div><textarea style="width:400px;height:200px"></textarea>`)).toBe(true);
   expect(await probe(`<div class="problem-statement">Find the sum.</div><div contenteditable="true" style="width:400px;height:200px"></div>`)).toBe(true);
+  expect(await probe(`<div class="problem-statement">Find the sum.</div><div contenteditable="" style="width:400px;height:200px"></div>`)).toBe(true);
+  expect(await probe(`<div class="problem-statement">Find the sum.</div><div contenteditable="plaintext-only" style="width:400px;height:200px"></div>`)).toBe(true);
   expect(await probe(`<div class="monaco-editor" style="width:400px;height:300px"></div>`)).toBe(true);
   expect(await probe(`<iframe srcdoc="<div class='cm-editor' style='width:300px;height:200px'></div>"></iframe>`)).toBe(true);
 });
@@ -555,6 +563,15 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
     for (const url of ["https://example.com/", "https://example.com/privacy", "https://leetcode.com/problemset/"]) {
       const page = await ctx.newPage();
       await page.goto(url);
+      await expect
+        .poll(() =>
+          worker.evaluate(async () => {
+            const c = (globalThis as any).chrome;
+            const [tab] = await c.tabs.query({ active: true, currentWindow: true });
+            return c.action.getPopup({ tabId: tab.id });
+          }),
+        )
+        .toMatch(/popup\.html$/);
       const r = await runAgainstPage(page, url);
       expect(r.result).toBe("popup");
       expect(r.bodyHidden).toBe(false);
@@ -563,6 +580,46 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
       expect(r.probed).toBe(true);
       await page.close();
     }
+
+    // Real built extension/popup.js via chrome.scripting against real tabs:
+    // example.com keeps popup.html visible with no #nischay-root; a coding page on a permitted host
+    // (API origin, since Playwright cannot click the toolbar icon to grant activeTab) probes via
+    // chrome.scripting.executeScript and injects #nischay-root.
+    await ctx.route(`${API}/solve`, (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>Sum</title><div class='problem-statement'>Find sum.</div><textarea style='width:400px;height:200px'></textarea>",
+      }),
+    );
+    const openRealPopupFor = async (targetUrl: string) => {
+      const popupPage = await ctx.newPage();
+      await popupPage.addInitScript((url) => {
+        const origQuery = (globalThis as any).chrome?.tabs?.query;
+        if (origQuery) {
+          (globalThis as any).chrome.tabs.query = async (info: any) => {
+            const tabs = await origQuery.call((globalThis as any).chrome.tabs, { url });
+            return tabs.length ? tabs : origQuery.call((globalThis as any).chrome.tabs, info);
+          };
+        }
+      }, targetUrl);
+      await popupPage.goto(`${extOrigin}/popup.html`);
+      return popupPage;
+    };
+
+    const realExample = await ctx.newPage();
+    await realExample.goto("https://example.com/");
+    const examplePopup = await openRealPopupFor("https://example.com/");
+    await expect(examplePopup.getByRole("heading", { name: "Nischay" })).toBeVisible();
+    await expect(realExample.locator("#nischay-root")).toHaveCount(0);
+    await examplePopup.close();
+    await realExample.close();
+
+    const realCoding = await ctx.newPage();
+    await realCoding.goto(`${API}/solve`);
+    const codingPopup = await openRealPopupFor(`${API}/solve`);
+    await expect(realCoding.locator("#nischay-root .panel")).toBeVisible();
+    await codingPopup.close().catch(() => {});
+    await realCoding.close();
 
     // Restricted URLs & scripting failure: popup stays open without injecting
     for (const url of ["chrome://extensions/", "https://chromewebstore.google.com/"]) {
@@ -621,7 +678,7 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
     expect(toggled.messages).toEqual(["toggle"]);
     expect(toggled.closed).toBe(true);
 
-    // Quick-links popup HTML renders LeetCode, HackerRank, CodeChef, and Web Demo links
+    // Quick-links popup HTML renders LeetCode, HackerRank, and CodeChef links
     const popup = await ctx.newPage();
     await popup.goto(`${extOrigin}/popup.html`);
     await expect(popup.getByRole("heading", { name: "Nischay" })).toBeVisible();
@@ -632,7 +689,6 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
       "https://www.hackerrank.com/domains/algorithms",
     );
     await expect(popup.getByRole("link", { name: /CodeChef/i }).first()).toHaveAttribute("href", "https://www.codechef.com/practice");
-    await expect(popup.getByRole("link", { name: /Web Demo/i }).first()).toHaveAttribute("href", "https://nischay-sage.vercel.app");
     await popup.close();
 
     const leetcode = await ctx.newPage();

@@ -25,17 +25,26 @@
     }
     for (const d of docs) {
       const hasEditor = [...d.querySelectorAll(".monaco-editor, .ace_editor, .CodeMirror, .cm-editor")].some((el) => {
+        if (el.getAttribute("aria-readonly") === "true") return false;
+        if (el.classList.contains("CodeMirror-readonly") || el.classList.contains("ace_readOnly")) return false;
+        if (el.querySelector('[aria-readonly="true"], .cm-content[contenteditable="false" i], textarea[readonly]')) return false;
         const r = el.getBoundingClientRect();
         return r.width > 0 && r.height > 0;
       });
       if (hasEditor) return true;
     }
     const hasStatement = docs.some(
-      (d) => statementSelectors.some((sel) => (d.querySelector(sel)?.textContent ?? "").trim().length > 0)
+      (d) => statementSelectors.some(
+        (sel) => [...d.querySelectorAll(sel)].some((el) => {
+          if ((el.textContent ?? "").trim().length === 0) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        })
+      )
     );
     if (!hasStatement) return false;
     return docs.some(
-      (d) => [...d.querySelectorAll("textarea, [contenteditable='true']")].some((el) => {
+      (d) => [...d.querySelectorAll("textarea, [contenteditable]:not([contenteditable='false' i])")].some((el) => {
         if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
         if ("readOnly" in el && el.readOnly) return false;
         if ("disabled" in el && el.disabled) return false;
@@ -106,11 +115,11 @@
             let coding = isProblemUrl(tab.url);
             if (!coding) {
               const res = await deps.executeScript({
-                target: { tabId: tab.id },
+                target: { tabId: tab.id, allFrames: true },
                 func: probeCodingPage,
                 args: [[...PROBE_STATEMENT_SELECTORS]]
               });
-              coding = Boolean(res?.[0]?.result);
+              coding = res?.some((r) => Boolean(r?.result)) ?? false;
             }
             if (coding) {
               await deps.executeScript({ target: { tabId: tab.id }, files: ["main-world.js"], world: "MAIN" });
