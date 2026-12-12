@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { uiFor } from "../lib/languages";
+import { runPopup } from "../../extension/src/popup";
 import { GENERIC_STATEMENT_SELECTORS, probeCodingPage, readerFor } from "../../extension/src/site";
 import { isInjectableUrl, isProblemUrl } from "../../extension/src/urls";
 
@@ -472,28 +473,125 @@ test("probeCodingPage detects coding pages and rejects non-coding pages with pla
   expect(await probe(`<iframe srcdoc="<div class='cm-editor' style='width:300px;height:200px'></div>"></iframe>`)).toBe(true);
 });
 
-test("clicking extension on a non-problem page opens the quick-links popup; problem pages clear it and toggle directly", async () => {
+test("clicking extension on non-coding pages opens quick-links popup; coding pages inject/toggle directly", async () => {
   const ctx = await launch();
   try {
-    await ctx.route("https://example.com/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title>" }));
+    await ctx.route("https://example.com/**", (r) =>
+      r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Example</title><textarea style='width:400px;height:200px'></textarea>" }),
+    );
+    await ctx.route("https://leetcode.com/problemset/**", (r) =>
+      r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Problems - LeetCode</title><h1>All Problems</h1>" }),
+    );
+    await ctx.route("https://customjudge.example/**", (r) =>
+      r.fulfill({
+        contentType: "text/html",
+        body: "<!doctype html><title>Sum</title><div class='problem-statement'>Find sum.</div><textarea style='width:400px;height:200px'></textarea>",
+      }),
+    );
+    await ctx.route("https://www.geeksforgeeks.org/problems/**", (r) =>
+      r.fulfill({ contentType: "text/html", body: "<!doctype html><title>Two Sum | Practice | GeeksforGeeks</title><h1>Two Sum</h1>" }),
+    );
     await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
     const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
     const extOrigin = worker.url().replace(/\/[^/]+$/, "");
 
-    const nonProblem = await ctx.newPage();
-    await nonProblem.goto("https://example.com/");
-    const nonProblemPopup = await worker.evaluate(async () => {
-      const c = (globalThis as any).chrome;
-      const [tab] = await c.tabs.query({ active: true, currentWindow: true });
-      return c.action.getPopup({ tabId: tab.id });
-    });
-    expect(nonProblemPopup).toBe(`${extOrigin}/popup.html`);
+    const runAgainstPage = async (page: Page | null, url: string, mounted = false) => {
+      let bodyHidden = true;
+      let closed = false;
+      const messages: string[] = [];
+      const injectedFiles: string[] = [];
+      let probed = false;
+      const result = await runPopup({
+        queryActiveTab: async () => ({ id: 1, url }),
+        sendMessage: async (_tabId, msg) => {
+          messages.push(msg.type);
+          if (msg.type === "toggle" && !mounted) throw new Error("no listener");
+        },
+        executeScript: async ({ func, args, files }) => {
+          if (files) {
+            injectedFiles.push(...files);
+            return [];
+          }
+          if (func) {
+            probed = true;
+            const res = await page!.evaluate(
+              ({ fnSrc, fnArgs }) => {
+                const fn = eval(`(${fnSrc})`);
+                return fn(...fnArgs);
+              },
+              { fnSrc: func.toString(), fnArgs: args ?? [] },
+            );
+            return [{ result: res }];
+          }
+          return [];
+        },
+        showPopup: () => {
+          bodyHidden = false;
+        },
+        closePopup: () => {
+          closed = true;
+        },
+      });
+      return { result, bodyHidden, closed, messages, injectedFiles, probed };
+    };
 
+    // Non-coding pages: popup stays open with links; nothing injected
+    for (const url of ["https://example.com/", "https://leetcode.com/problemset/"]) {
+      const page = await ctx.newPage();
+      await page.goto(url);
+      const r = await runAgainstPage(page, url);
+      expect(r.result).toBe("popup");
+      expect(r.bodyHidden).toBe(false);
+      expect(r.closed).toBe(false);
+      expect(r.injectedFiles).toEqual([]);
+      expect(r.probed).toBe(true);
+      await page.close();
+    }
+
+    // Restricted URL: popup stays open without scripting
+    const restricted = await runAgainstPage(null, "chrome://extensions/");
+    expect(restricted.result).toBe("popup");
+    expect(restricted.bodyHidden).toBe(false);
+    expect(restricted.probed).toBe(false);
+    expect(restricted.injectedFiles).toEqual([]);
+
+    // Unlisted third-party coding page: DOM probe succeeds and injects panel
+    const custom = await ctx.newPage();
+    await custom.goto("https://customjudge.example/solve");
+    const customRes = await runAgainstPage(custom, "https://customjudge.example/solve");
+    expect(customRes.result).toBe("injected");
+    expect(customRes.probed).toBe(true);
+    expect(customRes.injectedFiles).toEqual(["main-world.js", "content.js"]);
+    expect(customRes.messages).toEqual(["toggle", "open"]);
+    expect(customRes.closed).toBe(true);
+    await custom.close();
+
+    // Known coding platform problem URL: fast-paths via isProblemUrl without DOM probe
+    const gfg = await ctx.newPage();
+    await gfg.goto("https://www.geeksforgeeks.org/problems/two-sum/1");
+    const gfgRes = await runAgainstPage(gfg, "https://www.geeksforgeeks.org/problems/two-sum/1");
+    expect(gfgRes.result).toBe("injected");
+    expect(gfgRes.probed).toBe(false);
+    expect(gfgRes.injectedFiles).toEqual(["main-world.js", "content.js"]);
+    expect(gfgRes.closed).toBe(true);
+    await gfg.close();
+
+    // Already mounted panel: toggles directly
+    const toggled = await runAgainstPage(null, "https://customjudge.example/solve", true);
+    expect(toggled.result).toBe("toggled");
+    expect(toggled.messages).toEqual(["toggle"]);
+    expect(toggled.closed).toBe(true);
+
+    // Quick-links popup HTML renders LeetCode, HackerRank, CodeChef, and Web Demo links
     const popup = await ctx.newPage();
     await popup.goto(`${extOrigin}/popup.html`);
     await expect(popup.getByRole("heading", { name: "Nischay" })).toBeVisible();
     await expect(popup.getByRole("link", { name: /Two Sum/i })).toHaveCount(0);
     await expect(popup.getByRole("link", { name: /LeetCode/i }).first()).toHaveAttribute("href", "https://leetcode.com/problemset/");
+    await expect(popup.getByRole("link", { name: /HackerRank/i }).first()).toHaveAttribute(
+      "href",
+      "https://www.hackerrank.com/domains/algorithms",
+    );
     await popup.close();
 
     const leetcode = await ctx.newPage();
