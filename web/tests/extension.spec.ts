@@ -663,3 +663,160 @@ test("main-world: Rust gets // comments, and an editor in an iframe beats a stra
   await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentWindow as any).__edits[0])).toBe("// Problem: Sum\n// 1. Loop\n\n");
   await expect(page.locator("#comment")).toHaveValue("");
 });
+
+test("main-world: page selectors handle nested labels, class-matched <select>, and iframe host selects (#79)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const cases: { name: string; html: string; expected: string }[] = [
+    {
+      name: "nested .language-selector > .language-value",
+      html: `<div class="language-selector"><span class="language-value">Python 3</span></div><textarea id="code" style="width:400px;height:300px">x</textarea>`,
+      expected: "#",
+    },
+    {
+      name: "open menu with multiple unselected languages still does not guess",
+      html: `<ul class="language-menu"><li class="language-option">C++</li><li class="language-option">Python 3</li></ul><textarea id="code" style="width:400px;height:300px">x</textarea>`,
+      expected: "//",
+    },
+    {
+      name: "<select class='language-select'> with multiple options",
+      html: `<select class="language-select"><option selected>Python 3</option><option>C++</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`,
+      expected: "#",
+    },
+  ];
+  for (const c of cases) {
+    await page.goto("about:blank");
+    await page.setContent(c.html);
+    await page.addScriptTag({ content: mainWorld });
+    await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+    await expect(page.locator("#code"), c.name).toHaveValue(`${c.expected} Problem: T\n${c.expected} 1. S\n\nx`);
+  }
+
+  // Editor inside <iframe> inherits top-level <select name="language">
+  await page.goto("about:blank");
+  await page.setContent(`
+    <select name="language"><option selected>Python 3</option><option>C++</option></select>
+    <iframe id="f" srcdoc="<textarea id='code' style='width:400px;height:300px'>x</textarea>"></iframe>`);
+  await page.locator("#f").evaluate((f: HTMLIFrameElement) => new Promise((ok) => (f.contentDocument?.readyState === "complete" ? ok(0) : f.addEventListener("load", () => ok(0)))));
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentDocument!.getElementById("code") as HTMLTextAreaElement).value)).toBe("# Problem: T\n# 1. S\n\nx");
+
+  // Iframe's own selector still takes precedence over top-level selector
+  await page.goto("about:blank");
+  await page.setContent(`
+    <select name="language"><option selected>Python 3</option></select>
+    <iframe id="f" srcdoc="<select name='language'><option selected>Lua</option></select><textarea id='code' style='width:400px;height:300px'>x</textarea>"></iframe>`);
+  await page.locator("#f").evaluate((f: HTMLIFrameElement) => new Promise((ok) => (f.contentDocument?.readyState === "complete" ? ok(0) : f.addEventListener("load", () => ok(0)))));
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentDocument!.getElementById("code") as HTMLTextAreaElement).value)).toBe("-- Problem: T\n-- 1. S\n\nx");
+});
+
+test("main-world: Monaco skips hidden editors and lets data-mode-id override plaintext (#79)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. win.monaco.editor.getEditors() skips hidden editors (display: none and visibility: hidden)
+  await page.setContent(`
+    <div id="hidden-disp" style="display:none;height:800px"></div>
+    <div id="hidden-vis" style="visibility:hidden;width:600px;height:700px"></div>
+    <div id="visible" data-mode-id="python" style="width:600px;height:400px"></div>
+    <script>
+      window.__edits = [];
+      window.monaco = {
+        editor: {
+          getEditors: () => [
+            { getDomNode: () => document.getElementById("hidden-disp"), getLayoutInfo: () => ({ height: 800 }), getModel: () => ({ getLanguageId: () => "cpp" }), pushUndoStop() {}, executeEdits() { window.__edits.push("HIDDEN"); } },
+            { getDomNode: () => document.getElementById("hidden-vis"), getLayoutInfo: () => ({ height: 700 }), getModel: () => ({ getLanguageId: () => "cpp" }), pushUndoStop() {}, executeEdits() { window.__edits.push("HIDDEN"); } },
+            { getDomNode: () => document.getElementById("visible"), getLayoutInfo: () => ({ height: 400 }), getModel: () => ({ getLanguageId: () => "python" }), pushUndoStop() {}, executeEdits(_, e) { window.__edits.push(e[0].text); } },
+          ],
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__edits)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+
+  // 2. model.getLanguageId() === "plaintext" does not block data-mode-id (direct or nested)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div id="ed-root" style="width:600px;height:400px"><div data-mode-id="python"></div></div>
+    <script>
+      window.__edits = [];
+      window.monaco = {
+        editor: {
+          getEditors: () => [
+            { getDomNode: () => document.getElementById("ed-root"), getLayoutInfo: () => ({ height: 400 }), getModel: () => ({ getLanguageId: () => "plaintext" }), pushUndoStop() {}, executeEdits(_, e) { window.__edits.push(e[0].text); } },
+          ],
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__edits)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+});
+
+test("main-world: heuristics handle Python shebang, Bash local, sorted .view-line, and aliases (#79)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const cases: { name: string; html: string; expected: string; code?: string }[] = [
+    { name: "Python shebang #!/usr/bin/env python3", html: `<textarea id="code" style="width:400px;height:300px">#!/usr/bin/env python3\nprint("hi")</textarea>`, expected: "#", code: `#!/usr/bin/env python3\nprint("hi")` },
+    { name: "single-line Bash fn() { local x=1; }", html: `<textarea id="code" style="width:400px;height:300px">fn() { local x=1; }</textarea>`, expected: "#", code: `fn() { local x=1; }` },
+    { name: "multiline Bash fn() { local x=1; }", html: `<textarea id="code" style="width:400px;height:300px">fn() {\n  local x=1;\n}</textarea>`, expected: "#", code: `fn() {\n  local x=1;\n}` },
+    { name: "JavaScript function is not misclassified as Bash", html: `<textarea id="code" style="width:400px;height:300px">function solve() {\n  return 1;\n}</textarea>`, expected: "//", code: `function solve() {\n  return 1;\n}` },
+    { name: "Lua local assignment still uses --", html: `<textarea id="code" style="width:400px;height:300px">local x = 1\nreturn x</textarea>`, expected: "--", code: `local x = 1\nreturn x` },
+    { name: "alias Oracle", html: `<select name="language"><option selected>Oracle</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "--" },
+    { name: "alias VB", html: `<select name="language"><option selected>VB</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "'" },
+    { name: "alias VB.NET", html: `<select name="language"><option selected>VB.NET</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "'" },
+    { name: "alias Visual Basic", html: `<select name="language"><option selected>Visual Basic</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "'" },
+    { name: "alias Common Lisp", html: `<select name="language"><option selected>Common Lisp</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: ";" },
+    { name: "alias common-lisp", html: `<select name="language"><option selected>common-lisp</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: ";" },
+    { name: "alias Tcl", html: `<select name="language"><option selected>Tcl</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "alias Dockerfile", html: `<select name="language"><option selected>Dockerfile</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "alias TOML", html: `<select name="language"><option selected>TOML</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "alias PYTH 3", html: `<select name="language"><option selected>PYTH 3</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+  ];
+  for (const c of cases) {
+    await page.goto("about:blank");
+    await page.setContent(c.html);
+    await page.addScriptTag({ content: mainWorld });
+    await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+    await expect(page.locator("#code"), c.name).toHaveValue(`${c.expected} Problem: T\n${c.expected} 1. S\n\n${c.code ?? "x"}`);
+  }
+
+  // CodeMirror 5 text/x-rsrc MIME mode -> #
+  await page.goto("about:blank");
+  await page.setContent(`<div class="CodeMirror" style="height:200px"></div>`);
+  await page.evaluate(() => {
+    (window as any).__cm5 = [];
+    (document.querySelector(".CodeMirror") as any).CodeMirror = {
+      getMode: () => ({}),
+      getOption: () => "text/x-rsrc",
+      getValue: () => "",
+      replaceRange: (t: string) => (window as any).__cm5.push(t),
+    };
+  });
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm5)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+
+  // Out-of-order .view-line style.top elements still put top-of-file lines within the 2,000-char heuristic window
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="monaco-editor" style="width:600px;height:400px">
+      <textarea class="inputarea"></textarea>
+      <div class="view-lines">
+        <div class="view-line" style="top:400px">${"x = 1; ".repeat(400)}</div>
+        <div class="view-line" style="top:0px">#!/usr/bin/env python3</div>
+        <div class="view-line" style="top:20px">def solve():</div>
+      </div>
+    </div>
+    <script>
+      window.__pasted = [];
+      document.querySelector("textarea.inputarea").addEventListener("paste", (e) => {
+        e.preventDefault();
+        window.__pasted.push(e.clipboardData.getData("text/plain"));
+      });
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__pasted)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+});

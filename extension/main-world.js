@@ -31,6 +31,7 @@ if (!window.__nischayMainWorld) {
     coffee: "#",
     crystal: "#",
     sql: "--",
+    oracle: "--",
     mysql: "--",
     pgsql: "--",
     postgresql: "--",
@@ -53,8 +54,12 @@ if (!window.__nischayMainWorld) {
     nasm: ";",
     assembly: ";",
     fortran: "!",
+    vb: "'",
     vba: "'",
     vbnet: "'",
+    tcl: "#",
+    dockerfile: "#",
+    toml: "#",
     matlab: "%",
     octave: "%",
     erlang: "%",
@@ -96,8 +101,22 @@ if (!window.__nischayMainWorld) {
     "f#",
   ]);
 
+  const ALIASES = {
+    "ms sql server": "mssql",
+    "sql server": "mssql",
+    "shell script": "bash",
+    "vb.net": "vbnet",
+    "visual basic": "vbnet",
+    "visual basic .net": "vbnet",
+    "common lisp": "lisp",
+    "common-lisp": "lisp",
+    rsrc: "r",
+    pyth: "python",
+  };
+
   // Own keys only: page text reaches here, and "constructor" must not count as a language.
   const known = (x) => Object.hasOwn(COMMENT, x) || SLASH_LANGS.has(x);
+  const resolveLang = (s) => (known(s) ? s : Object.hasOwn(ALIASES, s) ? ALIASES[s] : "");
 
   // The whole text must name a language ("Go to page" or "Ex 1" must not), version suffixes aside.
   const normalizeLang = (raw = "") => {
@@ -109,11 +128,7 @@ if (!window.__nischayMainWorld) {
       .replace(/\s*\([^)]*\)/g, "")
       .trim();
     if (!cleaned) return "";
-    if (known(cleaned)) return cleaned;
-    if (cleaned === "ms sql server" || cleaned === "sql server") return "mssql";
-    if (cleaned === "shell script") return "bash";
-    const base = cleaned.replace(/\s*v?\d+(?:\.\d+)*$/, "");
-    return known(base) ? base : "";
+    return resolveLang(cleaned) || resolveLang(cleaned.replace(/\s*v?\d+(?:\.\d+)*$/, ""));
   };
 
   const commentFor = (lang = "") => COMMENT[normalizeLang(lang)] ?? "//";
@@ -122,7 +137,9 @@ if (!window.__nischayMainWorld) {
   const detectPageLanguage = (doc) => {
     const isLangSelect = (s) =>
       !s.closest("#nischay-root") &&
-      /lang|mode|compiler/i.test(`${s.name} ${s.id} ${s.getAttribute("aria-label") || ""} ${[...(s.labels || [])].map((l) => l.textContent).join(" ")}`);
+      /lang|mode|compiler/i.test(
+        `${s.name} ${s.id} ${s.className} ${s.getAttribute("aria-label") || ""} ${s.getAttribute("data-e2e-locator") || ""} ${s.getAttribute("data-cy") || ""} ${[...(s.labels || [])].map((l) => l.textContent).join(" ")}`,
+      );
     for (const sel of [...doc.querySelectorAll("select")].filter(isLangSelect)) {
       const opt = sel.selectedOptions?.[0] || sel.options?.[sel.selectedIndex];
       for (const candidate of [opt?.textContent, sel.value]) {
@@ -132,25 +149,51 @@ if (!window.__nischayMainWorld) {
     }
     const found = [];
     for (const el of doc.querySelectorAll('[aria-label*="language" i], [data-e2e-locator*="lang" i], [data-cy*="lang" i], [class*="lang-select" i], [class*="language" i]')) {
-      // Skip editors and code snippets (the problem statement's <code class="language-*">).
-      if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, pre, code")) continue;
+      // Skip editors, selects (handled above), and code snippets (the problem statement's <code class="language-*">).
+      if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, pre, code, select")) continue;
       const text = (el.textContent || "").trim();
       if (!text || text.length > 40) continue;
       const norm = normalizeLang(text.replace(/^language\s*:?\s*/i, ""));
-      if (norm) found.push({ norm, selected: el.matches('[aria-selected="true"], [aria-checked="true"], [class*="selected" i], [class*="active" i]') });
+      if (norm) found.push({ el, norm, selected: el.matches('[aria-selected="true"], [aria-checked="true"], [class*="selected" i], [class*="active" i]') });
     }
-    // An open menu lists every language: take the selected one, and with no way to tell, don't guess.
-    return (found.find((f) => f.selected) ?? (found.length === 1 ? found[0] : null))?.norm ?? "";
+    const selected = found.find((f) => f.selected);
+    if (selected) return selected.norm;
+    // Nested widget elements (e.g. .language-selector > .language-value) match twice; drop ancestors wrapping another match.
+    const leaves = found.filter((a) => !found.some((b) => b !== a && a.el.contains(b.el)));
+    const norms = new Set(leaves.map((f) => f.norm));
+    return norms.size === 1 ? leaves[0].norm : "";
   };
 
-  // Editor text one line per element: textContent alone runs the lines together, which the anchored heuristics can't read.
+  // Editor text one line per element: Monaco recycles .view-line nodes out of DOM order using style.top,
+  // so sort positioned lines visually to keep top-of-file heuristics within the 2,000-char window.
   const domLines = (root, lineSel) =>
-    [...(root?.querySelectorAll(lineSel) ?? [])].map((l) => l.textContent.replace(/ /g, " ")).join("\n");
+    [...(root?.querySelectorAll(lineSel) ?? [])]
+      .map((l, i) => {
+        const top = parseFloat(l.style?.top);
+        return { l, top: Number.isFinite(top) ? top : Infinity, i };
+      })
+      .sort((a, b) => (a.top !== b.top ? a.top - b.top : a.i - b.i))
+      .map(({ l }) => l.textContent.replace(/\u00a0/g, " "))
+      .join("\n");
 
   const inferLanguageFromCode = (code = "") => {
     const sample = String(code).slice(0, 2000);
     if (!sample.trim()) return "";
-    if (/(?:^|\n)\s*#!\s*\/(?:usr\/)?bin\/(?:env\s+)?(?:ba|z|k)?sh\b/m.test(sample)) return "bash";
+    const shebang = sample.match(/^\s*#!([^\n]+)/);
+    if (shebang) {
+      const cmd = shebang[1].trim().replace(/^(?:\/\S*\/)?env\s+(?:-\S+\s+)*/, "").replace(/^.*\//, "").split(/\s+/)[0].toLowerCase();
+      if (/^(?:ba|z|k|da)?sh$/.test(cmd)) return "bash";
+      if (/^(?:python|pypy)\d*(?:\.\d+)*$/.test(cmd)) return "python";
+      if (cmd === "rscript") return "r";
+      if (cmd === "node" || cmd === "nodejs" || cmd === "deno" || cmd === "bun") return "javascript";
+      if (known(cmd)) return cmd;
+    }
+    if (
+      /(?:^|\n)\s*(?:function\s+[a-zA-Z_][\w-]*(?:\s*\(\s*\))?|[a-zA-Z_][\w-]*\s*\(\s*\))\s*\{[\s\S]*?\blocal\s+(?:-[a-zA-Z]+\s+)*[a-zA-Z_]\w*\s*(?:=|;)/m.test(sample) ||
+      /(?:^|\n)\s*function\s+[a-zA-Z_][\w-]*\s*\{/m.test(sample) ||
+      /(?:^|\n)\s*if\s+\[\[[\s\S]*?\]\]\s*;\s*then\b/m.test(sample)
+    )
+      return "bash";
     if (/(?:^|\n)\s*(?:def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:\n]+)?\s*:[ \t]*(?:#.*)?$|if\s+__name__\s*==\s*['"]__main__['"]|from\s+\w+(?:\.\w+)*\s+import\s+|#\s*Write your code here\b)/m.test(sample))
       return "python";
     if (/^\s*(?:SELECT\s[^;{}]*?\bFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM|CREATE\s+TABLE|WITH\s+\w+\s+AS\s*\()/im.test(sample))
@@ -163,9 +206,16 @@ if (!window.__nischayMainWorld) {
   };
 
   const resolveCommentMarker = (doc, explicitLang = "", codeHint = "") => {
-    const raw = String(explicitLang || "").trim();
-    const explicit = raw && raw.toLowerCase() !== "plaintext" ? normalizeLang(raw) : "";
-    const detected = explicit || detectPageLanguage(doc) || inferLanguageFromCode(codeHint);
+    let explicit = "";
+    for (const candidate of Array.isArray(explicitLang) ? explicitLang : [explicitLang]) {
+      const raw = String(candidate || "").trim();
+      if (!raw || raw.toLowerCase() === "plaintext") continue;
+      explicit = normalizeLang(raw);
+      if (explicit) break;
+    }
+    // Check the editor's own document first, then fall back to the top-level page when inside an iframe.
+    const pageLang = detectPageLanguage(doc) || (doc !== document ? detectPageLanguage(document) : "");
+    const detected = explicit || pageLang || inferLanguageFromCode(codeHint);
     return commentFor(detected);
   };
 
@@ -184,13 +234,29 @@ if (!window.__nischayMainWorld) {
     return out;
   };
 
-  const byHeightDesc = (els) =>
-    [...els]
-      .filter((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0;
-      })
-      .sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height);
+  const isVisibleEl = (win, el) => {
+    if (!el || el.isConnected === false) return false;
+    const r = el.getBoundingClientRect?.();
+    if (r && (r.width <= 0 || r.height <= 0)) return false;
+    if (typeof win?.Element === "function" && el instanceof win.Element) {
+      const s = win.getComputedStyle?.(el);
+      if (s && (s.display === "none" || s.visibility === "hidden" || s.visibility === "collapse")) return false;
+      if (el.checkVisibility && !el.checkVisibility({ checkVisibilityCSS: true })) return false;
+    }
+    return true;
+  };
+
+  const isVisibleMonaco = (win, ed) => {
+    const info = ed?.getLayoutInfo?.();
+    if (info && ((info.height != null && info.height <= 0) || (info.width != null && info.width <= 0))) return false;
+    const dom = ed?.getDomNode?.();
+    return dom ? isVisibleEl(win, dom) : true;
+  };
+
+  const monacoHeight = (ed) => ed?.getDomNode?.()?.getBoundingClientRect?.()?.height || ed?.getLayoutInfo?.()?.height || 0;
+
+  const byHeightDesc = (win, els) =>
+    [...els].filter((el) => isVisibleEl(win, el)).sort((a, b) => b.getBoundingClientRect().height - a.getBoundingClientRect().height);
 
   const isMonacoEditor = (v) =>
     v && typeof v === "object" && typeof v.executeEdits === "function" && typeof v.getModel === "function";
@@ -221,12 +287,14 @@ if (!window.__nischayMainWorld) {
     return null;
   };
 
+  const monacoLangHint = (el) => [el?.dataset?.modeId, el?.querySelector?.("[data-mode-id]")?.getAttribute?.("data-mode-id")];
+
   const applyMonaco = (doc, ed, langHint, title, steps) => {
     const model = ed?.getModel?.();
     if (!model) return false;
-    const lang = model.getLanguageId?.() || model.getModeId?.() || langHint || "";
     const code = model.getValue?.() || domLines(ed.getDomNode?.(), ".view-line") || "";
-    const text = commentBlock(resolveCommentMarker(doc, lang, code), title, steps);
+    const hints = [model.getLanguageId?.(), model.getModeId?.(), ...(Array.isArray(langHint) ? langHint : [langHint])];
+    const text = commentBlock(resolveCommentMarker(doc, hints, code), title, steps);
     ed.pushUndoStop?.();
     ed.executeEdits("nischay", [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text, forceMoveMarkers: true }]);
     ed.pushUndoStop?.();
@@ -236,14 +304,15 @@ if (!window.__nischayMainWorld) {
   const insertInDocument = ({ win, doc }, title, steps) => {
     // 1. Monaco Editor via global window.monaco (LeetCode, CodeChef, etc.)
     if (win.monaco?.editor?.getEditors) {
-      const editors = win.monaco.editor.getEditors() ?? [];
-      const ed = [...editors].sort((a, b) => (b.getLayoutInfo?.()?.height ?? 0) - (a.getLayoutInfo?.()?.height ?? 0))[0];
-      if (applyMonaco(doc, ed, ed?.getDomNode?.()?.dataset?.modeId, title, steps)) return true;
+      const editors = (win.monaco.editor.getEditors() ?? []).filter((ed) => isVisibleMonaco(win, ed)).sort((a, b) => monacoHeight(b) - monacoHeight(a));
+      for (const ed of editors) {
+        if (applyMonaco(doc, ed, monacoLangHint(ed?.getDomNode?.()), title, steps)) return true;
+      }
     }
 
     // 2. Bundled Monaco Editor without window.monaco (HackerRank, Webpack/Vite apps)
-    for (const el of byHeightDesc(doc.querySelectorAll(".monaco-editor"))) {
-      const langHint = el.dataset?.modeId || el.querySelector("[data-mode-id]")?.getAttribute("data-mode-id") || "";
+    for (const el of byHeightDesc(win, doc.querySelectorAll(".monaco-editor"))) {
+      const langHint = monacoLangHint(el);
       const ed = findMonacoInDom(el);
       if (applyMonaco(doc, ed, langHint, title, steps)) return true;
 
@@ -267,7 +336,7 @@ if (!window.__nischayMainWorld) {
     }
 
     // 3. Ace Editor (global window.ace or bundled el.env.editor)
-    for (const el of byHeightDesc(doc.querySelectorAll(".ace_editor"))) {
+    for (const el of byHeightDesc(win, doc.querySelectorAll(".ace_editor"))) {
       const editor = el.env?.editor ?? (win.ace?.edit ? win.ace.edit(el) : null);
       if (editor?.session?.insert) {
         const mode = editor.session?.getMode?.()?.$id || "";
@@ -278,23 +347,23 @@ if (!window.__nischayMainWorld) {
     }
 
     // 4. CodeMirror 5
-    for (const el of byHeightDesc(doc.querySelectorAll(".CodeMirror"))) {
+    for (const el of byHeightDesc(win, doc.querySelectorAll(".CodeMirror"))) {
       if (el.CodeMirror?.replaceRange) {
-        const rawMode = el.CodeMirror.getMode?.()?.name || el.CodeMirror.getOption?.("mode") || "";
-        const mode = typeof rawMode === "object" ? rawMode?.name || "" : rawMode;
+        const mode = el.CodeMirror.getMode?.()?.name || "";
+        const rawOpt = el.CodeMirror.getOption?.("mode") || "";
+        const optMode = typeof rawOpt === "object" ? rawOpt?.name || "" : rawOpt;
         const code = el.CodeMirror.getValue?.() || "";
-        el.CodeMirror.replaceRange(commentBlock(resolveCommentMarker(doc, mode, code), title, steps), { line: 0, ch: 0 });
+        el.CodeMirror.replaceRange(commentBlock(resolveCommentMarker(doc, [mode, optMode], code), title, steps), { line: 0, ch: 0 });
         return true;
       }
     }
 
     // 5. CodeMirror 6 (.cm-editor / .cm-content)
-    for (const el of byHeightDesc(doc.querySelectorAll(".cm-editor"))) {
+    for (const el of byHeightDesc(win, doc.querySelectorAll(".cm-editor"))) {
       const content = el.querySelector(".cm-content");
       const view = el.cmView?.view ?? content?.cmView?.view ?? el.cmView?.rootView?.view;
-      const langHint = content?.dataset?.language || el.dataset?.language || "";
       const code = view?.state?.doc?.toString?.() || content?.textContent || "";
-      const text = commentBlock(resolveCommentMarker(doc, langHint, code), title, steps);
+      const text = commentBlock(resolveCommentMarker(doc, [content?.dataset?.language, el.dataset?.language], code), title, steps);
       if (view?.dispatch) {
         view.dispatch({ changes: { from: 0, insert: text } });
         return true;
@@ -335,9 +404,8 @@ if (!window.__nischayMainWorld) {
 
     const target = candidates[0];
     if (target) {
-      const langHint = target.dataset?.language || target.getAttribute("data-mode") || target.getAttribute("aria-label") || "";
       const code = target.tagName === "TEXTAREA" ? target.value : target.textContent || "";
-      const text = commentBlock(resolveCommentMarker(doc, langHint, code), title, steps);
+      const text = commentBlock(resolveCommentMarker(doc, [target.dataset?.language, target.getAttribute("data-mode"), target.getAttribute("aria-label")], code), title, steps);
       target.focus();
       if (target.tagName === "TEXTAREA") {
         target.setSelectionRange(0, 0);
