@@ -1,6 +1,7 @@
 // Relays the panel's coach, transcribe and speak calls to our hosted API, which holds the keys (ADR 0011).
 // Content scripts are bound by LeetCode's CORS rules, so the calls go through this worker. Each carries a
-// random install ID so the API can rate limit per install. Audio crosses the message channel as data URLs.
+// random install ID so the API can rate limit per install, and the Student's Access Code. Audio crosses the
+// message channel as data URLs.
 import { fetchApi } from "../../web/lib/session";
 
 declare const chrome: any;
@@ -54,7 +55,16 @@ chrome.runtime.onMessage.addListener((msg: any, sender: { tab?: { id: number } }
 });
 
 async function handle(msg: any, tab?: number) {
-  const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId() });
+  // The Access Code the Student typed (ADR 0016): in local storage, so updates and restarts keep it
+  const { accessCode } = await chrome.storage.local.get("accessCode");
+  if (msg.type === "code") return { ok: true, status: 200, data: { saved: Boolean(accessCode) } };
+  if (msg.type === "setCode") {
+    const code = typeof msg.code === "string" ? msg.code.trim() : "";
+    if (!code) return { ok: false, status: 400, data: { error: "empty code" } };
+    await chrome.storage.local.set({ accessCode: code });
+    return { ok: true, status: 200 };
+  }
+  const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId(), ...(accessCode && { "X-Nischay-Code": accessCode }) });
   if (msg.type === "coach")
     return api.coach(msg.body, (text) => tab !== undefined && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {})); // tab closed: nothing to say
   if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script);

@@ -575,7 +575,15 @@
     return true;
   });
   async function handle(msg, tab) {
-    const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId() });
+    const { accessCode } = await chrome.storage.local.get("accessCode");
+    if (msg.type === "code") return { ok: true, status: 200, data: { saved: Boolean(accessCode) } };
+    if (msg.type === "setCode") {
+      const code = typeof msg.code === "string" ? msg.code.trim() : "";
+      if (!code) return { ok: false, status: 400, data: { error: "empty code" } };
+      await chrome.storage.local.set({ accessCode: code });
+      return { ok: true, status: 200 };
+    }
+    const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId(), ...accessCode && { "X-Nischay-Code": accessCode } });
     if (msg.type === "coach")
       return api.coach(msg.body, (text) => tab !== void 0 && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {
       }));
