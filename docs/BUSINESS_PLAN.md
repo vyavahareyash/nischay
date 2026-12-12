@@ -73,7 +73,7 @@ flowchart LR
 ### 3.2 Core Architectural Advantages
 * **Main-World Editor Integration:** `extension/main-world.js` safely interfaces with `window.monaco` inside the LeetCode page to insert structured pseudocode steps as comments directly above the student’s solution workspace.
 * **Socratic Guardrails (`MAX_GAP_QUESTIONS = 2`):** The coaching state machine (`understand` → `confirm` → `repeat`) validates the student’s logic, fills minor unstated edge cases automatically, asks at most two targeted gap questions, provides a plain-language hint if stuck, and **strictly refuses to write implementation code**.
-* **No-Key Onboarding (`X-Nischay-Install`):** A hosted Next.js API on Vercel holds provider credentials behind `@vercel/firewall` rate limiting, enabling instant practice from the Chrome Web Store without requiring students to register accounts or provision API keys.
+* **No-Key Onboarding (`X-Nischay-Install`):** A hosted Next.js API (one AWS Lightsail container) holds provider credentials behind per-install rate limiting and an Access Code, enabling instant practice from the Chrome Web Store without requiring students to register accounts or provision API keys.
 * **Hostel-Resilient Voice UX:** A `250 ms` speech-onset gate prevents keystrokes from triggering calls, a `1.2 s` silence window accommodates thinking pauses (*"umm… matlab…"*), and clips under `300 ms` or below room-noise loudness are never billed to STT.
 
 ---
@@ -232,7 +232,7 @@ flowchart LR
 | **Key Resources** | Socratic coaching prompts & state machine; LeetCode/GFG extension DOM bridges; Sarvam + Gemini fallback pipeline; SEO & Campus distribution network. |
 | **Key Activities** | Voice COGS engineering, regional creator partnerships, campus pilot outcomes tracking, coding-platform adapter maintenance. |
 | **Key Partners** | **Sarvam AI** (Indian STT/TTS), **Google Gemini** (reasoning & fallback voice), Regional DSA YouTubers, College TPOs, Campus Coding Clubs. |
-| **Cost Structure** | Variable AI/Voice COGS (Sarvam STT/TTS + Gemini tokens); Fixed: Vercel/cloud hosting, engineering, creator bounties/commissions, campus GTM. |
+| **Cost Structure** | Variable AI/Voice COGS (Sarvam STT/TTS + Gemini tokens); Fixed: cloud hosting (≈ $10/month on AWS Lightsail), engineering, creator bounties/commissions, campus GTM. |
 
 ---
 

@@ -391,6 +391,20 @@ test("Sarvam failure: browser transcript used, one soft note per session, no err
   expect(sent[0].transcript).toBe("Student: hash map banaunga");
 });
 
+test("Access Code refused (401): the turn ends there, the browser transcript is not sent to the coach", async ({ page }) => {
+  await fakeMic(page, "tone");
+  const sent = await mockCoach(page, [QUESTION]);
+  const calls = await countTranscribeCalls(page, { status: 401, json: { error: "access code" } });
+  await page.goto("/");
+
+  await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("hash map banaunga"));
+  await holdSilently(page, 500);
+  await expect.poll(() => calls.n).toBe(1);
+  await page.waitForTimeout(300); // the browser transcript would have been sent by now
+  expect(sent).toHaveLength(0);
+  await expect(page.locator(".card.you")).toHaveCount(0);
+});
+
 test("Model Explanation is spoken only on request, fetched once, replays reuse it (Sarvam bills per character)", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
@@ -937,36 +951,70 @@ test("Hands-free: no listening while Nischay speaks", { tag: "@timing" }, async 
   expect(spoken).toHaveLength(1);
 });
 
-test("Hands-free: the mic button pauses while Nischay speaks, and plays again", { tag: "@timing" }, async ({ page }) => {
+const pauseButton = (page: Page) => page.getByRole("button", { name: uiFor("hinglish", "roman").pause });
+
+test("Hands-free: the mic button while Nischay speaks stops the voice and listens at once", { tag: "@timing" }, async ({ page }) => {
   await fakeMic(page, "burst");
   await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await recordSpeaks(page, 3000);
   await openHandsFree(page);
-  const mic = page.locator(".mic");
 
   await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
-  await expect(mic).toHaveAttribute("aria-pressed", "true");
-  await mic.click();
+  await expect(page.locator(".mic")).toContainText("Tap to interrupt");
+  await page.locator(".mic").click(); // one tap: interrupt
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await expect(page.locator(".mic")).toHaveAttribute("aria-pressed", "true");
+  await expect(pauseButton(page)).toBeVisible(); // the loop is still running
+  expect(clips).toHaveLength(1);
+});
+
+test("Hands-free: the Pause button while Nischay speaks pauses, and the mic button plays again", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, "burst");
+  await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  await recordSpeaks(page, 3000);
+  await page.goto("/");
+  await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
+  await page.reload();
+  await expect(pauseButton(page)).toHaveCount(0); // not running yet: nothing to pause
+  await page.locator(".mic").click();
+
+  await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
+  await pauseButton(page).click();
   await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await expect(pauseButton(page)).toHaveCount(0);
   await page.waitForTimeout(3500); // past the voice's end: a paused loop doesn't listen again
   await expect(page.locator(".mic.on")).toHaveCount(0);
-  await expect(mic).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("button", { name: /Tap to talk/ })).toBeVisible();
 
-  await mic.click(); // play
+  await page.locator(".mic").click(); // play
   await expect(page.locator(".mic.on")).toBeVisible();
   expect(clips).toHaveLength(1);
 });
 
-test("Hands-free: the mic button pauses while listening and drops the clip, instead of ending the turn", { tag: "@timing" }, async ({ page }) => {
-  await fakeMic(page, [3000]);
+test("Hands-free: the mic button while listening does nothing; silence still ends the turn", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, [1500]);
   const sent = await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await openHandsFree(page);
 
   await expect(page.locator(".card.you.typing")).toBeVisible(); // the Student is talking
   await page.locator(".mic").click();
+  await expect(page.locator(".mic.on")).toBeVisible(); // not paused, not sent early
+  expect(clips).toHaveLength(0);
+  await expect(page.getByText(QUESTION.message)).toBeVisible({ timeout: 6000 });
+  expect(sent).toHaveLength(1);
+});
+
+test("Hands-free: the Pause button while listening drops the clip, instead of ending the turn", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, [3000]);
+  const sent = await mockCoach(page, [QUESTION]);
+  const clips = await recordTranscribes(page);
+  await openHandsFree(page);
+
+  await expect(page.locator(".card.you.typing")).toBeVisible(); // the Student is talking
+  await pauseButton(page).click();
   await expect(page.locator(".mic.on")).toHaveCount(0);
   await page.waitForTimeout(1500);
   expect(clips).toHaveLength(0);
@@ -992,6 +1040,78 @@ test(`Hands-free: noise Sarvam hears no words in adds nothing, then pauses after
   await expect(page.getByRole("button", { name: /Tap to talk/ })).toBeVisible();
   expect(spoken).toHaveLength(0); // not voiced
   expect(sent).toHaveLength(0);
+});
+
+// Any uncaught exception or console error on the page; a long run must end with none.
+function pageErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  return errors;
+}
+
+test("Hands-free: four turns in a row each end on silence, get a spoken reply and reopen the mic; no page errors", { tag: "@timing" }, async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = pageErrors(page);
+  await fakeMic(page, "noise"); // a burst of speech on every mic open: every turn the Student talks
+  const replies = [1, 2, 3, 4].map((i) => ({ ...QUESTION, message: `Sawaal number ${i}?` }));
+  const sent = await mockCoach(page, [...replies]);
+  const clips = await recordTranscribes(page);
+  const spoken = await recordSpeaks(page);
+  await openHandsFree(page);
+
+  for (const r of replies) {
+    await expect(page.getByText(r.message)).toBeVisible({ timeout: 8000 });
+    await expect.poll(() => spoken.map((s) => s.text)).toContain(r.message);
+  }
+  await expect(page.locator(".mic.on")).toBeVisible({ timeout: 8000 }); // still taking turns after the 4th reply
+  expect(sent.slice(0, 4).every((b) => b.transcript.endsWith("main ek hash map banaunga"))).toBe(true);
+  expect(clips.length).toBeGreaterThanOrEqual(4);
+
+  await pauseButton(page).click(); // the loop stops for good
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  const turns = sent.length;
+  await page.waitForTimeout(3000); // longer than a full turn
+  expect(sent).toHaveLength(turns);
+  await expect(page.locator(".mic.on, .mic.speaking")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("Hands-free: interrupt the voice twice, Start over, and a second session still takes turns; no page errors", { tag: "@timing" }, async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors = pageErrors(page);
+  await fakeMic(page, "noise");
+  const sent = await mockCoach(page, [QUESTION, HINT, { ...QUESTION, message: "Naye session ka sawaal?" }]);
+  const clips = await recordTranscribes(page);
+  await recordSpeaks(page, 3000); // a long voice, so there is time to cut it off
+  await openHandsFree(page);
+  const mic = page.locator(".mic");
+
+  // interrupt 1: one tap stops the voice and listens; the Student's next turn gets the Hint
+  await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 8000 });
+  await mic.click();
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await expect(page.getByText(HINT.message)).toBeVisible({ timeout: 8000 });
+
+  // interrupt 2, then Pause before that turn ends: its clip is dropped
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await mic.click();
+  await expect(page.locator(".mic.on")).toBeVisible();
+  await pauseButton(page).click();
+  await expect(page.locator(".mic.speaking, .mic.on")).toHaveCount(0);
+  await page.waitForTimeout(3500); // the cut-off voice's fetch settles; it must not play or reopen the mic
+  await expect(page.locator(".mic.speaking, .mic.on")).toHaveCount(0);
+  expect(sent).toHaveLength(2);
+
+  // Start over, then a fresh session in the same tab
+  await page.getByRole("button", { name: uiFor("hinglish", "roman").startOver }).click();
+  await expect(page.getByText(HINT.message)).toHaveCount(0);
+  await mic.click();
+  await expect(page.getByText("Naye session ka sawaal?")).toBeVisible({ timeout: 8000 });
+  expect(sent).toHaveLength(3);
+  expect(clips.length).toBeGreaterThanOrEqual(3);
+  await pauseButton(page).click(); // stop the loop before the test ends
+  expect(errors).toEqual([]);
 });
 
 test("hold-to-talk: noise Sarvam hears no words in still gets the 'speak louder' line", async ({ page }) => {
@@ -1120,6 +1240,25 @@ test("Start over while sentences are still arriving drops the rest", async ({ pa
   await page.waitForTimeout(1500);
   expect(spoken.map((s) => s.text)).toEqual([FIRST]);
   await expect(page.locator(".mic.on")).toHaveCount(0);
+});
+
+test("Hands-free: interrupting the voice while the reply is still arriving shows its card unspoken, then listens", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, "burst");
+  const release = await streamCoach(page, [FIRST, "Sahi hai?"], UNDERSTOOD);
+  await recordTranscribes(page);
+  const spoken = await recordSpeaks(page, 3000); // the first sentence is still speaking when the tap comes
+  await openHandsFree(page);
+
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await page.locator(".mic").click(); // interrupt while the coach is still replying
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await release(); // the second sentence
+  await release(); // the reply
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await expect(page.locator(".mic.on")).toBeVisible({ timeout: 4000 }); // listening once the reply has landed
+  await page.waitForTimeout(1000);
+  expect(spoken.map((s) => s.text)).toEqual([FIRST]); // nothing after the interrupt was spoken
 });
 
 test("coach stream: a reply cut off after the early line stops the voice and shows an error", async ({ page }) => {
@@ -1383,6 +1522,9 @@ test("needsDisplay: only Roman, non-English, non-empty text of sane length", () 
   expect(needsDisplay("tamil", "roman", "  ")).toBe(false);
   expect(needsDisplay("tamil", "roman", "அ".repeat(2001))).toBe(false);
   expect(needsDisplay("tamil", "roman", undefined)).toBe(false);
+  // already Roman (an English answer in the Repeat step): the rewrite would translate it
+  expect(needsDisplay("marathi", "roman", "So, first we create a hash map. That is O of n time.")).toBe(false);
+  expect(needsDisplay("hinglish", "roman", "मैं एक hash map बनाऊंगा")).toBe(true);
 });
 
 // Cards fall back to the native message when display is missing
@@ -1440,10 +1582,11 @@ test("actionsOf: Yes/No while confirming, the Hint button on a Gap Question, not
   expect(actionsOf({ ...s, phase: "explain" })).toEqual([]);
 });
 
-test("micLabel: listening, then speaking, then thinking, else tap or hold", () => {
+test("micLabel: listening, then speaking (Hands-free: tap to interrupt), then thinking, else tap or hold", () => {
   const s = { ...initialState, handsFree: false };
   expect(micLabel({ ...s, listening: true, speaking: true, busy: true })).toBe(s.ui.listening);
   expect(micLabel({ ...s, speaking: true, busy: true })).toBe(s.ui.speaking);
+  expect(micLabel({ ...s, handsFree: true, speaking: true, busy: true })).toBe("Tap to interrupt");
   expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
   expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
   expect(micLabel(s)).toBe(s.ui.hold);

@@ -22,7 +22,7 @@ We also ruled out **Sarvam Voice Agents**, Sarvam's hosted live product. It is t
 
 Hold-to-talk (Space or the mic button) stays as the alternative mode.
 
-**Stage 2, only if the latency test passes:** stream the mic to Sarvam's real-time speech-to-text through a Vercel WebSocket route. Sarvam then decides when the turn ends and supplies live captions. The key stays on the server because Sarvam has no short-lived browser tokens.
+**Stage 2, only if the latency test passes:** stream the mic to Sarvam's real-time speech-to-text through a WebSocket route. Sarvam then decides when the turn ends and supplies live captions. The key stays on the server because Sarvam has no short-lived browser tokens.
 
 ## Consequences
 
@@ -31,3 +31,4 @@ Hold-to-talk (Space or the mic button) stays as the alternative mode.
 - Loudness-based turn detection is crude next to background noise. The demo uses earphones, and hold-to-talk is one click away.
 
 - **Update, 10 Dec 2026:** the voice is now streamed (`/api/speak` with `{ stream: true }`) and Hands-free starts transcribing early at 0.6 s of quiet; see the [voice-first spec](../superpowers/specs/2026-12-10-voice-first-coach-design.md) §6 and [LATENCY.md](../testing/LATENCY.md).
+- **Update, 12 Dec 2026:** the Student interrupts Nischay with one tap on the mic button, which stops the voice and listens at once; a separate Pause button stops the loop. Voice barge-in (talking over the voice) stays out: the mic is closed while Nischay speaks, because loudness detection can't tell the Student from the speakers, a fan or a roommate.

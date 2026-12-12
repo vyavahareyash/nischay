@@ -7,7 +7,10 @@ import { readerFor } from "./site";
 declare const chrome: any;
 
 type Reply = { ok: boolean; status: number; data?: any; audio?: string };
-const send = (msg: object): Promise<Reply> => chrome.runtime.sendMessage(msg);
+let askForCode = () => {}; // set once the panel exists
+// Any 401 means the saved Access Code was changed or revoked (ADR 0016): ask for a new one
+const send = (msg: object): Promise<Reply> =>
+  chrome.runtime.sendMessage(msg).then((r: Reply) => (r?.status === 401 && (msg as { type?: string }).type !== "setCode" && askForCode(), r));
 
 const toDataUrl = (blob: Blob) =>
   new Promise<string>((resolve, reject) => {
@@ -129,6 +132,8 @@ root.innerHTML = `
   .mic.on { background: #a8380a; }
   .mic.speaking { background: var(--raised); color: var(--t1); }
   .mic:disabled { opacity: .6; cursor: wait; }
+  .pause { flex-shrink: 0; width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 10px;
+    background: transparent; color: var(--t1); }
   .mic kbd { margin-left: auto; height: 22px; display: inline-flex; align-items: center; padding: 0 6px; border-radius: 4px;
     border: 1px solid currentColor; border-bottom-width: 2px; opacity: .7; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .wave { display: flex; align-items: center; gap: 3px; height: 18px; }
@@ -150,6 +155,18 @@ root.innerHTML = `
     box-shadow: var(--shadow); font: 500 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; }
   .pill > span:first-child { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: var(--acc); color: #fff; }
   .pill .mark { font-weight: 400; color: var(--t3); }
+  .locked :is(.stages, .feed, .actions, .bar) { display: none; }
+  .gate { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+  .gate label { font-weight: 500; }
+  .gate p { margin: 0; color: var(--t2); }
+  .gate span { display: flex; gap: 8px; }
+  .gate input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px;
+    background: var(--raised); color: var(--t1); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .gate button { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--prim); color: var(--on-prim); font-weight: 500; }
+  .gate button:disabled { opacity: .6; cursor: wait; }
+  .gate .cancel { border: 1px solid var(--line2); background: transparent; color: var(--t1); font-weight: 400; }
+  .gate .gate-error { padding: 8px 12px; border-radius: 8px; background: var(--err); color: var(--t1); }
+  .link { margin-left: auto; border: 0; background: none; padding: 0; color: var(--t2); font-size: 13px; text-decoration: underline; }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuemin="320" aria-valuemax="720" tabindex="0"></div>
@@ -163,12 +180,15 @@ root.innerHTML = `
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label></div>
+  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label><button type="button" class="link" id="change-code">Change Access Code</button></div>
+  <form class="gate" hidden><label for="code">Access Code</label><p>Enter the Access Code you were given to start practising.</p>
+    <span><input id="code" autocomplete="off" spellcheck="false"><button>Save</button><button type="button" class="cancel" hidden>Cancel</button></span>
+    <p class="gate-error" role="alert" hidden></p></form>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
+  <div class="bar"><button class="mic" aria-pressed="false"></button><button class="pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
 
@@ -178,6 +198,7 @@ const feed = $<HTMLElement>(".feed");
 const status = $<HTMLElement>("[role=status]"); // always mounted, so screen readers announce its text changing
 const actions = $<HTMLElement>(".actions");
 const mic = $<HTMLButtonElement>(".mic");
+const pauseBtn = $<HTMLButtonElement>(".pause");
 
 // Static icon markup only, never page or coach text
 const svg = (paths: string) => {
@@ -186,7 +207,6 @@ const svg = (paths: string) => {
   return t.content.firstChild as SVGElement;
 };
 const MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
-const PAUSE_ICON = '<path d="M9 5v14M15 5v14"/>';
 const VOLUME_ICON ='<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
 
 const languageSelect = $<HTMLSelectElement>("#language");
@@ -276,13 +296,16 @@ function render(s: State) {
   $<HTMLButtonElement>("#restart").title = s.ui.startOver;
   mic.classList.toggle("on", s.listening);
   mic.classList.toggle("speaking", s.speaking && !s.listening);
-  mic.setAttribute("aria-pressed", String(s.handsFree ? s.active : s.listening));
-  mic.disabled = s.busy && !s.active; // running Hands-free: a press while thinking pauses it
+  mic.setAttribute("aria-pressed", String(s.listening));
+  mic.disabled = s.busy && !(s.handsFree && s.speaking); // Hands-free: a press while the reply's voice plays interrupts it
+  pauseBtn.hidden = !(s.handsFree && s.active);
+  pauseBtn.setAttribute("aria-label", s.ui.pause);
+  pauseBtn.title = s.ui.pause;
   const wave = Object.assign(document.createElement("span"), { className: "wave" });
   wave.setAttribute("aria-hidden", "true");
   wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
   mic.replaceChildren(
-    s.handsFree && s.active ? svg(PAUSE_ICON) : s.listening || s.speaking ? wave : svg(MIC_ICON),
+    s.listening || s.speaking ? wave : svg(MIC_ICON),
     Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
     Object.assign(document.createElement("kbd"), { textContent: "Space" }),
   );
@@ -322,6 +345,7 @@ mic.addEventListener("pointerup", stop);
 mic.addEventListener("pointerleave", stop);
 mic.addEventListener("pointercancel", stop);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
+pauseBtn.onclick = session.pauseHandsFree;
 $<HTMLButtonElement>("#restart").onclick = session.restart;
 
 // ---- layout (#51, #68): defaults to a docked non-overlapping right partition; can switch to a floating card or pill.
@@ -521,5 +545,39 @@ window.addEventListener("resize", (e) => {
 applyLayout();
 bindSpaceKey(session);
 render(session.state);
+
+// ---- Access Code (ADR 0016): asked for on first open and after a 401, then kept by the worker
+const gate = $<HTMLFormElement>(".gate");
+const codeField = $<HTMLInputElement>("#code");
+const saveButton = $<HTMLButtonElement>(".gate button");
+const cancelButton = $<HTMLButtonElement>(".gate .cancel");
+const codeError = $<HTMLElement>(".gate-error");
+const CODE_ERRORS: Record<number, string> = {
+  401: "That code didn't work. Check it and try again.",
+  429: "Too many tries. Please wait a minute, then try again.",
+};
+// cancellable: opened from Settings while a working code is saved, so the Student can keep it
+const lock = (locked: boolean, cancellable = false) => {
+  panel.classList.toggle("locked", locked);
+  gate.hidden = !locked;
+  cancelButton.hidden = !cancellable;
+  codeError.hidden = true;
+  codeField.value = "";
+  if (!locked) codeField.blur(); // else Space still counts as typing in the hidden field, and the mic won't start
+};
+askForCode = () => lock(true);
+$<HTMLButtonElement>("#change-code").onclick = () => (lock(true, true), codeField.focus());
+cancelButton.onclick = () => lock(false);
+gate.onsubmit = async (e) => {
+  e.preventDefault();
+  if (!codeField.value.trim()) return codeField.focus();
+  saveButton.disabled = true;
+  const r = await send({ type: "setCode", code: codeField.value }).catch(() => ({ ok: false, status: 0 }) as Reply);
+  saveButton.disabled = false;
+  if (r.ok) return lock(false);
+  codeError.textContent = CODE_ERRORS[r.status] ?? "Couldn't check the code right now. Please try again.";
+  codeError.hidden = false;
+};
+send({ type: "code" }).then((r) => lock(!r?.data?.saved), () => {});
 send({ type: "ready" }).catch(() => {});
 }

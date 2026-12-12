@@ -46,7 +46,8 @@ const FAKE_LEETCODE = `<!doctype html><title>1. Two Sum - LeetCode</title>
   };
 </script>`;
 
-const launch = async () => {
+// A Student who already typed their Access Code (ADR 0016), unless the test is about typing it.
+const launch = async ({ accessCode = "test-code" as string | null } = {}) => {
   const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
     headless: true,
@@ -66,10 +67,14 @@ const launch = async () => {
     localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
     localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
   });
+  if (accessCode) {
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    await worker.evaluate((code) => (globalThis as any).chrome.storage.local.set({ accessCode: code }), accessCode);
+  }
   return ctx;
 };
 
-const API = "https://nischay-sage.vercel.app";
+const API = "https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com";
 
 // A Restatement: message is the spoken Restatement, already ending with the confirmation question
 const RESTATE = {
@@ -85,14 +90,22 @@ const RESTATE = {
 async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
   const replies = [coachReplies].flat();
 
-  const calls = { requests: [] as { path: string; install?: string }[], coach: [] as any[], spoken: [] as string[], direct: [] as string[] };
+  const calls = {
+    requests: [] as { path: string; install?: string; code?: string }[],
+    coach: [] as any[],
+    spoken: [] as string[],
+    direct: [] as string[],
+    rejectedCodes: new Set(["wrong-code"]), // the server answers 401 to these; a test adds one to rotate it out
+  };
   await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
   for (const provider of ["https://generativelanguage.googleapis.com/**", "https://api.sarvam.ai/**"])
     await ctx.route(provider, (r) => (calls.direct.push(r.request().url()), r.abort()));
   await ctx.route(`${API}/api/**`, (r) => {
     const req = r.request();
     const path = new URL(req.url()).pathname;
-    calls.requests.push({ path, install: req.headers()["x-nischay-install"] });
+    calls.requests.push({ path, install: req.headers()["x-nischay-install"], code: req.headers()["x-nischay-code"] });
+    if (calls.rejectedCodes.has(req.headers()["x-nischay-code"])) return r.fulfill({ status: 401, json: { error: "access code" } });
+    if (path === "/api/transcribe" && !req.postData()) return r.fulfill({ status: 400, json: { error: "bad request" } }); // the code check: no audio
     if (path === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
     if (path === "/api/speak") {
       calls.spoken.push(req.postDataJSON().text);
@@ -149,7 +162,95 @@ test("extension on a LeetCode page: relays to our API with the install header, n
     const ids = new Set(api.requests.map((r) => r.install));
     expect(ids.size).toBe(1);
     expect([...ids][0]).toBeTruthy();
+    expect(api.requests.map((r) => r.code)).toEqual(["test-code", "test-code", "test-code"]);
     expect(api.direct).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension asks for the Access Code once, checks it on Save, keeps it, and asks again after a 401", async () => {
+  const ctx = await launch({ accessCode: null });
+  try {
+    const api = await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    const field = panel.getByLabel("Access Code");
+    const wrong = panel.getByRole("alert");
+
+    // First open: only the code card, no coaching yet, and nothing to cancel back to
+    await expect(field).toBeVisible();
+    await expect(panel.locator(".mic")).toBeHidden();
+    await expect(panel.getByRole("button", { name: "Cancel" })).toBeHidden();
+    await panel.getByRole("button", { name: "Save" }).click(); // empty: nothing sent
+    await expect(field).toBeVisible();
+
+    // A wrong code is checked with the server on Save: the card stays and says so
+    await field.fill("wrong-code");
+    await field.press("Enter");
+    await expect(wrong).toHaveText("That code didn't work. Check it and try again.");
+    await expect(field).toBeVisible();
+    await field.fill("  good-code  ");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(field).toBeHidden();
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+
+    // Rotated out on the server: the next request is refused and the card comes back, without the old error
+    api.rejectedCodes.add("good-code");
+    await page.reload();
+    await holdSpace(page);
+    await expect(field).toBeVisible();
+    await expect(wrong).toBeHidden();
+    await field.fill("new-code");
+    await field.press("Enter");
+    await expect(field).toBeHidden();
+
+    // Saved across page loads: no card on the next visit
+    await page.reload();
+    await expect(panel.locator(".mic")).toBeVisible();
+    await expect(field).toBeHidden();
+    expect(api.requests.map((r) => `${r.path} ${r.code}`)).toEqual([
+      "/api/transcribe wrong-code", // the checks on Save
+      "/api/transcribe good-code",
+      "/api/transcribe good-code",
+      "/api/coach good-code",
+      "/api/transcribe good-code", // refused after the rotation
+      "/api/transcribe new-code",
+    ]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension settings change the Access Code, or cancel and keep the old one", async () => {
+  const ctx = await launch();
+  try {
+    const api = await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    const field = panel.getByLabel("Access Code");
+    await expect(panel.locator(".mic")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Settings" }).click();
+    await panel.getByRole("button", { name: "Change Access Code" }).click();
+    await expect(field).toBeVisible();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(field).toBeHidden();
+    await expect(panel.locator(".mic")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Change Access Code" }).click();
+    await field.fill("wrong-code");
+    await field.press("Enter");
+    await expect(panel.getByRole("alert")).toBeVisible();
+    await field.fill("new-code");
+    await field.press("Enter");
+    await expect(field).toBeHidden();
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    expect(api.requests.map((r) => r.code)).toEqual(["wrong-code", "new-code", "new-code", "new-code"]);
   } finally {
     await ctx.close();
   }
@@ -455,7 +556,7 @@ test("main-world inserts into bundled Monaco (no window.monaco), Ace (no window.
   await page.setContent(`<textarea id="code" style="width:400px;height:300px">def solve():\n    pass</textarea>`);
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Loop"] }, "*"));
-  await expect(page.locator("#code")).toHaveValue("// Problem: Sum\n// 1. Loop\n\ndef solve():\n    pass");
+  await expect(page.locator("#code")).toHaveValue("# Problem: Sum\n# 1. Loop\n\ndef solve():\n    pass");
 });
 
 test("generic site: reads problem title & statement and inserts pseudocode into page editor", async ({ page }) => {
@@ -475,7 +576,7 @@ test("generic site: reads problem title & statement and inserts pseudocode into 
 
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Array Sum", steps: ["Create total", "Loop"] }, "*"));
-  await expect(page.locator("#editor")).toHaveValue("// Problem: Array Sum\n// 1. Create total\n// 2. Loop\n\ndef solve():\n    pass");
+  await expect(page.locator("#editor")).toHaveValue("# Problem: Array Sum\n# 1. Create total\n# 2. Loop\n\ndef solve():\n    pass");
 });
 
 test("readerFor: reads HackerRank and third-party coding sites without hardcoding LeetCode", async ({ page }) => {
@@ -502,6 +603,95 @@ test("main-world inserts into real Monaco even when window.monaco is hidden (Hac
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Two Sum", steps: ["Create hash map"] }, "*"));
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Problem: Two Sum");
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create hash map");
+});
+
+test("main-world uses language-specific comments (#, --, //) across HackerRank-style selectors and code (#70)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. HackerRank-style bundled Monaco without data-mode-id, using Python 3 dropdown & Python code
+  await page.setContent(`
+    <label>Language <select aria-label="Language"><option selected>Python 3</option><option>Java 15</option></select></label>
+    <div id="wrap"><div class="monaco-editor" style="height:400px"><textarea class="inputarea"></textarea></div></div>
+    <script>
+      window.__pasted = [];
+      document.querySelector("textarea.inputarea").addEventListener("paste", (e) => {
+        e.preventDefault();
+        window.__pasted.push(e.clipboardData.getData("text/plain"));
+      });
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Compare the Triplets", steps: ["Compare each element"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__pasted)).toEqual(["# Problem: Compare the Triplets\n# 1. Compare each element\n\n"]);
+
+  // 2. Python detected from starter code inside textarea when no selector/attribute exists
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def simpleArraySum(ar):\n    # Write your code here\n    pass</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Simple Array Sum", steps: ["Sum elements"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Problem: Simple Array Sum\n# 1. Sum elements\n\ndef simpleArraySum(ar):\n    # Write your code here\n    pass");
+
+  // 3. SQL (MySQL / PostgreSQL) uses -- comments
+  await page.goto("about:blank");
+  await page.setContent(`
+    <select name="language"><option selected>MySQL 8.0</option></select>
+    <textarea id="code" style="width:400px;height:300px">SELECT * FROM users;</textarea>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Query", steps: ["Filter rows"] }, "*"));
+  await expect(page.locator("#code")).toHaveValue("-- Problem: Query\n-- 1. Filter rows\n\nSELECT * FROM users;");
+
+  // 4. Rust / C++17 / Java use // comments (Rust must not match R's #)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="rust"></div></div>
+    <script>
+      window.__cm6 = [];
+      document.querySelector(".cm-content").cmView = { view: { dispatch: (tr) => window.__cm6.push(tr.changes.insert) } };
+    </script>
+  `);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "Sum", steps: ["Iterate"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm6)).toEqual(["// Problem: Sum\n// 1. Iterate\n\n"]);
+});
+
+test("main-world language detection edge cases from review (#70)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const cases: { name: string; html: string; expected: string }[] = [
+    { name: "Shell Script label", html: `<select name="language"><option selected>Shell Script</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "unrelated select is ignored", html: `<select name="page"><option selected>Ex 1</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "statement snippet is ignored", html: `<p><code class="language-python">python</code></p><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Scala def is not Python", html: `<textarea id="code" style="width:400px;height:300px">def solve(n: Int): Int = n</textarea>`, expected: "//" },
+    { name: "Go select is not SQL", html: `<textarea id="code" style="width:400px;height:300px">select {\n}</textarea>`, expected: "//" },
+    { name: "inherited key is not a language", html: `<select name="language"><option selected>constructor</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Ex 1 in a language-looking element", html: `<div class="language-tabs">Ex 1</div><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "//" },
+    { name: "Python with-statement is not SQL", html: `<textarea id="code" style="width:400px;height:300px">with lock as l:\n    pass</textarea>`, expected: "//" },
+    { name: "open menu: picks the selected language", html: `<ul><li class="language-option">C++</li><li class="language-option selected">Python3</li></ul><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+    { name: "generic aria-label does not block the language select", html: `<select name="language"><option selected>Python 3</option></select><textarea id="code" aria-label="Code editor" style="width:400px;height:300px">x</textarea>`, expected: "#" },
+  ];
+  for (const c of cases) {
+    await page.goto("about:blank");
+    await page.setContent(c.html);
+    await page.addScriptTag({ content: mainWorld });
+    await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+    await expect(page.locator("#code"), c.name).toHaveValue(new RegExp(`^${c.expected} Problem: T\\n${c.expected} 1\\. S`));
+  }
+
+  // CodeMirror 5 whose mode is only a MIME string
+  await page.goto("about:blank");
+  await page.setContent(`<div class="CodeMirror" style="height:200px"></div>`);
+  await page.evaluate(() => {
+    (window as any).__cm5 = [];
+    (document.querySelector(".CodeMirror") as any).CodeMirror = {
+      getMode: () => ({}),
+      getOption: () => "text/x-python",
+      getValue: () => "",
+      replaceRange: (t: string) => (window as any).__cm5.push(t),
+    };
+  });
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__cm5)).toEqual(["# Problem: T\n# 1. S\n\n"]);
 });
 
 test("partition layout: 100vw and position:fixed page shells stay on the left without overlapping the side panel (#68)", async () => {

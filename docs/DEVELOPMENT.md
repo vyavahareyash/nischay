@@ -27,23 +27,21 @@ npm run dev            # reads the repo-root .env
 
 ## Extension
 
-The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay-sage.vercel.app`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in three places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json), `host_permissions` in [extension/manifest.json](../extension/manifest.json), and `API` in [web/tests/extension.spec.ts](../web/tests/extension.spec.ts), which mocks it so the tests need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
+The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in three places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json), `host_permissions` in [extension/manifest.json](../extension/manifest.json), and `API` in [web/tests/extension.spec.ts](../web/tests/extension.spec.ts), which mocks it so the tests need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
 
 ## Deploy
 
-The extension calls the web app's API routes on Vercel. Someone with access to the Vercel account sets it up once:
+The API runs as one container (the [web/Dockerfile](../web/Dockerfile) image) on the AWS Lightsail container service `nischay` in `ap-southeast-2` (Micro, 1 node, ≈ $10/month from AWS credits). How it was set up, and why, is in the [migration plan](superpowers/plans/2026-12-12-vercel-to-aws-lightsail.md).
 
-1. Create the Vercel project with root directory `web`. [web/vercel.json](../web/vercel.json) runs the API in Mumbai (`bom1`), next to the Students and Sarvam; Vercel's default, Washington DC, added seconds to every call.
-2. Set the env vars `GEMINI_API_KEY`, `SARVAM_API_KEY` and `GEMINI_MODEL=gemini-3.5-flash-lite`.
-3. Add one firewall rule (see [web/lib/rateLimit.ts](../web/lib/rateLimit.ts)): **@vercel/firewall** rate limit ID equals `nischay-api`, then rate limit, fixed window, 30 requests per 60 s. Every route checks it with the key `<install ID>:<IP>`.
+- **Deploys are automatic.** Every merge to `main` that changes `web/**` runs [.github/workflows/deploy.yml](../.github/workflows/deploy.yml): it builds the image, pushes it, and deploys a copy of the live deployment with only the image swapped. It can also be started by hand from the Actions tab. If a deployment fails, the previous image keeps serving.
+- **Env vars and keys live only in the Lightsail deployment**, never in git or GitHub: `GEMINI_API_KEY`, `GEMINI_MODEL`, `SARVAM_API_KEY`, the `LLM_*` settings, `RATE_LIMIT=on` and `ACCESS_CODES`. To change one, create a new deployment in the Lightsail console (Containers → nischay → Deployments → Modify) with everything else unchanged. Later deploys from GitHub copy it.
+- **Rate limit and Access Code:** with `RATE_LIMIT=on`, every route counts requests in process (30 per 60 s per `<install ID>:<IP>`, `429` over it), then checks the Access Code (`401`) ([web/lib/rateLimit.ts](../web/lib/rateLimit.ts), [ADR 0016](adr/0016-access-code-entered-once.md)). Counts are per process, which is exact while the service runs one node. To rotate codes, deploy `ACCESS_CODES=new,old`, hand out the new one, then deploy `new` alone.
+- **Spending limits** are set in Google AI Studio and the Sarvam dashboard. The AWS budget alert is $12/month.
+- **Check:** `curl https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com/api/coach` returns `{"keySet":true}`.
 
-   Over the limit, the route answers `429`. If the rule is missing, the logs warn "Firewall rule … is missing". If the check fails, the request goes through. Outside Vercel the check is skipped. The Hobby plan allows only one rate-limit rule, so a script that sends a new install ID each time isn't stopped; the spending limits in step 4 bound it. On Pro, add a looser IP-only rule as a second check.
-4. Set spending limits in Google AI Studio and in the Sarvam dashboard.
-5. Check that `curl https://nischay-sage.vercel.app/api/coach` returns `{"keySet":true}`.
+**Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Lightsail console (Containers → nischay → Logs), or with `aws lightsail get-container-log --region ap-southeast-2 --service-name nischay --container-name web --filter-pattern cost`, filter `"cost"`, then the install ID **and** the time window of the measured run (the extension's ID covers every session on that install; the web demo's is per page load), and add up `inr`. Total spend is in the AI Studio and Sarvam dashboards.
 
-**Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Vercel project's runtime logs, filter `"cost"`, then the install ID **and** the time window of the measured run (the extension's ID covers every session on that install; the web demo's is per page load), and add up `inr`. Vercel keeps runtime logs only briefly, so read them right after a measured run. Total spend is in the AI Studio and Sarvam dashboards.
-
-If Vercel assigns a different domain, change it in the three places listed under [Extension](#extension), run `npm run build:extension` and commit.
+If the service URL ever changes (for example, a custom domain), change it in the three places listed under [Extension](#extension), run `npm run build:extension` and commit.
 
 ## Brand assets
 

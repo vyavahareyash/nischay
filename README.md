@@ -54,13 +54,13 @@ Works on LeetCode today. CodeChef and HackerRank problem pages load the panel to
 
 > **⚠️ Using an ad blocker or privacy extension?**
 > Extensions like uBlock Origin, AdGuard, or Brave Shields can block the calls Nischay makes to its server, causing coaching to silently fail.
-> If Nischay stops responding, disable your ad blocker on the LeetCode tab (or allowlist `nischay-sage.vercel.app`) and reload the page.
+> If Nischay stops responding, disable your ad blocker on the LeetCode tab (or allowlist `nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com`) and reload the page.
 
 <img src=".github/divider-kn.svg" width="100%" alt="">
 
 ## Privacy
 
-You don't need an account or any API keys. The extension sends your recorded speech, the problem title and statement, and your coaching conversation to the Nischay server (`nischay-sage.vercel.app`), which passes them to Google Gemini and Sarvam with our keys. The server does not save your speech or conversation. To share the rate limit fairly, the extension sends a random install ID it creates once; it is not linked to you.
+You don't need an account or any API keys, only the Access Code you were given: the panel asks for it once, keeps it in Chrome on your computer, and sends it with every request. The extension sends your recorded speech, the problem title and statement, and your coaching conversation to the Nischay server (`nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com`), which passes them to Google Gemini and Sarvam with our keys. The server does not save your speech or conversation. To share the rate limit fairly, the extension sends a random install ID it creates once; it is not linked to you.
 
 <img src=".github/divider-bn.svg" width="100%" alt="">
 

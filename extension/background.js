@@ -14,6 +14,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "Listening\u2026",
     speaking: "Speaking\u2026",
     thinking: "Thinking\u2026",
@@ -48,6 +50,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "Sun raha hoon\u2026",
     speaking: "Bol raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
@@ -82,6 +86,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "\u0938\u0941\u0928 \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     speaking: "\u092C\u094B\u0932 \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     thinking: "\u0938\u094B\u091A \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
@@ -116,6 +122,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
     speaking: "\u092C\u094B\u0932\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
@@ -150,6 +158,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     speaking: "\u0BAA\u0BC7\u0B9A\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
@@ -184,6 +194,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     speaking: "\u0C2E\u0C3E\u0C1F\u0C4D\u0C32\u0C3E\u0C21\u0C41\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
@@ -218,6 +230,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     speaking: "\u0CAE\u0CBE\u0CA4\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
@@ -252,6 +266,8 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
+    interrupt: "Tap to interrupt",
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
     speaking: "\u09AC\u09B2\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
@@ -297,6 +313,8 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
+      interrupt: "Tap to interrupt",
       listening: "Aiktoy\u2026",
       speaking: "Boltoy\u2026",
       thinking: "Vichar kartoy\u2026",
@@ -331,6 +349,8 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
+      interrupt: "Tap to interrupt",
       listening: "Kekkuren\u2026",
       speaking: "Pesuren\u2026",
       thinking: "Yosikkuren\u2026",
@@ -365,6 +385,8 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
+      interrupt: "Tap to interrupt",
       listening: "Vintunnaanu\u2026",
       speaking: "Maatladutunnaanu\u2026",
       thinking: "Aalochistunnaanu\u2026",
@@ -399,6 +421,8 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
+      interrupt: "Tap to interrupt",
       listening: "Keluttiddene\u2026",
       speaking: "Maataaduttiddene\u2026",
       thinking: "Yochisuttiddene\u2026",
@@ -433,6 +457,8 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
+      interrupt: "Tap to interrupt",
       listening: "Shunchhi\u2026",
       speaking: "Bolchhi\u2026",
       thinking: "Bhabchhi\u2026",
@@ -575,7 +601,20 @@
     return true;
   });
   async function handle(msg, tab) {
-    const api = fetchApi("https://nischay-sage.vercel.app", { "X-Nischay-Install": await installId() });
+    const { accessCode } = await chrome.storage.local.get("accessCode");
+    if (msg.type === "code") return { ok: true, status: 200, data: { saved: Boolean(accessCode) } };
+    if (msg.type === "setCode") {
+      const code = typeof msg.code === "string" ? msg.code.trim() : "";
+      if (!code) return { ok: false, status: 400, data: { error: "empty code" } };
+      const { status } = await fetch(`${"https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com"}/api/transcribe`, {
+        method: "POST",
+        headers: { "X-Nischay-Install": await installId(), "X-Nischay-Code": code }
+      });
+      if (status === 401 || status === 429 || status >= 500) return { ok: false, status };
+      await chrome.storage.local.set({ accessCode: code });
+      return { ok: true, status: 200 };
+    }
+    const api = fetchApi("https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com", { "X-Nischay-Install": await installId(), ...accessCode && { "X-Nischay-Code": accessCode } });
     if (msg.type === "coach")
       return api.coach(msg.body, (text) => tab !== void 0 && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {
       }));
