@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Tasks marked **(manual)** are done by a person in the AWS console or a terminal with AWS credentials; an agent prepares the commands and waits.
 
-> **Status (12 Dec 2026):** Tasks 1, 2, 3 and 5 are done. The API runs on Lightsail (deployment `:nischay.web.2`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87 and #89–#92). Still open: two streaming smoke checks, inviting and reloading teammates, Task 4 (optional) and Task 6 (cutover).
+> **Status (12 Dec 2026):** Tasks 1, 2, 3 and 5 are done (all Task 3 smoke checks ticked). The API runs on Lightsail (deployment `:nischay.web.2`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87 and #89–#92). Still open: inviting and reloading teammates, Task 4 (optional) and Task 6 (cutover).
 
 **Goal:** Serve the Nischay web app and its API from AWS (Lightsail container service, Sydney) instead of Vercel, paid from the $100 new-account credits, with the same rate limit and the local extension build pointing at it.
 
@@ -135,10 +135,10 @@ The project uses the new AWS experience: people are **team members** invited by 
   ```
   Expected: `get-container-services ... --query 'containerServices[0].state'` returns `DEPLOYING` → `RUNNING`. If it fails, read `aws lightsail get-container-log --region ap-southeast-2 --service-name nischay --container-name web`.
 
-- [ ] **Step 4: Smoke checks** against the service URL, each one ticked:
+- [x] **Step 4: Smoke checks** against the service URL, each one ticked:
   - [x] Home page loads over HTTPS in a browser.
-  - [ ] One full coaching turn on the web app (this spends a few paise of real API money, by intent): text appears **progressively** and voice starts before the reply ends (streaming not buffered — Review Focus 4). *Since `web.2` the web app gets 401s by design (ADR 0016), so do this check in the extension.*
-  - [ ] `curl -N` the coach endpoint and watch NDJSON lines arrive one by one, not all at once. *Since `web.2` this needs `-H 'X-Nischay-Code: <code>'`.*
+  - [x] One full coaching turn on the web app (this spends a few paise of real API money, by intent): text appears **progressively** and voice starts before the reply ends (streaming not buffered — Review Focus 4). *Since `web.2` the web app gets 401s by design (ADR 0016), so do this check in the extension.*
+  - [x] `curl -N` the coach endpoint and watch NDJSON lines arrive one by one, not all at once. *Since `web.2` this needs `-H 'X-Nischay-Code: <code>'`.*
   - [x] Container log shows the per-turn cost line, and the browser never shows a cost.
   - [x] Rate limit: 31 quick `curl -s -o /dev/null -w '%{http_code}\n' -X POST <url>/api/transcribe -H 'x-nischay-install: smoke'` calls → the 31st prints `429`. (Calls 1–30 return 400: no audio is rejected in `web/lib/voice.ts:26` before any provider call, so this spends nothing.)
   - [x] Forwarded-for: temporarily log `x-forwarded-for` once (or read the 429 behaviour with a spoofed `-H 'x-forwarded-for: 1.2.3.4'`, which must still hit 429) to confirm the **last** entry is the real client IP (Review Focus 1).
