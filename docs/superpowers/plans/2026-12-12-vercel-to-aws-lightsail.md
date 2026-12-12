@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Tasks marked **(manual)** are done by a person in the AWS console or a terminal with AWS credentials; an agent prepares the commands and waits.
 
-> **Status (12 Dec 2026):** Tasks 1, 2, 3 and 5 are done (all Task 3 smoke checks ticked). The API runs on Lightsail (deployment `:nischay.web.2`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87 and #89–#92). Still open: inviting and reloading teammates, Task 4 (optional) and Task 6 (cutover).
+> **Status (12 Dec 2026):** Tasks 1–5 are done. The API runs on Lightsail (deployed from GitHub on merge to `main`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87, #89–#92, #95 and #96). Still open: inviting and reloading teammates, and Task 6 (cutover).
 
 **Goal:** Serve the Nischay web app and its API from AWS (Lightsail container service, Sydney) instead of Vercel, paid from the $100 new-account credits, with the same rate limit and the local extension build pointing at it.
 
@@ -157,11 +157,13 @@ The project uses the new AWS experience: people are **team members** invited by 
 **Interfaces:**
 - Consumes: the live deployment from Task 3. The job **copies the current deployment and swaps only the image**, so keys never go to GitHub.
 
-- [ ] **Step 1 (manual):** IAM → Identity providers → add `token.actions.githubusercontent.com` (audience `sts.amazonaws.com`). Create role `nischay-deploy` trusted only for `repo:vyavahareyash/nischay:ref:refs/heads/main`, with a policy allowing on the `nischay` service: `lightsail:GetContainerServices`, `lightsail:CreateContainerServiceRegistryLogin`, `lightsail:RegisterContainerImage`, `lightsail:CreateContainerServiceDeployment`. Save the role ARN as the GitHub repo **variable** `AWS_DEPLOY_ROLE_ARN`.
-- [ ] **Step 2:** `deploy.yml`: on `push` to `main` (and `workflow_dispatch`), `permissions: id-token: write, contents: read`; `aws-actions/configure-aws-credentials@v4` with the role and `ap-southeast-2`; install `lightsailctl`; `docker build -t nischay-web web/`; `push-container-image` (label `web`); read the image name from its output; `get-container-services` → take `currentDeployment.containers` and `publicEndpoint`, set `.web.image` to the new name with `jq`, then `create-container-service-deployment` with them; wait until state is `RUNNING` (fail the job after ~10 min).
-- [ ] **Step 3:** Merge via PR; watch the Actions run deploy; the site serves the new commit.
+*Done in PRs #95 and #96. The deploy uses an access key instead of OIDC: the new AWS experience denies `iam:*Provider*` on both the Free and Paid plans, so a GitHub identity provider needs advanced features activated.*
 
-**✅ Checkpoint 4:** a merge to `main` reaches the AWS URL with no manual step, and GitHub holds no API keys.
+- [x] **Step 1 (manual):** ~~IAM → Identity providers → OIDC role~~ (blocked, see above). Instead, IAM user `nischay-deploy` (no console login) with the customer-managed policy `lightsail-deploy`, which allows `lightsail:GetContainerServices`, `lightsail:CreateContainerServiceRegistryLogin`, `lightsail:RegisterContainerImage` and `lightsail:CreateContainerServiceDeployment` on `*` (the only Lightsail service in the project). Its access key is stored as `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` in the GitHub environment `production`, which only protected branches (`main`) can use. **The key can read the deployment env (API keys, Access Codes).** If it may have leaked, deactivate it in IAM, then rotate the provider keys.
+- [x] **Step 2:** `deploy.yml`: runs on `push` to `main` touching `web/**` or the workflow, and on `workflow_dispatch`. Uses the access key, `allowed-account-ids` 437843574759 and `ap-southeast-2`. Then: install `lightsailctl`, build, `push-container-image` (label `web`), copy `currentDeployment.containers` and `publicEndpoint` with `.web.image` swapped, deploy, and wait until the new image is live (fails after 10 min; on FAILED the old image keeps serving). Env values of 8+ characters are masked in the log.
+- [x] **Step 3:** Merging #95 deployed `:nischay.web.3` in 3m47s. Only the image changed (same 11 env keys); afterward the home page returned 200 and a request without a code returned 401.
+
+**✅ Checkpoint 4:** a merge to `main` reaches the AWS URL with no manual step, and GitHub holds no API keys. *(GitHub does hold the deploy key; see Step 1.)*
 
 ---
 

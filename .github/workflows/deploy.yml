@@ -30,12 +30,13 @@ jobs:
     timeout-minutes: 25
     environment: production # holds the key; its branch rule lets only main read it
     steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: actions/checkout@v5
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
+          allowed-account-ids: "437843574759" # the Nischay project; stop if the key belongs to any other account
       - name: Install lightsailctl
         run: |
           sudo curl -fsSL https://s3.us-west-2.amazonaws.com/lightsailctl/latest/linux-amd64/lightsailctl -o /usr/local/bin/lightsailctl
@@ -53,8 +54,10 @@ jobs:
           IMAGE: ${{ steps.push.outputs.image }}
         run: |
           svc=$(aws lightsail get-container-services --service-name "$SERVICE" --query 'containerServices[0]' --output json)
-          # never print $svc: it holds the env values. Mask them too, in case a later error echoes them.
-          jq -r '.currentDeployment.containers[].environment // {} | .[]' <<<"$svc" | while IFS= read -r v; do if [ -n "$v" ]; then echo "::add-mask::$v"; fi; done
+          # never print $svc: it holds the env values. Mask the secret ones too, in case a later error echoes them.
+          # Only values of 8+ characters: keys and codes are long, and masking short ones like RATE_LIMIT=on blanks
+          # every "on" in the log.
+          jq -r '.currentDeployment.containers[].environment // {} | .[]' <<<"$svc" | while IFS= read -r v; do if [ ${#v} -ge 8 ]; then echo "::add-mask::$v"; fi; done
           jq --arg img "$IMAGE" '.currentDeployment.containers | .web.image = $img' <<<"$svc" > "$RUNNER_TEMP/containers.json"
           jq '.currentDeployment.publicEndpoint' <<<"$svc" > "$RUNNER_TEMP/endpoint.json"
           aws lightsail create-container-service-deployment --service-name "$SERVICE" \
