@@ -222,17 +222,15 @@ export default function Home() {
         <div className="bar">
           <button
             className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
-            aria-pressed={s.handsFree ? s.active : s.listening}
-            disabled={s.busy && !s.active /* running Hands-free: a press while thinking pauses it */}
+            aria-pressed={s.listening}
+            disabled={s.busy && !(s.handsFree && s.speaking) /* Hands-free: a press while the reply's voice plays interrupts it */}
             onPointerDown={() => session.current?.micDown()}
             onPointerUp={stop}
             onPointerLeave={stop}
             onPointerCancel={stop}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {s.handsFree && s.active ? (
-              <Icon d={PAUSE} />
-            ) : s.listening || s.speaking ? (
+            {s.listening || s.speaking ? (
               <span className="wave" aria-hidden="true">
                 <i />
                 <i />
@@ -246,6 +244,11 @@ export default function Home() {
             <span>{micLabel(s)}</span>
             <kbd>Space</kbd>
           </button>
+          {s.handsFree && s.active && (
+            <button className="pause" aria-label={s.ui.pause} title={s.ui.pause} onClick={() => session.current?.pauseHandsFree()}>
+              <Icon d={PAUSE} />
+            </button>
+          )}
         </div>
       </section>
     </main>

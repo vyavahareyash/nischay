@@ -132,6 +132,8 @@ root.innerHTML = `
   .mic.on { background: #a8380a; }
   .mic.speaking { background: var(--raised); color: var(--t1); }
   .mic:disabled { opacity: .6; cursor: wait; }
+  .pause { flex-shrink: 0; width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 10px;
+    background: transparent; color: var(--t1); }
   .mic kbd { margin-left: auto; height: 22px; display: inline-flex; align-items: center; padding: 0 6px; border-radius: 4px;
     border: 1px solid currentColor; border-bottom-width: 2px; opacity: .7; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .wave { display: flex; align-items: center; gap: 3px; height: 18px; }
@@ -186,7 +188,7 @@ root.innerHTML = `
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
+  <div class="bar"><button class="mic" aria-pressed="false"></button><button class="pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
 
@@ -196,6 +198,7 @@ const feed = $<HTMLElement>(".feed");
 const status = $<HTMLElement>("[role=status]"); // always mounted, so screen readers announce its text changing
 const actions = $<HTMLElement>(".actions");
 const mic = $<HTMLButtonElement>(".mic");
+const pauseBtn = $<HTMLButtonElement>(".pause");
 
 // Static icon markup only, never page or coach text
 const svg = (paths: string) => {
@@ -204,7 +207,6 @@ const svg = (paths: string) => {
   return t.content.firstChild as SVGElement;
 };
 const MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
-const PAUSE_ICON = '<path d="M9 5v14M15 5v14"/>';
 const VOLUME_ICON ='<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
 
 const languageSelect = $<HTMLSelectElement>("#language");
@@ -294,13 +296,16 @@ function render(s: State) {
   $<HTMLButtonElement>("#restart").title = s.ui.startOver;
   mic.classList.toggle("on", s.listening);
   mic.classList.toggle("speaking", s.speaking && !s.listening);
-  mic.setAttribute("aria-pressed", String(s.handsFree ? s.active : s.listening));
-  mic.disabled = s.busy && !s.active; // running Hands-free: a press while thinking pauses it
+  mic.setAttribute("aria-pressed", String(s.listening));
+  mic.disabled = s.busy && !(s.handsFree && s.speaking); // Hands-free: a press while the reply's voice plays interrupts it
+  pauseBtn.hidden = !(s.handsFree && s.active);
+  pauseBtn.setAttribute("aria-label", s.ui.pause);
+  pauseBtn.title = s.ui.pause;
   const wave = Object.assign(document.createElement("span"), { className: "wave" });
   wave.setAttribute("aria-hidden", "true");
   wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
   mic.replaceChildren(
-    s.handsFree && s.active ? svg(PAUSE_ICON) : s.listening || s.speaking ? wave : svg(MIC_ICON),
+    s.listening || s.speaking ? wave : svg(MIC_ICON),
     Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
     Object.assign(document.createElement("kbd"), { textContent: "Space" }),
   );
@@ -340,6 +345,7 @@ mic.addEventListener("pointerup", stop);
 mic.addEventListener("pointerleave", stop);
 mic.addEventListener("pointercancel", stop);
 mic.addEventListener("contextmenu", (e) => e.preventDefault());
+pauseBtn.onclick = session.pauseHandsFree;
 $<HTMLButtonElement>("#restart").onclick = session.restart;
 
 // ---- layout (#51, #68): defaults to a docked non-overlapping right partition; can switch to a floating card or pill.

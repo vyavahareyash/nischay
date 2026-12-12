@@ -41,7 +41,7 @@ export type State = {
   script: Script; // how text is shown: native script or Roman letters (speech is always native)
   ui: Ui; // every fixed line the Student sees: their Language Mix if it has a reviewed set, else English
   handsFree: boolean; // silence ends the turn and listening resumes on its own (ADR 0012); off: hold-to-talk
-  active: boolean; // Hands-free is running: the mic button pauses it; off, the mic button starts it
+  active: boolean; // Hands-free is running: the Pause button shows; off, the mic button starts it
 };
 type Reply = { ok: boolean; status: number; data: any };
 
@@ -60,7 +60,7 @@ export const actionsOf = (s: State): Action[] =>
         ? [{ label: s.ui.askHint, run: "askHint" }]
         : [];
 export const micLabel = (s: State) =>
-  s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
+  s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
 
 export type Api = {
   coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: each finished sentence of the reply, early (#28)
@@ -276,8 +276,12 @@ export function createSession(host: Host) {
   // Hands-free is running: set by a mic press or the toggle, cleared by Start over, minimise and toggle-off.
   // A reply arriving after it's cleared is shown, but not spoken, and doesn't reopen the mic.
   let looping = false;
+  // The Student talked over a reply whose voice started before the reply finished arriving (#28): its card is
+  // still shown, but its voice is not resumed. Covers that one card; the next coach call clears it too.
+  let silenced = false;
   const loop = (on: boolean) => {
     looping = on;
+    silenced = false;
     if (state.active !== on) set({ active: on });
   };
   let emptyRounds = 0; // Hands-free clips in a row with no words
@@ -296,6 +300,11 @@ export function createSession(host: Host) {
     set({ cards: [...state.cards, c] });
     // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
     if (!(state.handsFree && looping && c.who === "nischay")) return;
+    if (silenced) {
+      silenced = false;
+      early = [];
+      return queueMicrotask(resume); // after this run, so the phase is set before listening
+    }
     let say = c.say ?? c.text;
     if (early.length) {
       // skip what the early voice already queued; if it doesn't match, the whole card is spoken (never drop text)
@@ -481,9 +490,11 @@ export function createSession(host: Host) {
   async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
     set({ busy: true });
     early = [];
+    silenced = false;
     try {
       const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
-        if (!text || !(state.handsFree && looping)) return; // also after Start over or a language change: the rest is dropped
+        // also after Start over, a language change or an interrupt: the rest is dropped
+        if (!text || silenced || !(state.handsFree && looping)) return;
         early.push(text);
         enqueue(text, state.language);
       });
@@ -793,23 +804,27 @@ export function createSession(host: Host) {
     get state() {
       return state;
     },
-    // Hold-to-talk: press and release. Hands-free: play/pause. A press starts listening (the loop never starts
-    // on its own, so a page load doesn't open the mic); a press while it listens, speaks or thinks pauses it,
-    // so a tap never just moves the loop on to its next step.
+    // Hold-to-talk: press and release. Hands-free: "my turn". A press starts the loop (it never starts on its own,
+    // so a page load doesn't open the mic), and a press while Nischay speaks stops the voice and listens now.
+    // While listening or thinking a press does nothing: silence ends the turn, and pauseHandsFree stops the loop.
     micDown: () => {
       unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
-      if (state.handsFree && looping && (mic || state.speaking || state.busy)) return pauseLoop();
       if (state.handsFree) {
+        if (!looping) {
+          emptyRounds = 0;
+          loop(true);
+        }
+        // the voice of a reply still arriving: its card is shown unspoken, then the mic opens (record waits while busy)
+        if (state.speaking) silenced = state.busy && early.length > 0;
         hush();
-        emptyRounds = 0;
-        loop(true);
-        return record(true); // busy: a no-op; the reply on its way is spoken, then listening resumes
+        return record(true); // listening or busy: a no-op
       }
       if (mic || state.busy) return;
       hush();
       record(false);
     },
     pause: stopLoop, // the panel was minimised: Hands-free waits for the next press
+    pauseHandsFree: pauseLoop, // the Pause button: a turn already sent is kept, its reply shown unspoken
     micUp: () => {
       if (!state.handsFree) mic?.stop();
     },
