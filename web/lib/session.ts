@@ -60,7 +60,7 @@ export const actionsOf = (s: State): Action[] =>
         ? [{ label: s.ui.askHint, run: "askHint" }]
         : [];
 export const micLabel = (s: State) =>
-  s.listening ? s.ui.listening : s.speaking ? s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
+  s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
 
 export type Api = {
   coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: each finished sentence of the reply, early (#28)

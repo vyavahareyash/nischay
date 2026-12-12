@@ -961,6 +961,7 @@ test("Hands-free: the mic button while Nischay speaks stops the voice and listen
   await openHandsFree(page);
 
   await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".mic")).toContainText("Tap to interrupt");
   await page.locator(".mic").click(); // one tap: interrupt
   await expect(page.locator(".mic.on")).toBeVisible();
   await expect(page.locator(".mic")).toHaveAttribute("aria-pressed", "true");
@@ -1581,10 +1582,11 @@ test("actionsOf: Yes/No while confirming, the Hint button on a Gap Question, not
   expect(actionsOf({ ...s, phase: "explain" })).toEqual([]);
 });
 
-test("micLabel: listening, then speaking, then thinking, else tap or hold", () => {
+test("micLabel: listening, then speaking (Hands-free: tap to interrupt), then thinking, else tap or hold", () => {
   const s = { ...initialState, handsFree: false };
   expect(micLabel({ ...s, listening: true, speaking: true, busy: true })).toBe(s.ui.listening);
   expect(micLabel({ ...s, speaking: true, busy: true })).toBe(s.ui.speaking);
+  expect(micLabel({ ...s, handsFree: true, speaking: true, busy: true })).toBe("Tap to interrupt");
   expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
   expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
   expect(micLabel(s)).toBe(s.ui.hold);
