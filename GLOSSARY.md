@@ -12,6 +12,10 @@ _Avoid_: User, candidate, learner
 The coach the Student talks to. Speaks like a friendly college senior, never a teacher.
 _Avoid_: Bot, assistant, AI, copilot
 
+**Access Code**:
+The code a Student is given to use Nischay, typed in once and remembered. Later, a subscription will attach to it.
+_Avoid_: API key, password, licence key, token
+
 ## The practice session
 
 **Problem**:
