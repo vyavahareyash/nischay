@@ -1,5 +1,6 @@
 // Per-site problem title and statement readers, with a generic fallback for any coding site.
-const GENERIC_STATEMENT_SELECTORS = [
+// Coding-specific statement selectors used to detect unlisted coding pages without matching generic prose like "privacy-statement".
+export const PROBE_STATEMENT_SELECTORS = [
   '[data-track-load="description_content"]',
   "[data-qd-rendered-description]",
   "#problem-statement",
@@ -11,8 +12,53 @@ const GENERIC_STATEMENT_SELECTORS = [
   '[class*="problems_problem_content" i]',
   '[class*="problem-content" i]',
   '[class*="challenge-body" i]',
-  '[class*="statement" i]',
-];
+] as const;
+
+export const GENERIC_STATEMENT_SELECTORS = [...PROBE_STATEMENT_SELECTORS, '[class*="statement" i]'] as const;
+
+// Secondary DOM fallback for unlisted coding platforms. Kept free of module-level references
+// so chrome.scripting.executeScript({ func: probeCodingPage, args: [[...PROBE_STATEMENT_SELECTORS]] }) can serialize it.
+export function probeCodingPage(statementSelectors: readonly string[], doc?: Document): boolean {
+  const root = doc ?? document;
+  const docs: Document[] = [root];
+  for (const frame of root.querySelectorAll("iframe")) {
+    try {
+      if (frame.contentDocument) docs.push(frame.contentDocument);
+    } catch {}
+  }
+
+  for (const d of docs) {
+    const hasEditor = [...d.querySelectorAll(".monaco-editor, .ace_editor, .CodeMirror, .cm-editor")].some((el) => {
+      if (el.getAttribute("aria-readonly") === "true") return false;
+      if (el.classList.contains("CodeMirror-readonly") || el.classList.contains("ace_readOnly")) return false;
+      if (el.querySelector('[aria-readonly="true"], .cm-content[contenteditable="false" i], textarea[readonly]')) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    if (hasEditor) return true;
+  }
+
+  const hasStatement = docs.some((d) =>
+    statementSelectors.some((sel) =>
+      [...d.querySelectorAll(sel)].some((el) => {
+        if ((el.textContent ?? "").trim().length === 0) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      }),
+    ),
+  );
+  if (!hasStatement) return false;
+
+  return docs.some((d) =>
+    [...d.querySelectorAll("textarea, [contenteditable]:not([contenteditable='false' i])")].some((el) => {
+      if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
+      if ("readOnly" in el && (el as HTMLTextAreaElement).readOnly) return false;
+      if ("disabled" in el && (el as HTMLTextAreaElement).disabled) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= 150 && r.height >= 80;
+    }),
+  );
+}
 
 const cleanText = (raw?: string | null) =>
   (raw ?? "")
