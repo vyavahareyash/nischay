@@ -27,7 +27,7 @@ npm run dev            # reads the repo-root .env
 
 ## Extension
 
-The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay-sage.vercel.app`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in three places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json), `host_permissions` in [extension/manifest.json](../extension/manifest.json), and `API` in [web/tests/extension.spec.ts](../web/tests/extension.spec.ts), which mocks it so the tests need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
+The extension takes no keys: its background worker relays the panel's calls to our hosted API at `https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com`, sending a random install ID as `X-Nischay-Install` ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)). The domain is set in three places: `--define:API_BASE` in the `build:extension` script in [web/package.json](../web/package.json), `host_permissions` in [extension/manifest.json](../extension/manifest.json), and `API` in [web/tests/extension.spec.ts](../web/tests/extension.spec.ts), which mocks it so the tests need neither the deployment nor keys. After editing [extension/src/](../extension/src/) or the shared code in [web/lib/](../web/lib/), run `cd web && npm run build:extension` and reload the extension in `chrome://extensions`.
 
 ## Deploy
 
