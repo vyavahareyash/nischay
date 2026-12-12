@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Tasks marked **(manual)** are done by a person in the AWS console or a terminal with AWS credentials; an agent prepares the commands and waits.
 
+> **Status (12 Dec 2026):** Tasks 1, 2, 3 and 5 are done. The API runs on Lightsail (deployment `:nischay.web.2`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87 and #89–#92). Still open: two streaming smoke checks, inviting and reloading teammates, Task 4 (optional) and Task 6 (cutover).
+
 **Goal:** Serve the Nischay web app and its API from AWS (Lightsail container service, Sydney) instead of Vercel, paid from the $100 new-account credits, with the same rate limit and the local extension build pointing at it.
 
 **Architecture:** The existing `web/Dockerfile` (Next.js `output: "standalone"`) runs unchanged as one Lightsail container (Micro, 1 node) behind Lightsail's built-in HTTPS endpoint. The Vercel firewall rate limit is replaced by an in-process fixed-window counter, which is correct because there is exactly one long-running process. No database, no other AWS services.
@@ -45,28 +47,28 @@
 **Interfaces:**
 - Produces: `limited(req: Request, now?: number): Promise<Response | null>`. Same name and callers as today (`app/api/{coach,speak,transcribe}/route.ts` call `await limited(req)`; no change there). `now` defaults to `Date.now()` and exists for tests.
 
-- [ ] **Step 1: Write the failing tests** in `web/tests/rateLimit.spec.ts`, pure Node like `cost.spec.ts`. Set `process.env.RATE_LIMIT = "on"` at the top. Helper `req(ip, install?)` builds `new Request("http://x/api/coach", { headers: { "x-forwarded-for": ip, ...(install && { "x-nischay-install": install }) } })`. Use a different IP per test so tests don't share counters.
+- [x] **Step 1: Write the failing tests** in `web/tests/rateLimit.spec.ts`, pure Node like `cost.spec.ts`. Set `process.env.RATE_LIMIT = "on"` at the top. Helper `req(ip, install?)` builds `new Request("http://x/api/coach", { headers: { "x-forwarded-for": ip, ...(install && { "x-nischay-install": install }) } })`. Use a different IP per test so tests don't share counters.
   - `"30 requests pass, the 31st in the same minute is 429"`: 30 calls at `now = 60_000 * 1000` return `null`; the 31st returns status 429 with JSON `{ error: "rate limited" }`.
   - `"next window resets the count"`: after 31 calls at `now = 60_000 * 2000`, a call at `60_000 * 2001` returns `null`.
   - `"installs on one IP are counted separately"`: 30 calls with install `"a"`, then a call with install `"b"` on the same IP returns `null`.
   - `"client-sent forwarded-for prefix is ignored"`: 30 calls with `"1.1.1.1, 9.9.9.9"`, then a call with `"2.2.2.2, 9.9.9.9"` returns 429 (both are client `9.9.9.9`).
   - `"off unless RATE_LIMIT=on"`: with `RATE_LIMIT` deleted, 40 calls all return `null` (restore it after).
 
-- [ ] **Step 2: Run to see them fail**
+- [x] **Step 2: Run to see them fail**
   Run: `cd web && npx playwright test tests/rateLimit.spec.ts`
   Expected: FAIL (the current limiter returns `null` outside Vercel).
 
-- [ ] **Step 3: Implement `limited` in `web/lib/rateLimit.ts`.** Constants `LIMIT = 30`, `WINDOW_MS = 60_000`. Fixed window aligned to the clock: `window = Math.floor(now / WINDOW_MS)`; one module-level `Map<string, number>` of counts, cleared when `window` changes (so memory never grows past one window). IP = last comma-separated entry of `x-forwarded-for`, trimmed. Replace the header comment: why in-process is correct (one container, ADR 0011), and a `shortcut:` line — counts reset on restart or deploy and don't work with scale > 1; move to a shared store (or WAF) if the service ever runs more than one node.
+- [x] **Step 3: Implement `limited` in `web/lib/rateLimit.ts`.** Constants `LIMIT = 30`, `WINDOW_MS = 60_000`. Fixed window aligned to the clock: `window = Math.floor(now / WINDOW_MS)`; one module-level `Map<string, number>` of counts, cleared when `window` changes (so memory never grows past one window). IP = last comma-separated entry of `x-forwarded-for`, trimmed. Replace the header comment: why in-process is correct (one container, ADR 0011), and a `shortcut:` line — counts reset on restart or deploy and don't work with scale > 1; move to a shared store (or WAF) if the service ever runs more than one node.
 
-- [ ] **Step 4: Remove the dependency**
+- [x] **Step 4: Remove the dependency**
   Run: `cd web && npm uninstall @vercel/firewall && grep -rn "@vercel/firewall" app lib || echo clean`
   Expected: `clean`.
 
-- [ ] **Step 5: Run everything**
+- [x] **Step 5: Run everything**
   Run: `cd web && npm run typecheck && npm run lint && npx playwright test`
   Expected: all pass, including the existing `"rate limited: one friendly card, no crash"` in `coach.spec.ts`.
 
-- [ ] **Step 6: Commit and PR**
+- [x] **Step 6: Commit and PR**
   ```bash
   git checkout -b chore/in-process-rate-limit main
   git add web/lib/rateLimit.ts web/tests/rateLimit.spec.ts web/package.json web/package-lock.json
@@ -84,10 +86,10 @@
 The project uses the new AWS experience: people are **team members** invited by email in [AWS Settings](https://settings.aws.com/), not IAM users (IAM Identity Center isn't available). Billing, plan and spend limit live in AWS Settings; budgets in the Billing and Cost Management console.
 
 - [x] **Step 1:** Region `ap-southeast-2` (profile `nischay`, account 437843574759). Staying on the **Free plan**: `aws freetier get-account-plan-state` shows `"accountPlanType": "FREE"`, $100 credits, expires 2027-06-12.
-- [ ] **Step 2:** Invite teammates who deploy as team members in AWS Settings. Locally: `aws login --region ap-southeast-2 --profile nischay`, then `aws sts get-caller-identity --profile nischay` shows the **new** account ID (not 963627011076).
-- [ ] **Step 3:** Billing and Cost Management → Budgets → cost budget **$12/month**, email alerts at 100% actual and 100% forecast (unblended cost, before credits, so you see real burn). Optionally an AWS Settings spend limit of **$20/month** as a hard cap: going over **pauses the project (site down)**, so set it well above the ≈ $10 run rate.
-- [ ] **Step 4:** Install tools: `brew install aws/tap/lightsailctl` (AWS CLI is already installed), Docker running.
-- [ ] **Step 5:** Create the service:
+- [ ] **Step 2:** Invite teammates who deploy as team members in AWS Settings. Locally: `aws login --region ap-southeast-2 --profile nischay`, then `aws sts get-caller-identity --profile nischay` shows the **new** account ID (not 963627011076). *The owner has done this. No teammates are invited yet.*
+- [x] **Step 3:** Billing and Cost Management → Budgets → cost budget **$12/month**, email alerts at 100% actual and 100% forecast (unblended cost, before credits, so you see real burn). Optionally an AWS Settings spend limit of **$20/month** as a hard cap: going over **pauses the project (site down)**, so set it well above the ≈ $10 run rate. *The $12 budget exists. There's no spend limit, because spend limits are a Paid plan setting.*
+- [x] **Step 4:** Install tools: `brew install aws/tap/lightsailctl` (AWS CLI is already installed), Docker running. *`lightsailctl` can't read `aws login` sessions. Before `push-container-image`, run `unset AWS_PROFILE; eval "$(aws configure export-credentials --profile nischay --format env)"`, then check that `aws sts get-caller-identity` prints 437843574759.*
+- [x] **Step 5:** Create the service:
   ```bash
   aws lightsail create-container-service --service-name nischay --power micro --scale 1 --region ap-southeast-2
   aws lightsail get-container-services --service-name nischay --region ap-southeast-2 --query 'containerServices[0].state'
@@ -106,7 +108,7 @@ The project uses the new AWS experience: people are **team members** invited by 
 - Consumes: Task 1's `RATE_LIMIT=on` switch; Task 2's service.
 - Produces: a live URL serving `main`, used by Task 5.
 
-- [ ] **Step 1: Build and push the image** from `main` (Lightsail runs x86, so build for amd64 on an Apple Silicon Mac):
+- [x] **Step 1: Build and push the image** from `main` (Lightsail runs x86, so build for amd64 on an Apple Silicon Mac):
   ```bash
   git checkout main && git pull
   docker build --platform linux/amd64 -t nischay-web web/
@@ -114,19 +116,19 @@ The project uses the new AWS experience: people are **team members** invited by 
   ```
   Expected: output ends with `Refer to this image as ":nischay.web.N" in deployments.` Note `N`.
 
-- [ ] **Step 2: Write the deployment files outside the repo** (they hold keys), e.g. `~/nischay-deploy/containers.json`:
+- [x] **Step 2: Write the deployment files outside the repo** (they hold keys), e.g. `~/nischay-deploy/containers.json`:
   ```json
   { "web": { "image": ":nischay.web.N", "ports": { "3000": "HTTP" },
     "environment": { "RATE_LIMIT": "on", "GEMINI_API_KEY": "…", "GEMINI_MODEL": "…", "SARVAM_API_KEY": "…",
                      "LLM_PROVIDER": "…", "LLM_BASE_URL": "…", "LLM_API_KEY": "…", "LLM_MODEL": "…",
-                     "LLM_IN_USD_PER_M": "…", "LLM_OUT_USD_PER_M": "…" } } }
+                     "LLM_IN_USD_PER_M": "…", "LLM_OUT_USD_PER_M": "…", "ACCESS_CODES": "…" } } }
   ```
   Copy values from the Vercel project's production env (Vercel dashboard → Settings → Environment Variables), not from the local `.env`, so production keeps its own keys. And `~/nischay-deploy/endpoint.json`:
   ```json
   { "containerName": "web", "containerPort": 3000, "healthCheck": { "path": "/" } }
   ```
 
-- [ ] **Step 3: Deploy**
+- [x] **Step 3: Deploy**
   ```bash
   aws lightsail create-container-service-deployment --region ap-southeast-2 --service-name nischay \
     --containers file://$HOME/nischay-deploy/containers.json --public-endpoint file://$HOME/nischay-deploy/endpoint.json
@@ -134,13 +136,14 @@ The project uses the new AWS experience: people are **team members** invited by 
   Expected: `get-container-services ... --query 'containerServices[0].state'` returns `DEPLOYING` → `RUNNING`. If it fails, read `aws lightsail get-container-log --region ap-southeast-2 --service-name nischay --container-name web`.
 
 - [ ] **Step 4: Smoke checks** against the service URL, each one ticked:
-  - [ ] Home page loads over HTTPS in a browser.
-  - [ ] One full coaching turn on the web app (this spends a few paise of real API money, by intent): text appears **progressively** and voice starts before the reply ends (streaming not buffered — Review Focus 4).
-  - [ ] `curl -N` the coach endpoint and watch NDJSON lines arrive one by one, not all at once.
-  - [ ] Container log shows the per-turn cost line, and the browser never shows a cost.
-  - [ ] Rate limit: 31 quick `curl -s -o /dev/null -w '%{http_code}\n' -X POST <url>/api/transcribe -H 'x-nischay-install: smoke'` calls → the 31st prints `429`. (Calls 1–30 return 400: no audio is rejected in `web/lib/voice.ts:26` before any provider call, so this spends nothing.)
-  - [ ] Forwarded-for: temporarily log `x-forwarded-for` once (or read the 429 behaviour with a spoofed `-H 'x-forwarded-for: 1.2.3.4'`, which must still hit 429) to confirm the **last** entry is the real client IP (Review Focus 1).
-  - [ ] Missing key: deploy once with `SARVAM_API_KEY` removed → the app still starts and falls back as designed, then redeploy with it (Review Focus 5). Optional if time is short.
+  - [x] Home page loads over HTTPS in a browser.
+  - [ ] One full coaching turn on the web app (this spends a few paise of real API money, by intent): text appears **progressively** and voice starts before the reply ends (streaming not buffered — Review Focus 4). *Since `web.2` the web app gets 401s by design (ADR 0016), so do this check in the extension.*
+  - [ ] `curl -N` the coach endpoint and watch NDJSON lines arrive one by one, not all at once. *Since `web.2` this needs `-H 'X-Nischay-Code: <code>'`.*
+  - [x] Container log shows the per-turn cost line, and the browser never shows a cost.
+  - [x] Rate limit: 31 quick `curl -s -o /dev/null -w '%{http_code}\n' -X POST <url>/api/transcribe -H 'x-nischay-install: smoke'` calls → the 31st prints `429`. (Calls 1–30 return 400: no audio is rejected in `web/lib/voice.ts:26` before any provider call, so this spends nothing.)
+  - [x] Forwarded-for: temporarily log `x-forwarded-for` once (or read the 429 behaviour with a spoofed `-H 'x-forwarded-for: 1.2.3.4'`, which must still hit 429) to confirm the **last** entry is the real client IP (Review Focus 1).
+  - [x] Missing key: deploy once with `SARVAM_API_KEY` removed → the app still starts and falls back as designed, then redeploy with it (Review Focus 5). Optional if time is short. *Seen live instead: Sarvam returned 402 (no credits), and the app fell back to Gemini.*
+  - [x] Access Code (ADR 0016, deployment `web.2`): with no code or a wrong code, transcribe and coach return `401`. With the right code, transcribe returns `400` (no audio was sent).
 
 **✅ Checkpoint 3:** all smoke boxes ticked; the AWS URL works for a full session.
 
@@ -164,15 +167,17 @@ The project uses the new AWS experience: people are **team members** invited by 
 
 ### Task 5: Point the extension at AWS
 
+*Done in PR #91. PRs #90 and #92 added the Access Code card: the code is checked when Save is pressed and can be changed from Settings.*
+
 **Files:**
 - Modify: `web/package.json` (`build:extension` → `API_BASE` = the Task 2 service URL, no trailing slash)
 - Modify: `extension/manifest.json:7` (`host_permissions` → `["<service URL>/*"]`)
 - Modify: `extension/*.js` bundles (regenerated)
 
-- [ ] **Step 1:** Update both URLs; `grep -rn "vercel.app" web/package.json extension/manifest.json extension/src` → no matches.
-- [ ] **Step 2:** `cd web && npm run build:extension && npx playwright test tests/extension.spec.ts` → pass.
-- [ ] **Step 3:** Each teammate: `chrome://extensions` → Reload Nischay → on a LeetCode problem, one coaching turn works (request goes to the AWS URL in DevTools → Network of the service worker).
-- [ ] **Step 4:** Branch `chore/extension-aws-url`, commit bundle + manifest + package.json, PR. CI's "Extension bundle matches its source" must pass.
+- [x] **Step 1:** Update both URLs; `grep -rn "vercel.app" web/package.json extension/manifest.json extension/src` → no matches.
+- [x] **Step 2:** `cd web && npm run build:extension && npx playwright test tests/extension.spec.ts` → pass.
+- [ ] **Step 3:** Each teammate: `chrome://extensions` → Reload Nischay → on a LeetCode problem, one coaching turn works (request goes to the AWS URL in DevTools → Network of the service worker). *The owner has confirmed this. Other teammates still need to reload and enter the Access Code.*
+- [x] **Step 4:** Branch `chore/extension-aws-url`, commit bundle + manifest + package.json, PR. CI's "Extension bundle matches its source" must pass.
 
 **✅ Checkpoint 5:** the extension works end to end against AWS for everyone on the team.
 
