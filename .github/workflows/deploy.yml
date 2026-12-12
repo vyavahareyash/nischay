@@ -2,7 +2,11 @@ name: Deploy
 
 # Builds web/ and deploys it to the Lightsail service `nischay` (plan: docs/superpowers/plans/2026-12-12-vercel-to-aws-lightsail.md,
 # Task 4). The new deployment copies the live one and swaps only the image, so the API keys and Access Codes stay in
-# Lightsail and never pass through GitHub.
+# Lightsail and never pass through GitHub. AWS access is an IAM user's access key: GitHub OIDC needs an identity
+# provider, which the new AWS experience blocks unless advanced features are activated.
+# shortcut: a long-lived key that can read the deployment's env (API keys, Access Codes); it lives only in the
+# `production` environment, which only main can use. Rotate it if it may have leaked; move to OIDC if the project
+# ever activates advanced features.
 on:
   push:
     branches: [main]
@@ -10,7 +14,6 @@ on:
   workflow_dispatch:
 
 permissions:
-  id-token: write # OIDC: the role trusts only this repo's main branch, no stored AWS keys
   contents: read
 
 concurrency:
@@ -25,11 +28,13 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    environment: production # holds the key; its branch rule lets only main read it
     steps:
       - uses: actions/checkout@v4
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ env.AWS_REGION }}
       - name: Install lightsailctl
         run: |
