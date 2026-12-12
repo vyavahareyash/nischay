@@ -96,7 +96,7 @@ The project uses the new AWS experience: people are **team members** invited by 
 
 **✅ Checkpoint 2:** `get-caller-identity` works, budget exists, service is `READY`, credit expiry recorded below.
 
-> Credits expire: 2027-06-12 (Free plan end)  Service URL: ____________
+> Credits expire: 2027-06-12 (Free plan end)  Service URL: https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com
 
 ---
 
