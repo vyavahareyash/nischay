@@ -15,3 +15,10 @@ Supersedes [ADR 0008](0008-extension-uses-the-users-own-keys.md). For the final 
 - We pay for every student's usage, which is why the cost of each session is now tracked ([ADR 0013](0013-session-cost-tracking.md)).
 - The extension only works while the backend is up. Vercel is the single point of failure for the demo. The web demo at the same domain is the backup.
 - The rate limit is per install, and a determined abuser can mint new install IDs. The IP in the key and the dashboard spending limits bound the damage. Real accounts can come after the hackathon.
+
+## Update, 12 Dec 2026: moved from Vercel to AWS Lightsail
+
+The decision stands; only the host changed. The routes now run as one container on AWS Lightsail in Sydney, paid from AWS credits ([migration plan](../superpowers/plans/2026-12-12-vercel-to-aws-lightsail.md)). Two points above changed with it:
+
+- The rate limit is no longer `@vercel/firewall`. Each route counts requests in process (30 per 60 s per install ID + IP), which is exact because there is one long-running container ([web/lib/rateLimit.ts](../../web/lib/rateLimit.ts)). Every call also needs an Access Code ([ADR 0016](0016-access-code-entered-once.md)), which bounds the minted-install-ID problem below.
+- The single point of failure is now the Lightsail container, not Vercel. The web app at the same URL can't serve as a backup anymore, because it has no Access Code field.

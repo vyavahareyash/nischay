@@ -22,7 +22,7 @@ We also ruled out **Sarvam Voice Agents**, Sarvam's hosted live product. It is t
 
 Hold-to-talk (Space or the mic button) stays as the alternative mode.
 
-**Stage 2, only if the latency test passes:** stream the mic to Sarvam's real-time speech-to-text through a Vercel WebSocket route. Sarvam then decides when the turn ends and supplies live captions. The key stays on the server because Sarvam has no short-lived browser tokens.
+**Stage 2, only if the latency test passes:** stream the mic to Sarvam's real-time speech-to-text through a WebSocket route. Sarvam then decides when the turn ends and supplies live captions. The key stays on the server because Sarvam has no short-lived browser tokens.
 
 ## Consequences
 

@@ -2,16 +2,16 @@
 
 Nischay has two front ends over one coaching session:
 
-- **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker relays the panel's calls to the web app's routes hosted on Vercel, which hold our keys; students bring none ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md)).
-- **Web app** (the `docker compose up` main screen and demo): the same flow on a built-in Two Sum, through the same three stateless Next.js routes.
+- **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker relays the panel's calls to the web app's routes, hosted on an AWS Lightsail container (Sydney), which hold our keys. Students bring no keys, only an Access Code ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md), [ADR 0016](adr/0016-access-code-entered-once.md)).
+- **Web app** (the `docker compose up` main screen, for development and tests): the same flow on a built-in Two Sum, through the same three stateless Next.js routes. It's also served by the container, but it has no Access Code field, so there its API calls get `401`.
 
 Both go through the same routes, which call the shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
 > **Final round: changes in progress.** The decisions below are made; those not marked **Landed** are not built yet, and until they land this document describes the code as it is. When each task of the [implementation plan](superpowers/plans/2026-12-08-final-round.md) lands, it updates the sections it changes. Research: [final-round-architecture.md](research/final-round-architecture.md).
 >
-> - **Landed:** the extension calls our hosted backend on Vercel, which holds our keys. No user keys. Rate limited per install. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
-> - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a Vercel WebSocket. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md)) **Landed:** listening (silence ends the turn, listening resumes). Not yet: spoken replies, Stage 2.
-> - **Landed:** the server prices and logs every call; the cost is read from the Vercel logs, never shown to the Student. ([ADR 0013](adr/0013-session-cost-tracking.md))
+> - **Landed:** the extension calls our hosted backend (AWS Lightsail since 12 Dec 2026, Vercel before), which holds our keys. No user keys. Rate limited per install, and an Access Code on every call. ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md))
+> - Hands-free voice: the end of a turn is detected by silence, replies are spoken automatically, and the next turn starts on its own. Hold-to-talk stays. Stage 2 streams speech to Sarvam through a WebSocket route. ([ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md)) **Landed:** listening (silence ends the turn, listening resumes). Not yet: spoken replies, Stage 2.
+> - **Landed:** the server prices and logs every call; the cost is read from the container logs, never shown to the Student. ([ADR 0013](adr/0013-session-cost-tracking.md))
 > - The final targets LeetCode only.
 
 Both front ends are thin UIs over [web/lib/session.ts](../web/lib/session.ts): phases, mic, transcription fallback and voice output live there once. See [ADR 0006](adr/0006-extension-shares-session.md). Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md).
@@ -22,10 +22,10 @@ flowchart LR
     Panel["content.js\npanel + session.ts"] -- "postMessage" --> MW["main-world.js\nwindow.monaco"]
   end
   Panel -- "chrome.runtime message" --> BG["background.js\nrelay + install ID"]
-  subgraph Web["nischay-sage.vercel.app (or localhost:3000)"]
-    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nour keys · rate limit"]
+  subgraph Web["Lightsail container (or localhost:3000)"]
+    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nour keys · rate limit · Access Code"]
   end
-  BG -- "X-Nischay-Install" --> API
+  BG -- "X-Nischay-Install\nX-Nischay-Code" --> API
   API --> Lib
   subgraph Lib["web/lib (shared)"]
     Coach["coach.ts"]
@@ -55,7 +55,7 @@ While the mic is held, the audio is recorded and browser recognition runs in the
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor (follows the OS theme), coach column ported from the panel's styles; renders session state |
 | [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: rate limit first, then wrap the shared modules with the server's env keys |
 | [web/lib/cost.ts](../web/lib/cost.ts) | Prices (with the date checked) and `logCost`: each route logs one JSON cost line per provider call; never sent to the client ([ADR 0013](adr/0013-session-cost-tracking.md)) |
-| [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: the Vercel firewall rule `nischay-api` (install ID + IP; Hobby allows one rule); `429` when over it, lets the request through if the check fails, off outside Vercel |
+| [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: an in-process fixed window, 30 requests per 60 s per install ID + IP (`429` when over), then the Access Code check (`401`). Only on when `RATE_LIMIT=on`, which the server sets |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
 | [extension/main-world.js](../extension/main-world.js) | Runs in LeetCode's JS world; inserts Pseudocode comments above the student's code in the solution editor |
 | [extension/src/background.ts](../extension/src/background.ts) → `background.js` | Relays panel messages to our API (`API_BASE`, set at build) through `fetchApi`, with the install ID from `chrome.storage.local` as `X-Nischay-Install`; audio passed as data URLs |
@@ -91,7 +91,7 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 ## Server contract
 
-Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, so a reload also resets its rate limit). On Vercel, each route first checks the firewall rule `nischay-api`, keyed on that ID (or `web`) plus the client IP, and answers `429 { error: "rate limited" }` when over the limit. A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
+Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, so a reload also resets its rate limit). On the server (`RATE_LIMIT=on`), each route first counts the request against 30 per 60 s, keyed on that ID (or `web`) plus the client IP, and answers `429 { error: "rate limited" }` when over the limit. Then it checks the `X-Nischay-Code` header against `ACCESS_CODES` and answers `401 { error: "access code" }` when it's missing or wrong; the extension then asks for the code again ([ADR 0016](adr/0016-access-code-entered-once.md)). A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 
