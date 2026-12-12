@@ -1,0 +1,75 @@
+Evaluation criteria
+How you'll be judged
+
+
+Evaluation Round 1 (Everybody · 100 points)
+Build depth (50%): The logic, data, and fallbacks you built beyond the APIs.
+Live reliability (20%): Mentors use it themselves, off-script, and it holds up.
+Voice-first flow (15%): How much of the core task runs on voice.
+User fit for voice (15%): A clear user, a real pain point, and why voice wins.
+
+
+Evaluation Round 2 (Top 15 · 100 points)
+Problem and market opportunity (25%): Who it's for, and how big the opportunity is.
+Competitive edge and adoption potential (25%): Competition, why voice wins, and your moat.
+Technical depth and relevance (25%): Does the product deliver on the problem it solves?.
+Risks and challenges (25%): What could go wrong, and how you'd handle it.
+ 	 
+Evaluation round 2
+Meet the jury (with persona notes for Round 2 prep)
+
+
+1. Vaishak Prashanth — Vice President, Nexus Ventures (Nexus Venture Partners)
+- Background: Bengaluru-based VC at Nexus Venture Partners (joined Jan 2024; focuses on early- and growth-stage SaaS/enterprise tech, consumer tech, fintech, and healthcare/biotech). Previously at IndiaQuotient (Jan 2022–Jan 2024; involved with deals/evaluations including Masai School, Lokal, ShareChat, Sugar Cosmetics, Fanztar, Reo.Dev), Sofina Investments, Stakeboat Capital, and McKinsey & Company (TMT). MBA from IIM Ahmedabad.
+- Persona & Lens: Deeply familiar with Indian consumer behavior and Bharat EdTech economics (including placement-linked models like Masai). Looks for clear user insight, trust, real willingness to pay, and focus.
+- What he'll praise: Sharp Tier-2/3 student insight, realistic PPP pricing (₹249/mo · ₹799/6-month Placement Pass), and native-language UX.
+- What he'll push on: Post-placement retention/churn cliff, long Tier-2/3 college TPO sales cycles, and why multi-vertical expansion (MBBS, Ayurveda, Agriculture, UPSC) is in the docs before proving 100 retained coding students.
+- Likely question: "EdTech B2C churn after placement season is brutal, and TPO sales take 6–9 months. Which one GTM motion wins your next 6 months—and why distract the story with 9 unrelated verticals?"
+
+
+2. Dhruv Jain — AI Investor, PeakXV
+  (Note: Public records associate Dhruv Jain with early-stage AI, SaaS & Enterprise, Fintech, and Automotive/EV investing at Elevation Capital rather than Peak XV Partners.)
+- Persona & Lens: Tier-1 Indian AI VC lens—separates defensible AI-native workflows with proprietary data/telemetry flywheels from thin LLM/API wrappers exposed to frontier-model commoditization.
+- What he'll praise: Code-enforced Socratic gate (`gate()`), 3-tier STT/TTS fallback, and transparent unit-cost breakdown (identifying TTS as ~72% of variable COGS).
+- What he'll push on: Defensibility if Gemini Live or OpenAI adds strong native Hinglish voice-to-voice; lack of persistence (`ADR 0003`) blocking any proprietary data flywheel; and moving from estimated COGS (₹4–4.50/problem) to measured logs.
+- Likely question: "If frontier speech-to-speech models handle Hinglish natively next quarter for $0.02/min, what is Nischay's lasting moat if you currently persist zero session data?"
+
+
+3. Gajendra Jangid — Co-founder, Cars24
+- Background: Co-founder and former CMO of CARS24; IIT Bombay alumnus (from Barmer, Rajasthan). Frequent speaker on building trust in high-anxiety consumer categories, scaling marketplaces, Bharat consumer psychology, and applying tech/AI to remove friction in customer experiences.
+- Persona & Lens: Obsessed with high-anxiety customer moments, pragmatic consumer trust, and scrappy GTM execution over polished theory.
+- What he'll praise: Addressing the emotional freeze of *"walk me through your approach"* without judging regional accents, plus the private, low-stakes rehearsal loop.
+- What he'll push on: Real-world hostel/dorm adoption (will shy students actually talk out loud in shared rooms?), testing with real student voices rather than synthetic clips, and practical user-acquisition hustle.
+- Likely question: "Put yourself in a shared hostel room at 11 PM—will a Tier-2 student actually speak Hinglish into a mic out loud every day, and what happened when you tested this with real students?"
+
+
+4. Kaushik Srinivasan — AI Investor, Together Fund
+- Background: Associate Vice President on the India team at Together Fund (operator-led VC firm backing global-first AI, SaaS, and deep-tech startups). BITS Pilani alumnus (Engineering & Physics). Previously Consumer PM at Urban Company (fintech & D2C), management consultant at Kearney, and early-stage investing at Blume Ventures.
+- Persona & Lens: Operator-VC with strong consumer PM discipline—values instrumented 0-to-1 metrics (activation, D7/D30 retention, cohort lift), global-first potential, and tight AI unit economics.
+- What he'll praise: Clean shared session state machine (`web/lib/session.ts`), explicit latency/STT benchmarking, and clear 4-lever COGS reduction plan.
+- What he'll push on: Unmeasured Vercel cost logs (`COSTS.md` "Measured" still pending), speculative STT double-billing on 600 ms thinking pauses (`SPECULATE_MS`), and lack of real activation/retention telemetry.
+- Likely question: "Show me the actual Vercel cost logs from 10 real LeetCode sessions—and how much does speculative STT cost when students pause mid-thought?"
+
+
+5. Suhas Motwani — Co-founder, The Product Folks
+- Background: Co-founder of The Product Folks (one of Asia's largest product and builder communities), previously worked at PepsiCo in Europe and built projects like Indistractable. Known for advocating product craft, user empathy, AI-native workflows, and Community-Led Growth (CLG) as the core moat when AI lowers the cost of building.
+- Persona & Lens: Product craft + distribution/community lens—scrutinizes onboarding drop-off, UX polish, and how an audience converts into an organic, self-sustaining community.
+- What he'll praise: Thoughtful UI craft (Shadow DOM isolation, dark-mode sync, typing dots instead of jittery live captions, `1.2 s` silence patience, `Start over` / `Try again` flow).
+- What he'll push on: Top-of-funnel onboarding friction (Chrome Developer Mode unpacked install + ad-blockers blocking `nischay-sage.vercel.app`) and turning campus users/YouTubers into a genuine community loop rather than paid promo.
+- Likely question: "Unpacked Chrome installs and ad-blocker blocks will drop most organic traffic before problem #1. How do you remove setup friction and turn early users into a self-reinforcing campus community?"
+
+
+6. Kiran Bangalore — Partner General Manager, Microsoft
+- Background: Senior Microsoft India product/engineering and solutions leadership (public profiles highlight Microsoft Partner Group Product Manager / app-ecosystem monetization and Bengaluru-based General Manager for Solutions Sales across Cloud, Data & AI, Modern Workplace, and partner ecosystems).
+- Persona & Lens: Enterprise-grade engineering rigor—examines security, abuse/rate-limiting, browser/CSP/DOM fragility, end-to-end latency, and production reliability.
+- What he'll praise: Multi-editor `main-world.js` injection (global Monaco, React-fiber Monaco, Ace, CodeMirror 5/6, iframes) with undo-history preservation, deterministic stage gating, and clean CI (`typecheck`, `lint`, bundle sync check, 103 Playwright tests).
+- What he'll push on: Hosted API abuse risk (Hobby firewall allows 1 rule, and rotating `X-Nischay-Install` on the web demo bypasses per-install throttling), extension lacking streamed TTS playback (`background.ts` uses whole base64 blobs), and missing the 2–2.5 s latency target (~3.0–3.5 s actual).
+- Likely question: "If a viral post hits tomorrow, anyone can rotate `X-Nischay-Install` on your web demo and drain your Sarvam and Gemini keys—how do you harden auth, rate limits, and extension streaming for production scale?"
+
+
+7. Amar Srivastava — CEO, Online BU and Group CPO, Scaler
+- Background: Elevated to CEO of Online Business and Group CPO at Scaler (April 2026; previously SVP Product & Business). Co-founded Intellify and was on the early team at Doubtnut. Has spoken extensively on the "execution gap" in AI upskilling (ChatGPT offers content without structured practice, evaluation, or feedback), rebuilding Scaler as an AI-native platform, GCC talent conversion, and deploying Sarvam voice AI agents at scale in Hinglish and regional languages.
+- Persona & Lens: Sharpest coding-edtech and Sarvam-voice domain expert on the jury—evaluates real pedagogical efficacy, anti-rote design, and defensibility against incumbent coding platforms.
+- What he'll praise: Attacking the exact DSA-to-English execution gap, strictly refusing to output solution code (`ADR 0004`), and choosing Sarvam `saaras:v4` `codemix` + `DSA_TERMS` keyterms for authentic Indian code-mixed speech.
+- What he'll push on: Risk of students rote-reading the *"Interview mein aise bolo"* model card, proving that a 0–5 Gemini rubric score correlates with real technical-interview shortlist rates, and why platforms like Scaler or LeetCode wouldn't replicate this natively inside their own LMS.
+- Likely question: "We already run Sarvam voice AI at scale at Scaler. What stops a student from simply reading your English model card like a script—and how do you prove a 4/5 Nischay score actually lifts real interview pass rates?"
