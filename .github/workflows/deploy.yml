@@ -1,0 +1,71 @@
+name: Deploy
+
+# Builds web/ and deploys it to the Lightsail service `nischay` (plan: docs/superpowers/plans/2026-12-12-vercel-to-aws-lightsail.md,
+# Task 4). The new deployment copies the live one and swaps only the image, so the API keys and Access Codes stay in
+# Lightsail and never pass through GitHub.
+on:
+  push:
+    branches: [main]
+    paths: [web/**, .github/workflows/deploy.yml]
+  workflow_dispatch:
+
+permissions:
+  id-token: write # OIDC: the role trusts only this repo's main branch, no stored AWS keys
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-2
+  SERVICE: nischay
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Install lightsailctl
+        run: |
+          sudo curl -fsSL https://s3.us-west-2.amazonaws.com/lightsailctl/latest/linux-amd64/lightsailctl -o /usr/local/bin/lightsailctl
+          sudo chmod +x /usr/local/bin/lightsailctl
+      - name: Build and push the image
+        id: push
+        run: |
+          docker build -t nischay-web:${{ github.sha }} web/
+          out=$(aws lightsail push-container-image --service-name "$SERVICE" --label web --image nischay-web:${{ github.sha }})
+          image=$(grep -o ":$SERVICE\.web\.[0-9]*" <<<"$out" | tail -1)
+          [ -n "$image" ] || { echo "$out"; echo "::error::No image name in push output"; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+      - name: Deploy, copying the live deployment with the new image
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+        run: |
+          svc=$(aws lightsail get-container-services --service-name "$SERVICE" --query 'containerServices[0]' --output json)
+          # never print $svc: it holds the env values. Mask them too, in case a later error echoes them.
+          jq -r '.currentDeployment.containers[].environment // {} | .[]' <<<"$svc" | while IFS= read -r v; do if [ -n "$v" ]; then echo "::add-mask::$v"; fi; done
+          jq --arg img "$IMAGE" '.currentDeployment.containers | .web.image = $img' <<<"$svc" > "$RUNNER_TEMP/containers.json"
+          jq '.currentDeployment.publicEndpoint' <<<"$svc" > "$RUNNER_TEMP/endpoint.json"
+          aws lightsail create-container-service-deployment --service-name "$SERVICE" \
+            --containers "file://$RUNNER_TEMP/containers.json" --public-endpoint "file://$RUNNER_TEMP/endpoint.json" > /dev/null
+          rm "$RUNNER_TEMP/containers.json"
+          echo "Deploying $IMAGE"
+      - name: Wait until the new image is live
+        env:
+          IMAGE: ${{ steps.push.outputs.image }}
+        run: |
+          for i in $(seq 60); do
+            read -r state live next < <(aws lightsail get-container-services --service-name "$SERVICE" --output text \
+              --query 'containerServices[0].[state, currentDeployment.containers.web.image, nextDeployment.state]')
+            echo "$state live=$live next=$next"
+            [ "$live" = "$IMAGE" ] && [ "$state" = RUNNING ] && exit 0
+            [ "$next" = FAILED ] && { echo "::error::Deployment failed; the previous image keeps serving. Read: aws lightsail get-container-log --service-name $SERVICE --container-name web"; exit 1; }
+            sleep 10
+          done
+          echo "::error::Not live after 10 minutes"; exit 1
