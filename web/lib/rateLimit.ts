@@ -3,6 +3,10 @@
 // server), so local runs and tests are never limited.
 // shortcut: counts reset on restart or deploy and are per process; move to a shared store (or WAF) if scale > 1.
 // shortcut: a script minting new install IDs isn't stopped here; the AI Studio and Sarvam spending caps bound it.
+// Then the Access Code (ADR 0016): after the count, so wrong guesses use up the limit, and before any provider call.
+// The code is never logged.
+import { createHash, timingSafeEqual } from "node:crypto";
+
 const LIMIT = 30;
 const WINDOW_MS = 60_000;
 
@@ -21,5 +25,13 @@ export async function limited(req: Request, now = Date.now()): Promise<Response 
   const key = `${req.headers.get("x-nischay-install") ?? "web"}:${ip}`;
   const n = (counts.get(key) ?? 0) + 1;
   counts.set(key, n);
-  return n > LIMIT ? Response.json({ error: "rate limited" }, { status: 429 }) : null;
+  if (n > LIMIT) return Response.json({ error: "rate limited" }, { status: 429 });
+  return codeOk(req.headers.get("x-nischay-code") ?? "") ? null : Response.json({ error: "access code" }, { status: 401 });
 }
+
+// Hashing first gives timingSafeEqual equal-length inputs. No codes configured fails closed.
+const sha = (s: string) => createHash("sha256").update(s).digest();
+const codeOk = (sent: string) => {
+  const codes = (process.env.ACCESS_CODES ?? "").split(",").map((c) => c.trim()).filter(Boolean);
+  return sent !== "" && codes.some((c) => timingSafeEqual(sha(c), sha(sent)));
+};

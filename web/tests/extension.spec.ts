@@ -46,7 +46,8 @@ const FAKE_LEETCODE = `<!doctype html><title>1. Two Sum - LeetCode</title>
   };
 </script>`;
 
-const launch = async () => {
+// A Student who already typed their Access Code (ADR 0016), unless the test is about typing it.
+const launch = async ({ accessCode = "test-code" as string | null } = {}) => {
   const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
     headless: true,
@@ -66,6 +67,10 @@ const launch = async () => {
     localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
     localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
   });
+  if (accessCode) {
+    const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+    await worker.evaluate((code) => (globalThis as any).chrome.storage.local.set({ accessCode: code }), accessCode);
+  }
   return ctx;
 };
 
@@ -85,14 +90,15 @@ const RESTATE = {
 async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
   const replies = [coachReplies].flat();
 
-  const calls = { requests: [] as { path: string; install?: string }[], coach: [] as any[], spoken: [] as string[], direct: [] as string[] };
+  const calls = { requests: [] as { path: string; install?: string; code?: string }[], coach: [] as any[], spoken: [] as string[], direct: [] as string[] };
   await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
   for (const provider of ["https://generativelanguage.googleapis.com/**", "https://api.sarvam.ai/**"])
     await ctx.route(provider, (r) => (calls.direct.push(r.request().url()), r.abort()));
   await ctx.route(`${API}/api/**`, (r) => {
     const req = r.request();
     const path = new URL(req.url()).pathname;
-    calls.requests.push({ path, install: req.headers()["x-nischay-install"] });
+    calls.requests.push({ path, install: req.headers()["x-nischay-install"], code: req.headers()["x-nischay-code"] });
+    if (req.headers()["x-nischay-code"] === "revoked-code") return r.fulfill({ status: 401, json: { error: "access code" } });
     if (path === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
     if (path === "/api/speak") {
       calls.spoken.push(req.postDataJSON().text);
@@ -149,7 +155,45 @@ test("extension on a LeetCode page: relays to our API with the install header, n
     const ids = new Set(api.requests.map((r) => r.install));
     expect(ids.size).toBe(1);
     expect([...ids][0]).toBeTruthy();
+    expect(api.requests.map((r) => r.code)).toEqual(["test-code", "test-code", "test-code"]);
     expect(api.direct).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension asks for the Access Code once, keeps it, and asks again only after a 401", async () => {
+  const ctx = await launch({ accessCode: null });
+  try {
+    const api = await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    const field = panel.getByLabel("Access Code");
+
+    // First open: only the code card, no coaching yet
+    await expect(field).toBeVisible();
+    await expect(panel.locator(".mic")).toBeHidden();
+    await panel.getByRole("button", { name: "Save" }).click(); // empty: nothing saved
+    await expect(field).toBeVisible();
+    await field.fill("revoked-code");
+    await field.press("Enter");
+    await expect(field).toBeHidden();
+
+    // The server rejects it: the card comes back; the new code replaces the old one
+    await holdSpace(page);
+    await expect(field).toBeVisible();
+    await field.fill("  fresh-code  ");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(field).toBeHidden();
+
+    // Saved across page loads: no card on the next visit
+    await page.reload();
+    await expect(panel.locator(".mic")).toBeVisible();
+    await expect(field).toBeHidden();
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    expect(api.requests.map((r) => r.code)).toEqual(["revoked-code", "fresh-code", "fresh-code"]);
   } finally {
     await ctx.close();
   }

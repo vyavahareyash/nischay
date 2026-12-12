@@ -1141,7 +1141,9 @@
   }
 
   // ../extension/src/content.ts
-  var send = (msg) => chrome.runtime.sendMessage(msg);
+  var askForCode = () => {
+  };
+  var send = (msg) => chrome.runtime.sendMessage(msg).then((r) => (r?.status === 401 && askForCode(), r));
   var toDataUrl = (blob) => new Promise((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(r.result);
@@ -1383,6 +1385,14 @@
     box-shadow: var(--shadow); font: 500 14px/20px system-ui, -apple-system, "Segoe UI", sans-serif; }
   .pill > span:first-child { width: 28px; height: 28px; border-radius: 14px; display: grid; place-items: center; background: var(--acc); color: #fff; }
   .pill .mark { font-weight: 400; color: var(--t3); }
+  .locked :is(.stages, .feed, .actions, .bar) { display: none; }
+  .gate { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+  .gate label { font-weight: 500; }
+  .gate p { margin: 0; color: var(--t2); }
+  .gate span { display: flex; gap: 8px; }
+  .gate input { flex: 1; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--line2); border-radius: 8px;
+    background: var(--raised); color: var(--t1); font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .gate button { height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--prim); color: var(--on-prim); font-weight: 500; }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuemin="320" aria-valuemax="720" tabindex="0"></div>
@@ -1397,6 +1407,8 @@
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
   <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label></div>
+  <form class="gate" hidden><label for="code">Access Code</label><p>Enter the Access Code you were given to start practising.</p>
+    <span><input id="code" autocomplete="off" spellcheck="false"><button>Save</button></span></form>
   <ol class="stages"></ol>
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
@@ -1605,6 +1617,24 @@
     applyLayout();
     bindSpaceKey(session);
     render(session.state);
+    const gate = $(".gate");
+    const codeField = $("#code");
+    const lock = (locked) => {
+      panel.classList.toggle("locked", locked);
+      gate.hidden = !locked;
+    };
+    askForCode = () => lock(true);
+    gate.onsubmit = async (e) => {
+      e.preventDefault();
+      if (!codeField.value.trim()) return codeField.focus();
+      const r = await send({ type: "setCode", code: codeField.value });
+      if (!r.ok) return;
+      codeField.value = "";
+      codeField.blur();
+      lock(false);
+    };
+    send({ type: "code" }).then((r) => lock(!r?.data?.saved), () => {
+    });
     send({ type: "ready" }).catch(() => {
     });
   }
