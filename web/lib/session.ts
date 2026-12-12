@@ -598,13 +598,15 @@ export function createSession(host: Host) {
   }
 
   // Sarvam transcript (native), or null to fall back to the browser's (no key, or Sarvam failed).
+  // "refused": the server refused the Access Code (401, ADR 0016). The turn ends: a coach call would be refused too.
   let warnedFallback = false;
   // The call alone: no busy state, no note, so a Hands-free early clip can be sent while the Student may still talk.
   const sttCall = (blob: Blob, seconds: number) => host.api.transcribe(blob, state.language, seconds, state.script);
-  async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string } | null> {
+  async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string } | "refused" | null> {
     set({ busy: true });
     try {
       const r = await (call ?? sttCall(blob, seconds));
+      if (r.status === 401) return "refused";
       if (r.status === 502) {
         console.warn("Transcription failed:", r.data?.error);
         // Once per session, softly: the Student only needs to know transcripts may be rougher.
@@ -745,8 +747,10 @@ export function createSession(host: Host) {
       const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
       // quiet since the early clip was sent: only quiet was added, so its transcript stands
       const sarvam = worthSending ? await transcribe(rec!.blob, rec!.seconds, early ?? undefined) : null;
-      const text = sarvam?.text ?? heard.trim();
       if (myEpoch !== epoch) return; // reset while Sarvam was transcribing
+      // Code refused: the host asks for it again (the extension's card); Hands-free stops so it doesn't keep sending
+      if (sarvam === "refused") return stopLoop();
+      const text = sarvam?.text ?? heard.trim();
       if (text) {
         emptyRounds = 0;
         await hear(text);

@@ -875,6 +875,7 @@
       set({ busy: true });
       try {
         const r = await (call ?? sttCall(blob, seconds));
+        if (r.status === 401) return "refused";
         if (r.status === 502) {
           console.warn("Transcription failed:", r.data?.error);
           if (!warnedFallback) add({ who: "nischay", ...line("sttFallback") });
@@ -995,8 +996,9 @@
         const tap = !auto && (Date.now() - pressedAt < MIN_HOLD_MS || canRecord && !opened && !denied);
         const worthSending = !!rec?.blob.size && !tap && rec.peak >= SPEECH_LEVEL;
         const sarvam = worthSending ? await transcribe(rec.blob, rec.seconds, early2 ?? void 0) : null;
-        const text = sarvam?.text ?? heard.trim();
         if (myEpoch !== epoch) return;
+        if (sarvam === "refused") return stopLoop();
+        const text = sarvam?.text ?? heard.trim();
         if (text) {
           emptyRounds = 0;
           await hear(text);
