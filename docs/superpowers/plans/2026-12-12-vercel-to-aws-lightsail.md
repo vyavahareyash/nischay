@@ -15,7 +15,7 @@
 - Region `ap-southeast-2` (Sydney): the AWS project is on the new AWS experience, which allows only its assigned Region (Mumbai, closer to Vercel's `bom1`, isn't possible). Expect ~100–150 ms more per request from India than today.
 - Every `aws` command runs as the CLI profile `nischay` (`export AWS_PROFILE=nischay` once per terminal). The `default` profile is a different account (963627011076) and must never receive Nischay resources.
 - Lightsail container service `nischay`, power `micro` (0.25 vCPU, 1 GB), scale `1`. ≈ $10/month, 500 GB transfer included, overage $0.09/GB.
-- AWS project upgraded to the **Paid plan** in AWS Settings (keeps the $100 credits; the Free plan closes the project at 6 months, before the credits are spent). AWS Budget alert at **$5/month**.
+- AWS project stays on the **Free plan** (decided 12 Dec 2026): $100 credits, plan expires **12 Jun 2027**. Lightsail is in the Free plan's service list. At ≈ $10/month about $60 of credit is used by then; before 12 Jun 2027 decide: upgrade to Paid (keeps the remaining credits) or move off AWS, or the project closes. AWS Budget alert at **$12/month** (just above the ≈ $10 run rate, so it fires only on surprises).
 - Rate limit identical to the Vercel rule `nischay-api`: **30 requests per 60 s, fixed window, key `${install}:${ip}`**, `install` from header `x-nischay-install` (default `"web"`), 429 body `{ "error": "rate limited" }`.
 - Rate limiting is on only when env `RATE_LIMIT=on` is set (set on Lightsail only), so local runs and Playwright are never limited, as today.
 - API keys (`GEMINI_API_KEY`, `GEMINI_MODEL`, `LLM_*`, `SARVAM_API_KEY`) live only in the Lightsail deployment's environment, never in git or GitHub.
@@ -83,9 +83,9 @@
 
 The project uses the new AWS experience: people are **team members** invited by email in [AWS Settings](https://settings.aws.com/), not IAM users (IAM Identity Center isn't available). Billing, plan and spend limit live in AWS Settings; budgets in the Billing and Cost Management console.
 
-- [ ] **Step 1:** AWS Settings → View all projects → Overview → Additional Info: confirm Region is `ap-southeast-2`. AWS Settings → Billing: upgrade the project to the **Paid plan**, then note the $100 credit and its **expiry date** in this file. `aws freetier get-account-plan-state` shows `"accountPlanType": "PAID"`.
+- [x] **Step 1:** Region `ap-southeast-2` (profile `nischay`, account 437843574759). Staying on the **Free plan**: `aws freetier get-account-plan-state` shows `"accountPlanType": "FREE"`, $100 credits, expires 2027-06-12.
 - [ ] **Step 2:** Invite teammates who deploy as team members in AWS Settings. Locally: `aws login --region ap-southeast-2 --profile nischay`, then `aws sts get-caller-identity --profile nischay` shows the **new** account ID (not 963627011076).
-- [ ] **Step 3:** Billing and Cost Management → Budgets → cost budget **$5/month**, email alerts at 80% actual and 100% forecast (unblended cost, before credits, so you see real burn). Optionally an AWS Settings spend limit of **$20/month** as a hard cap: going over **pauses the project (site down)**, so set it well above the ≈ $10 run rate.
+- [ ] **Step 3:** Billing and Cost Management → Budgets → cost budget **$12/month**, email alerts at 100% actual and 100% forecast (unblended cost, before credits, so you see real burn). Optionally an AWS Settings spend limit of **$20/month** as a hard cap: going over **pauses the project (site down)**, so set it well above the ≈ $10 run rate.
 - [ ] **Step 4:** Install tools: `brew install aws/tap/lightsailctl` (AWS CLI is already installed), Docker running.
 - [ ] **Step 5:** Create the service:
   ```bash
@@ -96,7 +96,7 @@ The project uses the new AWS experience: people are **team members** invited by 
 
 **✅ Checkpoint 2:** `get-caller-identity` works, budget exists, service is `READY`, credit expiry recorded below.
 
-> Credits expire: ____________  Service URL: ____________
+> Credits expire: 2027-06-12 (Free plan end)  Service URL: ____________
 
 ---
 
@@ -200,7 +200,7 @@ Before the extension goes to the Chrome Web Store, put a domain in front of Ligh
 | Lightsail container, Micro × 1 | $10.00 | may be free for the first 3 months (Lightsail offer, check eligibility) |
 | Data transfer | $0 | under 500 GB included |
 | Route 53 (only after "Later") | ~$0.50 + domain | |
-| **AWS total** | **≈ $10** | $100 credits last ≈ 10 months |
+| **AWS total** | **≈ $10** | Free plan ends 12 Jun 2027 (≈ $60 used by then); credits last ≈ 10 months only if upgraded to Paid |
 | Gemini / Sarvam / LLM gateway | unchanged | billed by those providers, not covered by AWS credits |
 
 - [ ] Monthly: Billing → Credits, record remaining balance here. When under $20, decide: pay ≈ $10/month or move.
