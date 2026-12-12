@@ -1,6 +1,6 @@
 (() => {
   // ../extension/src/site.ts
-  var GENERIC_STATEMENT_SELECTORS = [
+  var PROBE_STATEMENT_SELECTORS = [
     '[data-track-load="description_content"]',
     "[data-qd-rendered-description]",
     "#problem-statement",
@@ -11,9 +11,9 @@
     '[class*="question-description" i]',
     '[class*="problems_problem_content" i]',
     '[class*="problem-content" i]',
-    '[class*="challenge-body" i]',
-    '[class*="statement" i]'
+    '[class*="challenge-body" i]'
   ];
+  var GENERIC_STATEMENT_SELECTORS = [...PROBE_STATEMENT_SELECTORS, '[class*="statement" i]'];
   function probeCodingPage(statementSelectors, doc) {
     const root = doc ?? document;
     const docs = [root];
@@ -48,10 +48,10 @@
   // ../extension/src/urls.ts
   var PROBLEM_PATHS = [
     ["leetcode.com", /^\/problems\/[^/]+/],
-    ["hackerrank.com", /^\/(challenges\/|contests\/[^/]+\/challenges\/)/],
-    ["codechef.com", /^\/(problems\/|[^/]+\/problems\/)/],
+    ["hackerrank.com", /^\/(challenges|contests\/[^/]+\/challenges)\/[^/]+/],
+    ["codechef.com", /^\/([^/]+\/)?problems\/[^/]+/],
     ["geeksforgeeks.org", /^\/problems\/[^/]+/],
-    ["codeforces.com", /^\/(problemset\/problem|contest\/[^/]+\/problem|gym\/[^/]+\/problem)\//],
+    ["codeforces.com", /^\/(problemset\/problem|contest\/[^/]+\/problem|gym\/[^/]+\/problem)\/[^/]+/],
     ["atcoder.jp", /^\/contests\/[^/]+\/tasks\/[^/]+/],
     ["neetcode.io", /^\/problems\/[^/]+/],
     ["interviewbit.com", /^\/problems\/[^/]+/]
@@ -108,7 +108,7 @@
               const res = await deps.executeScript({
                 target: { tabId: tab.id },
                 func: probeCodingPage,
-                args: [[...GENERIC_STATEMENT_SELECTORS]]
+                args: [[...PROBE_STATEMENT_SELECTORS]]
               });
               coding = Boolean(res?.[0]?.result);
             }

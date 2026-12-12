@@ -1,5 +1,6 @@
 // Per-site problem title and statement readers, with a generic fallback for any coding site.
-export const GENERIC_STATEMENT_SELECTORS = [
+// Coding-specific statement selectors used to detect unlisted coding pages without matching generic prose like "privacy-statement".
+export const PROBE_STATEMENT_SELECTORS = [
   '[data-track-load="description_content"]',
   "[data-qd-rendered-description]",
   "#problem-statement",
@@ -11,8 +12,9 @@ export const GENERIC_STATEMENT_SELECTORS = [
   '[class*="problems_problem_content" i]',
   '[class*="problem-content" i]',
   '[class*="challenge-body" i]',
-  '[class*="statement" i]',
 ] as const;
+
+export const GENERIC_STATEMENT_SELECTORS = [...PROBE_STATEMENT_SELECTORS, '[class*="statement" i]'] as const;
 
 // Secondary DOM fallback for unlisted coding platforms. Kept free of module-level references
 // so chrome.scripting.executeScript({ func: probeCodingPage, args: [GENERIC_STATEMENT_SELECTORS] }) can serialize it.

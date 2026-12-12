@@ -1130,7 +1130,7 @@
   }
 
   // ../extension/src/site.ts
-  var GENERIC_STATEMENT_SELECTORS = [
+  var PROBE_STATEMENT_SELECTORS = [
     '[data-track-load="description_content"]',
     "[data-qd-rendered-description]",
     "#problem-statement",
@@ -1141,9 +1141,9 @@
     '[class*="question-description" i]',
     '[class*="problems_problem_content" i]',
     '[class*="problem-content" i]',
-    '[class*="challenge-body" i]',
-    '[class*="statement" i]'
+    '[class*="challenge-body" i]'
   ];
+  var GENERIC_STATEMENT_SELECTORS = [...PROBE_STATEMENT_SELECTORS, '[class*="statement" i]'];
   var cleanText = (raw) => (raw ?? "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   var on = (hostname, domain) => hostname === domain || hostname.endsWith(`.${domain}`);
   function readerFor(hostname, doc = document) {

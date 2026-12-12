@@ -1,9 +1,9 @@
 const PROBLEM_PATHS: [string, RegExp][] = [
   ["leetcode.com", /^\/problems\/[^/]+/],
-  ["hackerrank.com", /^\/(challenges\/|contests\/[^/]+\/challenges\/)/],
-  ["codechef.com", /^\/(problems\/|[^/]+\/problems\/)/],
+  ["hackerrank.com", /^\/(challenges|contests\/[^/]+\/challenges)\/[^/]+/],
+  ["codechef.com", /^\/([^/]+\/)?problems\/[^/]+/],
   ["geeksforgeeks.org", /^\/problems\/[^/]+/],
-  ["codeforces.com", /^\/(problemset\/problem|contest\/[^/]+\/problem|gym\/[^/]+\/problem)\//],
+  ["codeforces.com", /^\/(problemset\/problem|contest\/[^/]+\/problem|gym\/[^/]+\/problem)\/[^/]+/],
   ["atcoder.jp", /^\/contests\/[^/]+\/tasks\/[^/]+/],
   ["neetcode.io", /^\/problems\/[^/]+/],
   ["interviewbit.com", /^\/problems\/[^/]+/],

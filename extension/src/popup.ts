@@ -1,4 +1,4 @@
-import { GENERIC_STATEMENT_SELECTORS, probeCodingPage } from "./site";
+import { PROBE_STATEMENT_SELECTORS, probeCodingPage } from "./site";
 import { isInjectableUrl, isProblemUrl } from "./urls";
 
 declare const chrome: any;
@@ -44,7 +44,7 @@ export async function runPopup(deps: PopupDeps = defaultDeps()): Promise<"toggle
             const res = await deps.executeScript({
               target: { tabId: tab.id },
               func: probeCodingPage,
-              args: [[...GENERIC_STATEMENT_SELECTORS]],
+              args: [[...PROBE_STATEMENT_SELECTORS]],
             });
             coding = Boolean(res?.[0]?.result);
           }
