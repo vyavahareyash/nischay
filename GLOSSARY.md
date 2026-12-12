@@ -96,3 +96,58 @@ _Avoid_: Bill, usage, spend
 - A **Confirmation** of a **Restatement** produces the **Pseudocode** and the **Model Explanation**.
 - Each **Attempt** is scored against the **Model Explanation** and gets one **Explanation Score**. Saying something that isn't an Attempt ("okay", "what next?") is not scored.
 - A score of 4 or more, or a third scored **Attempt**, moves the session to the Code **Stage**.
+
+## Business plan abbreviations
+
+**TAM** (Total Addressable Market):
+Everyone worldwide who could need Nischay: English-as-a-second-language engineers and students preparing for coding interviews.
+
+**SAM** (Serviceable Available Market):
+The part of the TAM Nischay can reach today: Indian engineering graduates, pre-final-year students and junior developers switching jobs.
+
+**SOM** (Serviceable Obtainable Market):
+The part of the SAM Nischay can realistically win in its first two years: placement-season students at Tier-2 and Tier-3 colleges and self-taught LeetCode/GFG learners.
+
+**DSA** (Data Structures & Algorithms):
+The kind of coding-interview Problem the Student practises.
+
+**ESL** (English as a Second Language):
+Describes an engineer whose first language isn't English; this is Nischay's audience outside India.
+
+**AICTE** (All India Council for Technical Education):
+India's regulator of technical education and the source of the yearly engineering-graduate counts.
+
+**TPO** (Training & Placement Officer):
+The college staff member who runs campus placements and buys Nischay Campus licences.
+_Avoid_: Placement cell, college admin
+
+**B2C / B2B2C**:
+Selling to the Student directly (Nischay Pro), or selling to a college that gives access to its Students (Nischay Campus).
+
+**PLG** (Product-Led Growth):
+Growth that comes from the free product itself turning free Students into Pro subscribers, rather than from a sales team.
+
+**GTM** (Go-To-Market):
+The plan for reaching and winning customers: SEO guides, regional creators, campus ambassadors and TPO sales.
+
+**SaaS** (Software as a Service):
+Software sold as a subscription instead of a one-off purchase.
+
+**MAU** (Monthly Active Users):
+The number of distinct Students who practise at least once in a month.
+
+**ARPU** (Average Revenue Per User):
+Average revenue per paying Student per month.
+
+**ARR** (Annual Recurring Revenue):
+Yearly revenue from subscriptions and licences that renew.
+
+**COGS** (Cost of Goods Sold):
+The variable cost of serving practice sessions: speech-to-text, voice and coaching calls. It is the sum of Session Costs.
+_Avoid_: Running cost, API bill
+
+**PAYG** (Pay As You Go):
+Paying providers per use rather than in committed volume.
+
+**STT / TTS** (Speech-to-Text / Text-to-Speech):
+Turning the Student's voice into text, and turning Nischay's replies into voice.
