@@ -1,5 +1,5 @@
 // Per-site problem title and statement readers, with a generic fallback for any coding site.
-const GENERIC_STATEMENT_SELECTORS = [
+export const GENERIC_STATEMENT_SELECTORS = [
   '[data-track-load="description_content"]',
   "[data-qd-rendered-description]",
   "#problem-statement",
@@ -12,7 +12,42 @@ const GENERIC_STATEMENT_SELECTORS = [
   '[class*="problem-content" i]',
   '[class*="challenge-body" i]',
   '[class*="statement" i]',
-];
+] as const;
+
+// Secondary DOM fallback for unlisted coding platforms. Kept free of module-level references
+// so chrome.scripting.executeScript({ func: probeCodingPage, args: [GENERIC_STATEMENT_SELECTORS] }) can serialize it.
+export function probeCodingPage(statementSelectors: readonly string[], doc?: Document): boolean {
+  const root = doc ?? document;
+  const docs: Document[] = [root];
+  for (const frame of root.querySelectorAll("iframe")) {
+    try {
+      if (frame.contentDocument) docs.push(frame.contentDocument);
+    } catch {}
+  }
+
+  for (const d of docs) {
+    const hasEditor = [...d.querySelectorAll(".monaco-editor, .ace_editor, .CodeMirror, .cm-editor")].some((el) => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    if (hasEditor) return true;
+  }
+
+  const hasStatement = docs.some((d) =>
+    statementSelectors.some((sel) => (d.querySelector(sel)?.textContent ?? "").trim().length > 0),
+  );
+  if (!hasStatement) return false;
+
+  return docs.some((d) =>
+    [...d.querySelectorAll("textarea, [contenteditable='true']")].some((el) => {
+      if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
+      if ("readOnly" in el && (el as HTMLTextAreaElement).readOnly) return false;
+      if ("disabled" in el && (el as HTMLTextAreaElement).disabled) return false;
+      const r = el.getBoundingClientRect();
+      return r.width >= 150 && r.height >= 80;
+    }),
+  );
+}
 
 const cleanText = (raw?: string | null) =>
   (raw ?? "")

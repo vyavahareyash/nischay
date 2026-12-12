@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { uiFor } from "../lib/languages";
-import { readerFor } from "../../extension/src/site";
+import { GENERIC_STATEMENT_SELECTORS, probeCodingPage, readerFor } from "../../extension/src/site";
 import { isInjectableUrl, isProblemUrl } from "../../extension/src/urls";
 
 // A steady 440 Hz tone as a 16-bit mono WAV, so the fake mic is reliably "speaking" (Chromium's own
@@ -435,12 +435,41 @@ test("isProblemUrl matches only supported problem pages", () => {
   expect(isProblemUrl("https://www.hackerrank.com/contests/w1/challenges/a")).toBe(true);
   expect(isProblemUrl("https://www.codechef.com/problems/TWOSUM")).toBe(true);
   expect(isProblemUrl("https://www.codechef.com/START100/problems/TWOSUM")).toBe(true);
+  expect(isProblemUrl("https://www.geeksforgeeks.org/problems/two-sum/1")).toBe(true);
+  expect(isProblemUrl("https://codeforces.com/problemset/problem/1/A")).toBe(true);
+  expect(isProblemUrl("https://codeforces.com/contest/1000/problem/B")).toBe(true);
+  expect(isProblemUrl("https://atcoder.jp/contests/abc300/tasks/abc300_a")).toBe(true);
+  expect(isProblemUrl("https://neetcode.io/problems/duplicate-integer")).toBe(true);
+  expect(isProblemUrl("https://www.interviewbit.com/problems/two-sum/")).toBe(true);
 
+  expect(isProblemUrl("https://leetcode.com/")).toBe(false);
   expect(isProblemUrl("https://leetcode.com/problemset/")).toBe(false);
+  expect(isProblemUrl("https://www.hackerrank.com/domains/algorithms")).toBe(false);
   expect(isProblemUrl("https://www.codechef.com/blogs/arrays")).toBe(false);
+  expect(isProblemUrl("https://www.geeksforgeeks.org/")).toBe(false);
+  expect(isProblemUrl("https://codeforces.com/problemset")).toBe(false);
   expect(isProblemUrl("https://example.com/")).toBe(false);
   expect(isProblemUrl("chrome://extensions/")).toBe(false);
   expect(isProblemUrl(undefined)).toBe(false);
+});
+
+test("probeCodingPage detects coding pages and rejects non-coding pages with plain textareas", async ({ page }) => {
+  const probe = async (html: string) => {
+    await page.setContent(html);
+    return page.evaluate(
+      ({ fnSrc, selectors }) => {
+        const fn = eval(`(${fnSrc})`);
+        return fn(selectors, document);
+      },
+      { fnSrc: probeCodingPage.toString(), selectors: [...GENERIC_STATEMENT_SELECTORS] },
+    );
+  };
+
+  expect(await probe(`<p>Hello world</p><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
+  expect(await probe(`<div class="problem-statement"></div><textarea style="width:400px;height:200px"></textarea>`)).toBe(false);
+  expect(await probe(`<div class="problem-statement">Find the sum.</div><textarea style="width:400px;height:200px"></textarea>`)).toBe(true);
+  expect(await probe(`<div class="monaco-editor" style="width:400px;height:300px"></div>`)).toBe(true);
+  expect(await probe(`<iframe srcdoc="<div class='cm-editor' style='width:300px;height:200px'></div>"></iframe>`)).toBe(true);
 });
 
 test("clicking extension on a non-problem page opens the quick-links popup; problem pages clear it and toggle directly", async () => {

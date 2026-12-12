@@ -1,3 +1,14 @@
+const PROBLEM_PATHS: [string, RegExp][] = [
+  ["leetcode.com", /^\/problems\/[^/]+/],
+  ["hackerrank.com", /^\/(challenges\/|contests\/[^/]+\/challenges\/)/],
+  ["codechef.com", /^\/(problems\/|[^/]+\/problems\/)/],
+  ["geeksforgeeks.org", /^\/problems\/[^/]+/],
+  ["codeforces.com", /^\/(problemset\/problem|contest\/[^/]+\/problem|gym\/[^/]+\/problem)\//],
+  ["atcoder.jp", /^\/contests\/[^/]+\/tasks\/[^/]+/],
+  ["neetcode.io", /^\/problems\/[^/]+/],
+  ["interviewbit.com", /^\/problems\/[^/]+/],
+];
+
 export function isProblemUrl(url?: string): boolean {
   if (!url) return false;
   let u: URL;
@@ -7,12 +18,9 @@ export function isProblemUrl(url?: string): boolean {
     return false;
   }
   if (u.protocol !== "https:") return false;
-  if (u.hostname === "leetcode.com") return u.pathname.startsWith("/problems/");
-  if (u.hostname === "hackerrank.com" || u.hostname.endsWith(".hackerrank.com"))
-    return /^\/challenges\//.test(u.pathname) || /^\/contests\/[^/]+\/challenges\//.test(u.pathname);
-  if (u.hostname === "codechef.com" || u.hostname.endsWith(".codechef.com"))
-    return /^\/problems\//.test(u.pathname) || /^\/[^/]+\/problems\//.test(u.pathname);
-  return false;
+  return PROBLEM_PATHS.some(
+    ([domain, path]) => (u.hostname === domain || u.hostname.endsWith(`.${domain}`)) && path.test(u.pathname),
+  );
 }
 
 // Any regular web page can host the injected panel when the user clicks the toolbar button;
