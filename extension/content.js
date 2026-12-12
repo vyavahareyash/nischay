@@ -40,6 +40,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "Listening\u2026",
     speaking: "Speaking\u2026",
     thinking: "Thinking\u2026",
@@ -74,6 +75,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "Sun raha hoon\u2026",
     speaking: "Bol raha hoon\u2026",
     thinking: "Soch raha hoon\u2026",
@@ -108,6 +110,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "\u0938\u0941\u0928 \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     speaking: "\u092C\u094B\u0932 \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
     thinking: "\u0938\u094B\u091A \u0930\u0939\u093E \u0939\u0942\u0901\u2026",
@@ -142,6 +145,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "\u0910\u0915\u0924\u094B\u092F\u2026",
     speaking: "\u092C\u094B\u0932\u0924\u094B\u092F\u2026",
     thinking: "\u0935\u093F\u091A\u093E\u0930 \u0915\u0930\u0924\u094B\u092F\u2026",
@@ -176,6 +180,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "\u0B95\u0BC7\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     speaking: "\u0BAA\u0BC7\u0B9A\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
     thinking: "\u0BAF\u0BCB\u0B9A\u0BBF\u0B95\u0BCD\u0B95\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD\u2026",
@@ -210,6 +215,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "\u0C35\u0C3F\u0C02\u0C1F\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     speaking: "\u0C2E\u0C3E\u0C1F\u0C4D\u0C32\u0C3E\u0C21\u0C41\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
     thinking: "\u0C06\u0C32\u0C4B\u0C1A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41\u2026",
@@ -244,6 +250,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "\u0C95\u0CC7\u0CB3\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     speaking: "\u0CAE\u0CBE\u0CA4\u0CBE\u0CA1\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
     thinking: "\u0CAF\u0CCB\u0C9A\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6\u2026",
@@ -278,6 +285,7 @@
     hold: "Hold to speak",
     handsFree: "Hands-free",
     tap: "Tap to talk",
+    pause: "Pause",
     listening: "\u09B6\u09C1\u09A8\u099B\u09BF\u2026",
     speaking: "\u09AC\u09B2\u099B\u09BF\u2026",
     thinking: "\u09AD\u09BE\u09AC\u099B\u09BF\u2026",
@@ -324,6 +332,7 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
       listening: "Aiktoy\u2026",
       speaking: "Boltoy\u2026",
       thinking: "Vichar kartoy\u2026",
@@ -358,6 +367,7 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
       listening: "Kekkuren\u2026",
       speaking: "Pesuren\u2026",
       thinking: "Yosikkuren\u2026",
@@ -392,6 +402,7 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
       listening: "Vintunnaanu\u2026",
       speaking: "Maatladutunnaanu\u2026",
       thinking: "Aalochistunnaanu\u2026",
@@ -426,6 +437,7 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
       listening: "Keluttiddene\u2026",
       speaking: "Maataaduttiddene\u2026",
       thinking: "Yochisuttiddene\u2026",
@@ -460,6 +472,7 @@
       hold: "Hold to speak",
       handsFree: "Hands-free",
       tap: "Tap to talk",
+      pause: "Pause",
       listening: "Shunchhi\u2026",
       speaking: "Bolchhi\u2026",
       thinking: "Bhabchhi\u2026",
@@ -606,8 +619,10 @@
     let mic = null;
     let epoch = 0;
     let looping = false;
+    let silenced = false;
     const loop = (on2) => {
       looping = on2;
+      silenced = false;
       if (state.active !== on2) set({ active: on2 });
     };
     let emptyRounds = 0;
@@ -623,6 +638,11 @@
     const add = (c) => {
       set({ cards: [...state.cards, c] });
       if (!(state.handsFree && looping && c.who === "nischay")) return;
+      if (silenced) {
+        silenced = false;
+        early = [];
+        return queueMicrotask(resume);
+      }
       let say2 = c.say ?? c.text;
       if (early.length) {
         const queued = flat(early.join(" "));
@@ -770,9 +790,10 @@
     async function coach(body) {
       set({ busy: true });
       early = [];
+      silenced = false;
       try {
         const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
-          if (!text || !(state.handsFree && looping)) return;
+          if (!text || silenced || !(state.handsFree && looping)) return;
           early.push(text);
           enqueue(text, state.language);
         });
@@ -1033,16 +1054,18 @@
       get state() {
         return state;
       },
-      // Hold-to-talk: press and release. Hands-free: play/pause. A press starts listening (the loop never starts
-      // on its own, so a page load doesn't open the mic); a press while it listens, speaks or thinks pauses it,
-      // so a tap never just moves the loop on to its next step.
+      // Hold-to-talk: press and release. Hands-free: "my turn". A press starts the loop (it never starts on its own,
+      // so a page load doesn't open the mic), and a press while Nischay speaks stops the voice and listens now.
+      // While listening or thinking a press does nothing: silence ends the turn, and pauseHandsFree stops the loop.
       micDown: () => {
         unlock();
-        if (state.handsFree && looping && (mic || state.speaking || state.busy)) return pauseLoop();
         if (state.handsFree) {
+          if (!looping) {
+            emptyRounds = 0;
+            loop(true);
+          }
+          if (state.speaking) silenced = state.busy && early.length > 0;
           hush();
-          emptyRounds = 0;
-          loop(true);
           return record(true);
         }
         if (mic || state.busy) return;
@@ -1051,6 +1074,8 @@
       },
       pause: stopLoop,
       // the panel was minimised: Hands-free waits for the next press
+      pauseHandsFree: pauseLoop,
+      // the Pause button: a turn already sent is kept, its reply shown unspoken
       micUp: () => {
         if (!state.handsFree) mic?.stop();
       },
@@ -1229,13 +1254,16 @@
       $("#restart").title = s.ui.startOver;
       mic.classList.toggle("on", s.listening);
       mic.classList.toggle("speaking", s.speaking && !s.listening);
-      mic.setAttribute("aria-pressed", String(s.handsFree ? s.active : s.listening));
-      mic.disabled = s.busy && !s.active;
+      mic.setAttribute("aria-pressed", String(s.listening));
+      mic.disabled = s.busy && !(s.handsFree && s.speaking);
+      pauseBtn.hidden = !(s.handsFree && s.active);
+      pauseBtn.setAttribute("aria-label", s.ui.pause);
+      pauseBtn.title = s.ui.pause;
       const wave = Object.assign(document.createElement("span"), { className: "wave" });
       wave.setAttribute("aria-hidden", "true");
       wave.append(...[0, 1, 2, 3, 4].map(() => document.createElement("i")));
       mic.replaceChildren(
-        s.handsFree && s.active ? svg(PAUSE_ICON) : s.listening || s.speaking ? wave : svg(MIC_ICON),
+        s.listening || s.speaking ? wave : svg(MIC_ICON),
         Object.assign(document.createElement("span"), { textContent: micLabel(s) }),
         Object.assign(document.createElement("kbd"), { textContent: "Space" })
       );
@@ -1366,6 +1394,8 @@
   .mic.on { background: #a8380a; }
   .mic.speaking { background: var(--raised); color: var(--t1); }
   .mic:disabled { opacity: .6; cursor: wait; }
+  .pause { flex-shrink: 0; width: 48px; height: 48px; display: grid; place-items: center; border: 1px solid var(--line2); border-radius: 10px;
+    background: transparent; color: var(--t1); }
   .mic kbd { margin-left: auto; height: 22px; display: inline-flex; align-items: center; padding: 0 6px; border-radius: 4px;
     border: 1px solid currentColor; border-bottom-width: 2px; opacity: .7; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .wave { display: flex; align-items: center; gap: 3px; height: 18px; }
@@ -1420,7 +1450,7 @@
   <div class="feed" aria-live="polite"></div>
   <p class="sr-only" role="status"></p>
   <div class="actions"></div>
-  <div class="bar"><button class="mic" aria-pressed="false"></button></div>
+  <div class="bar"><button class="mic" aria-pressed="false"></button><button class="pause" hidden><svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg></button></div>
 </section>
 <button class="pill" aria-label="Open Nischay" hidden><span><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg></span>Nischay<span class="mark" aria-hidden="true"></span></button>`;
     const $ = (sel) => root.querySelector(sel);
@@ -1429,13 +1459,13 @@
     const status = $("[role=status]");
     const actions = $(".actions");
     const mic = $(".mic");
+    const pauseBtn = $(".pause");
     const svg = (paths) => {
       const t = document.createElement("template");
       t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`;
       return t.content.firstChild;
     };
     const MIC_ICON = '<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/>';
-    const PAUSE_ICON = '<path d="M9 5v14M15 5v14"/>';
     const VOLUME_ICON = '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>';
     const languageSelect = $("#language");
     languageSelect.append(
@@ -1484,6 +1514,7 @@
     mic.addEventListener("pointerleave", stop);
     mic.addEventListener("pointercancel", stop);
     mic.addEventListener("contextmenu", (e) => e.preventDefault());
+    pauseBtn.onclick = session.pauseHandsFree;
     $("#restart").onclick = session.restart;
     const LAYOUT = "nischay.layout";
     const layout = { mode: "dock", w: 400 };
