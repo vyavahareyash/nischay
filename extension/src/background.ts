@@ -61,6 +61,13 @@ async function handle(msg: any, tab?: number) {
   if (msg.type === "setCode") {
     const code = typeof msg.code === "string" ? msg.code.trim() : "";
     if (!code) return { ok: false, status: 400, data: { error: "empty code" } };
+    // Checked before saving: a transcribe with no audio is refused (400) by a server that took the code, before any
+    // provider call, so it costs nothing. 401 is a wrong code, 429 too many tries; it counts against the rate limit.
+    const { status } = await fetch(`${API_BASE}/api/transcribe`, {
+      method: "POST",
+      headers: { "X-Nischay-Install": await installId(), "X-Nischay-Code": code },
+    });
+    if (status === 401 || status === 429 || status >= 500) return { ok: false, status };
     await chrome.storage.local.set({ accessCode: code });
     return { ok: true, status: 200 };
   }

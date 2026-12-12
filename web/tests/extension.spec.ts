@@ -90,7 +90,13 @@ const RESTATE = {
 async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
   const replies = [coachReplies].flat();
 
-  const calls = { requests: [] as { path: string; install?: string; code?: string }[], coach: [] as any[], spoken: [] as string[], direct: [] as string[] };
+  const calls = {
+    requests: [] as { path: string; install?: string; code?: string }[],
+    coach: [] as any[],
+    spoken: [] as string[],
+    direct: [] as string[],
+    rejectedCodes: new Set(["wrong-code"]), // the server answers 401 to these; a test adds one to rotate it out
+  };
   await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
   for (const provider of ["https://generativelanguage.googleapis.com/**", "https://api.sarvam.ai/**"])
     await ctx.route(provider, (r) => (calls.direct.push(r.request().url()), r.abort()));
@@ -98,7 +104,8 @@ async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
     const req = r.request();
     const path = new URL(req.url()).pathname;
     calls.requests.push({ path, install: req.headers()["x-nischay-install"], code: req.headers()["x-nischay-code"] });
-    if (req.headers()["x-nischay-code"] === "revoked-code") return r.fulfill({ status: 401, json: { error: "access code" } });
+    if (calls.rejectedCodes.has(req.headers()["x-nischay-code"])) return r.fulfill({ status: 401, json: { error: "access code" } });
+    if (path === "/api/transcribe" && !req.postData()) return r.fulfill({ status: 400, json: { error: "bad request" } }); // the code check: no audio
     if (path === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
     if (path === "/api/speak") {
       calls.spoken.push(req.postDataJSON().text);
@@ -162,7 +169,7 @@ test("extension on a LeetCode page: relays to our API with the install header, n
   }
 });
 
-test("extension asks for the Access Code once, keeps it, and asks again only after a 401", async () => {
+test("extension asks for the Access Code once, checks it on Save, keeps it, and asks again after a 401", async () => {
   const ctx = await launch({ accessCode: null });
   try {
     const api = await mockApi(ctx, RESTATE);
@@ -170,30 +177,80 @@ test("extension asks for the Access Code once, keeps it, and asks again only aft
     await page.goto("https://leetcode.com/problems/two-sum/");
     const panel = page.locator("#nischay-root");
     const field = panel.getByLabel("Access Code");
+    const wrong = panel.getByRole("alert");
 
-    // First open: only the code card, no coaching yet
+    // First open: only the code card, no coaching yet, and nothing to cancel back to
     await expect(field).toBeVisible();
     await expect(panel.locator(".mic")).toBeHidden();
-    await panel.getByRole("button", { name: "Save" }).click(); // empty: nothing saved
+    await expect(panel.getByRole("button", { name: "Cancel" })).toBeHidden();
+    await panel.getByRole("button", { name: "Save" }).click(); // empty: nothing sent
     await expect(field).toBeVisible();
-    await field.fill("revoked-code");
-    await field.press("Enter");
-    await expect(field).toBeHidden();
 
-    // The server rejects it: the card comes back; the new code replaces the old one
+    // A wrong code is checked with the server on Save: the card stays and says so
+    await field.fill("wrong-code");
+    await field.press("Enter");
+    await expect(wrong).toHaveText("That code didn't work. Check it and try again.");
+    await expect(field).toBeVisible();
+    await field.fill("  good-code  ");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(field).toBeHidden();
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+
+    // Rotated out on the server: the next request is refused and the card comes back, without the old error
+    api.rejectedCodes.add("good-code");
+    await page.reload();
     await holdSpace(page);
     await expect(field).toBeVisible();
-    await field.fill("  fresh-code  ");
-    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(wrong).toBeHidden();
+    await field.fill("new-code");
+    await field.press("Enter");
     await expect(field).toBeHidden();
 
     // Saved across page loads: no card on the next visit
     await page.reload();
     await expect(panel.locator(".mic")).toBeVisible();
     await expect(field).toBeHidden();
+    expect(api.requests.map((r) => `${r.path} ${r.code}`)).toEqual([
+      "/api/transcribe wrong-code", // the checks on Save
+      "/api/transcribe good-code",
+      "/api/transcribe good-code",
+      "/api/coach good-code",
+      "/api/transcribe good-code", // refused after the rotation
+      "/api/transcribe new-code",
+    ]);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension settings change the Access Code, or cancel and keep the old one", async () => {
+  const ctx = await launch();
+  try {
+    const api = await mockApi(ctx, RESTATE);
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    const field = panel.getByLabel("Access Code");
+    await expect(panel.locator(".mic")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Settings" }).click();
+    await panel.getByRole("button", { name: "Change Access Code" }).click();
+    await expect(field).toBeVisible();
+    await panel.getByRole("button", { name: "Cancel" }).click();
+    await expect(field).toBeHidden();
+    await expect(panel.locator(".mic")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Change Access Code" }).click();
+    await field.fill("wrong-code");
+    await field.press("Enter");
+    await expect(panel.getByRole("alert")).toBeVisible();
+    await field.fill("new-code");
+    await field.press("Enter");
+    await expect(field).toBeHidden();
     await holdSpace(page);
     await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
-    expect(api.requests.map((r) => r.code)).toEqual(["revoked-code", "fresh-code", "fresh-code"]);
+    expect(api.requests.map((r) => r.code)).toEqual(["wrong-code", "new-code", "new-code", "new-code"]);
   } finally {
     await ctx.close();
   }
