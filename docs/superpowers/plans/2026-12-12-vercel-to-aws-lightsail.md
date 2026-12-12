@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Tasks marked **(manual)** are done by a person in the AWS console or a terminal with AWS credentials; an agent prepares the commands and waits.
 
-> **Status (12 Dec 2026):** Tasks 1–5 are done. The API runs on Lightsail (deployed from GitHub on merge to `main`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87, #89–#92, #95 and #96). Still open: inviting and reloading teammates, and Task 6 (cutover).
+> **Status (12 Dec 2026):** Tasks 1–5 are done. The API runs on Lightsail (deployed from GitHub on merge to `main`, with `RATE_LIMIT=on` and `ACCESS_CODES` set), and the extension calls it (PRs #87, #89–#92, #95 and #96). Still open: teammates reload the extension, and Task 6 Steps 1, 2 and 4 (pause, then delete the Vercel project). The repo no longer depends on Vercel (#98).
 
 **Goal:** Serve the Nischay web app and its API from AWS (Lightsail container service, Sydney) instead of Vercel, paid from the $100 new-account credits, with the same rate limit and the local extension build pointing at it.
 
@@ -86,7 +86,7 @@
 The project uses the new AWS experience: people are **team members** invited by email in [AWS Settings](https://settings.aws.com/), not IAM users (IAM Identity Center isn't available). Billing, plan and spend limit live in AWS Settings; budgets in the Billing and Cost Management console.
 
 - [x] **Step 1:** Region `ap-southeast-2` (profile `nischay`, account 437843574759). Staying on the **Free plan**: `aws freetier get-account-plan-state` shows `"accountPlanType": "FREE"`, $100 credits, expires 2027-06-12.
-- [ ] **Step 2:** Invite teammates who deploy as team members in AWS Settings. Locally: `aws login --region ap-southeast-2 --profile nischay`, then `aws sts get-caller-identity --profile nischay` shows the **new** account ID (not 963627011076). *The owner has done this. No teammates are invited yet.*
+- [x] **Step 2:** Invite teammates who deploy as team members in AWS Settings. Locally: `aws login --region ap-southeast-2 --profile nischay`, then `aws sts get-caller-identity --profile nischay` shows the **new** account ID (not 963627011076). *The owner has done this. Inviting teammates isn't needed: deploys run from GitHub on merge (Task 4). Invite someone only if they need the console or the logs.*
 - [x] **Step 3:** Billing and Cost Management → Budgets → cost budget **$12/month**, email alerts at 100% actual and 100% forecast (unblended cost, before credits, so you see real burn). Optionally an AWS Settings spend limit of **$20/month** as a hard cap: going over **pauses the project (site down)**, so set it well above the ≈ $10 run rate. *The $12 budget exists. There's no spend limit, because spend limits are a Paid plan setting.*
 - [x] **Step 4:** Install tools: `brew install aws/tap/lightsailctl` (AWS CLI is already installed), Docker running. *`lightsailctl` can't read `aws login` sessions. Before `push-container-image`, run `unset AWS_PROFILE; eval "$(aws configure export-credentials --profile nischay --format env)"`, then check that `aws sts get-caller-identity` prints 437843574759.*
 - [x] **Step 5:** Create the service:
@@ -189,7 +189,9 @@ The project uses the new AWS experience: people are **team members** invited by 
 
 - [ ] **Step 1:** Run on AWS only for 2–3 days of normal use. Check container logs and the Billing console once a day.
 - [ ] **Step 2:** Vercel dashboard → project `nischay` → pause the project (keep it for rollback; rollback = unpause + revert Task 5's PR).
-- [ ] **Step 3:** After a week with no rollback: PR `chore/remove-vercel` deleting `web/vercel.json` and updating Vercel mentions in `README.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `docs/COSTS.md` (hosting ≈ $10/month on Lightsail from credits) and ADR 0011's rate-limit wording (`grep -rn -i vercel --exclude-dir=node_modules .` to find them).
+*Steps 1 and 2 are still open, but the repo cleanup (Step 3) was done early, on 12 Dec, by the owner's choice. The web app stays: it's harmless without an Access Code and is still the local development and test bench. Its "Try Web Demo" link was removed from the extension popup.*
+
+- [x] **Step 3:** After a week with no rollback: PR `chore/remove-vercel` deleting `web/vercel.json` and updating Vercel mentions in `README.md`, `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `docs/COSTS.md` (hosting ≈ $10/month on Lightsail from credits) and ADR 0011's rate-limit wording (`grep -rn -i vercel --exclude-dir=node_modules .` to find them). *Done in #98. ADR 0011 keeps its original text and gets an update section. Historical plans, research, meetings and the presentation still say Vercel, on purpose.*
 - [ ] **Step 4:** Delete the Vercel project once nobody needs the rollback.
 
 **✅ Checkpoint 6:** Vercel paused then removed; docs describe AWS; nothing references `vercel.app`.
@@ -207,7 +209,8 @@ Before the extension goes to the Chrome Web Store, put a domain in front of Ligh
 | Lightsail container, Micro × 1 | $10.00 | may be free for the first 3 months (Lightsail offer, check eligibility) |
 | Data transfer | $0 | under 500 GB included |
 | Route 53 (only after "Later") | ~$0.50 + domain | |
-| **AWS total** | **≈ $10** | Free plan ends 12 Jun 2027 (≈ $60 used by then); credits last ≈ 10 months only if upgraded to Paid |
+| **AWS total** | **≈ $10** | Credits: **$120** (12 Dec 2026). Free plan ends 12 Jun 2027 (≈ $60 used by then); credits last ≈ 12 months only if upgraded to Paid |
 | Gemini / Sarvam / LLM gateway | unchanged | billed by those providers, not covered by AWS credits |
 
 - [ ] Monthly: Billing → Credits, record remaining balance here. When under $20, decide: pay ≈ $10/month or move.
+  - 12 Dec 2026: $120 (more than the $100 at sign-up, probably from AWS's onboarding activities), Free plan, expires 2027-06-12.

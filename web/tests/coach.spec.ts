@@ -391,6 +391,20 @@ test("Sarvam failure: browser transcript used, one soft note per session, no err
   expect(sent[0].transcript).toBe("Student: hash map banaunga");
 });
 
+test("Access Code refused (401): the turn ends there, the browser transcript is not sent to the coach", async ({ page }) => {
+  await fakeMic(page, "tone");
+  const sent = await mockCoach(page, [QUESTION]);
+  const calls = await countTranscribeCalls(page, { status: 401, json: { error: "access code" } });
+  await page.goto("/");
+
+  await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("hash map banaunga"));
+  await holdSilently(page, 500);
+  await expect.poll(() => calls.n).toBe(1);
+  await page.waitForTimeout(300); // the browser transcript would have been sent by now
+  expect(sent).toHaveLength(0);
+  await expect(page.locator(".card.you")).toHaveCount(0);
+});
+
 test("Model Explanation is spoken only on request, fetched once, replays reuse it (Sarvam bills per character)", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
