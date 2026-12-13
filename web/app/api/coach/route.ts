@@ -1,6 +1,6 @@
 import { coach } from "@/lib/coach";
 import { helperAlternatives, helperHint } from "@/lib/helper";
-import { limited } from "@/lib/rateLimit";
+import { helperLimited, limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
 import { llmFromEnv, llmKeyHint, reasoningLlmFromEnv } from "@/lib/llm";
 import { romanDisplay } from "@/lib/display";
@@ -31,6 +31,10 @@ export async function POST(req: Request) {
   const input = await req.json().catch(() => null);
   const step = input?.step;
   const isHelper = step === "code_hint" || step === "alternatives";
+  if (isHelper) {
+    const slow = helperLimited(req); // the reasoning model costs more per call: a tighter limit on top of the shared one
+    if (slow) return slow;
+  }
   const llm = isHelper ? reasoningLlmFromEnv() : llmFromEnv();
   if (!llm) return Response.json({ error: llmKeyHint() }, { status: 503 });
   // Only clients that ask for the stream get it: extension builds from before #28 read one JSON body
@@ -57,7 +61,7 @@ export async function POST(req: Request) {
         ? helperAlternatives(input, llm, speak)
         : coach(input, llm, speak);
   const reply = call.then((r) => {
-    logCost("coach", req, r.cost, problemKey);
+    logCost(isHelper ? "helper" : "coach", req, r.cost, problemKey); // helper: its own line and byRoute total
     return r;
   });
   const first = await Promise.race([reply, early]);

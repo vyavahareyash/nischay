@@ -30,6 +30,14 @@ const MAX_PSEUDOCODE_ITEMS = 20;
 const MAX_PSEUDOCODE_ITEM_CHARS = 300;
 const MAX_APPROACHES = 3;
 
+// ADR 0004 for the voice: the prompt forbids code in "message", this enforces it. Spoken text never needs these
+// (SPOKEN_STYLE bans symbols), so a sentence with one is dropped rather than read aloud.
+export const looksLikeCode = (s: string) => /`|[{};]|=>|==|!=|\w\[\w*\]|\b(?:def|elif)\b|\b(?!O\()\w+\(\w*\)/.test(s);
+const spokenOnly = (message: string, fallback: string) => {
+  const kept = (message.match(/[^.!?。।]+[.!?。।]*/g) ?? []).filter((x) => !looksLikeCode(x)).join("").trim();
+  return kept || fallback;
+};
+
 function readProblem(p: unknown): { title: string; statement: string } {
   const o = p as { title?: unknown; statement?: unknown } | null;
   const title = typeof o?.title === "string" ? o.title.trim().slice(0, 200) : "";
@@ -84,7 +92,7 @@ async function runHelperCall<T>(
       onSpeak
         ? (text) => {
             const said = spokenSentences(text, false) ?? [];
-            for (; spoken < said.length; spoken++) onSpeak(said[spoken]);
+            for (; spoken < said.length; spoken++) if (!looksLikeCode(said[spoken])) onSpeak(said[spoken]);
           }
         : undefined,
     );
@@ -130,7 +138,7 @@ export async function helperHint(
       const targetLine =
         typeof parsed.targetLine === "number" && Number.isInteger(parsed.targetLine) && parsed.targetLine > 0 ? parsed.targetLine : null;
       return {
-        message: rawMsg || "Take a closer look at your logic and trace an edge case step by step.",
+        message: spokenOnly(rawMsg, "Take a closer look at your logic and trace an edge case step by step."),
         editorHint: sanitizeEditorHint(parsed.editorHint),
         targetLine,
       };
@@ -158,7 +166,7 @@ export async function helperAlternatives(
     (parsed) => {
       const rawMsg = typeof parsed.message === "string" ? parsed.message.trim() : "";
       return {
-        message: rawMsg || "Have you thought of any other approaches?",
+        message: spokenOnly(rawMsg, "Have you thought of any other approaches?"),
         approaches: normalizeApproaches(parsed.approaches),
       };
     },

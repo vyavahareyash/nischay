@@ -67,7 +67,7 @@ Sources: [Sarvam pricing](https://docs.sarvam.ai/api/pricing.md), [Bulbul model 
 
 ## Final round: our keys, every reply spoken (8 Dec 2026)
 
-Since [ADR 0011](adr/0011-hosted-backend-with-our-keys.md) we pay for every call, and since [ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md) hands-free mode speaks every Nischay reply, not just the Model Explanation. Gemini is no longer free: `gemini-3.5-flash-lite` is about $0.30 per million input tokens and $2.50 per million output tokens (aggregators; check [the official page](https://ai.google.dev/gemini-api/docs/pricing)).
+Since [ADR 0011](adr/0011-hosted-backend-with-our-keys.md) we pay for every call, and since [ADR 0012](adr/0012-hands-free-pipeline-not-gemini-live.md) hands-free mode speaks every Nischay reply, not just the Model Explanation. Gemini is no longer free: `gemini-3.5-flash-lite` is about $0.30 per million input tokens and $2.50 per million output tokens (aggregators; check [the official page](https://ai.google.dev/gemini-api/docs/pricing)). The coding helper uses a reasoning model, `gemini-3.8-flash` by default (`GEMINI_REASONING_MODEL`), at about $0.75 in and $3.75 out per million tokens, thinking billed as output; that is an introductory rate that doubles on 1 Jan 2027. Its calls are priced at that rate (`GEMINI_REASONING_IN_USD_PER_M` / `GEMINI_REASONING_OUT_USD_PER_M` override it) and logged under their own route, `helper`, so they total separately from `coach`. They are also limited to 10 a minute per student.
 
 **Estimate per Problem**, assuming about 2 minutes of student speech, about 1,500 spoken characters and about 10 Gemini calls:
 

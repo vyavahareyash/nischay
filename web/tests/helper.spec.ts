@@ -4,7 +4,7 @@ import { POST as COACH_POST } from "../app/api/coach/route";
 import { spokenSentences } from "../lib/coach";
 import type { Llm } from "../lib/llm";
 import { LANGUAGES, type Language } from "../lib/languages";
-import { sanitizeEditorHint, helperHint, helperAlternatives } from "../lib/helper";
+import { sanitizeEditorHint, helperHint, helperAlternatives, looksLikeCode } from "../lib/helper";
 import {
   DEFAULT_DOMAIN,
   DEFAULT_INTERVIEW_COMPLEXITY,
@@ -430,4 +430,20 @@ test("/api/coach POST returns 503 for code_hint and alternatives when keys are u
       }
     },
   );
+});
+
+test("looksLikeCode flags code, not spoken hints", () => {
+  for (const c of ["Write `seen[x] = i`.", "Add if (i == j) first.", "Use def helper.", "Call check(arr) here.", "nums[i] is wrong."]) expect(looksLikeCode(c), c).toBe(true);
+  for (const t of ["You return too early.", "Your function misses the empty case.", "This runs in O(n) time.", "पहले hash map check करो."]) expect(looksLikeCode(t), t).toBe(false);
+});
+
+test("helperHint drops code sentences from the spoken message, keeping the rest", async () => {
+  await withFakeLlm({ kind: "json", body: { message: "Your loop stops early. Write `for i in range(n)`.", editorHint: "Check the bound", targetLine: 1 } }, async (llm) => {
+    const r = await helperHint({ code: "x" }, llm);
+    expect(r.data.message).toBe("Your loop stops early.");
+  });
+  await withFakeLlm({ kind: "json", body: { message: "Use `x == y`;", editorHint: "", targetLine: null } }, async (llm) => {
+    const r = await helperHint({ code: "x" }, llm);
+    expect(r.data.message).toBe("Take a closer look at your logic and trace an edge case step by step.");
+  });
 });

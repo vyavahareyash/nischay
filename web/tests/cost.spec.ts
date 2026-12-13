@@ -27,3 +27,8 @@ test("no usage data costs ₹0, never NaN", () => {
   expect(geminiInr(undefined)).toBe(0);
   expect(geminiInr({})).toBe(0);
 });
+
+test("reasoning model prices: 1M thinking tokens at $3.75 is ₹318.75, not the coach's rate", () => {
+  expect(geminiInr({ thoughtsTokenCount: 1_000_000 }, [0.75, 3.75])).toBeCloseTo(318.75);
+  expect(geminiInr({ promptTokenCount: 1_000_000 }, [0.75, 3.75])).toBeCloseTo(63.75);
+});
