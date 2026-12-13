@@ -2,12 +2,13 @@ import type { Cost } from "./cost";
 import { DEFAULT_MODEL, generate, type Llm } from "./llm";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
-import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "./prompts";
+import { SCHEMAS, SCORE_SYSTEM, persona, pitchPersona, pitchSchema, prompts, understandSchema } from "./prompts";
+import { readInterview } from "./interview";
 
 // The understand reply (ADR 0015). message is the one spoken reply; pseudocode and interview are filled only on "restate".
 export type Step = { step: string; said: boolean };
 export type Move = "question" | "hint" | "restate" | "confirmed" | "rejected" | "share_problem";
-export type Understanding = { steps: Step[]; move: Move; message: string; pseudocode: string[]; interview: string; display?: string };
+export type Understanding = { steps: Step[]; move: Move; message: string; pseudocode: string[]; interview: string; display?: string; title?: string };
 export type Score = { attempt: boolean; score: number; strength: string; improve: string };
 
 // The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said,
@@ -124,7 +125,15 @@ export async function coach(
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
   const script: Script = isScript(body?.script) ? body.script : DEFAULT_SCRIPT;
-  if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
+  const interview = body?.mode === "interview" ? readInterview(body) : null;
+  const isInterview = interview !== null;
+  if (
+    (body?.mode !== undefined && body.mode !== "interview") ||
+    (body?.mode === "interview" && !interview) ||
+    (step !== "understand" && step !== "score") || // shortcut: ask/answer join this list when the Depth step lands (Task 2)
+    !transcript ||
+    (step === "score" && !reference)
+  )
     return { status: 400, data: { error: "bad request" } };
 
   const problemObj = readProblem(body?.problem);
@@ -134,7 +143,7 @@ export async function coach(
   if (step === "understand") {
     const replyMove = classifyRestatementReply(transcript);
     if (replyMove) return { status: 200, data: { steps: [], move: replyMove, message: "", pseudocode: [], interview: "" } };
-    if (!problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
+    if (!isInterview && !problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
       const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, display: shown.shareProblem, pseudocode: [], interview: "" };
       return { status: 200, data: share };
     }
@@ -147,9 +156,9 @@ export async function coach(
     const r = await generate(
       llm,
       {
-        system: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
-        prompt: step === "understand" ? prompts.understand(transcript, asked, hints) : prompts.score(transcript, reference),
-        schema: step === "understand" ? understandSchema(asked, hints) : SCHEMAS.score,
+        system: step !== "understand" ? SCORE_SYSTEM : interview ? pitchPersona(interview.role, language) : persona(problemObj, language),
+        prompt: step !== "understand" ? prompts.score(transcript, reference) : interview ? prompts.pitch(transcript, asked, hints) : prompts.understand(transcript, asked, hints),
+        schema: step !== "understand" ? SCHEMAS.score : interview ? pitchSchema(asked, hints) : understandSchema(asked, hints),
       },
       (text) => {
         if (quiet) return;
