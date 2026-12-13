@@ -1,0 +1,247 @@
+import { expect, test } from "@playwright/test";
+import { createServer } from "node:http";
+import type { Llm } from "../lib/llm";
+import { LANGUAGES, type Language } from "../lib/languages";
+import { sanitizeEditorHint, helperHint, helperAlternatives } from "../lib/helper";
+import {
+  DEFAULT_DOMAIN,
+  DEFAULT_INTERVIEW_COMPLEXITY,
+  DEFAULT_PROBLEM_COMPLEXITY,
+  HELPER_SCHEMAS,
+  helperPersona,
+  helperPrompts,
+} from "../lib/helperPrompts";
+import { NATIVE, SPOKEN_STYLE } from "../lib/prompts";
+
+type FakeReply =
+  | { kind: "json"; body: unknown }
+  | { kind: "raw"; text: string }
+  | { kind: "error"; status: number; message: string };
+
+async function withFakeLlm(
+  reply: FakeReply | ((seen: { url?: string; body: any }) => FakeReply),
+  fn: (llm: Llm, requests: Array<{ url?: string; body: any }>) => Promise<void>,
+) {
+  const requests: Array<{ url?: string; body: any }> = [];
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      const seen = { url: req.url, body: JSON.parse(raw) };
+      requests.push(seen);
+      const r = typeof reply === "function" ? reply(seen) : reply;
+      if (r.kind === "error") {
+        res.writeHead(r.status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: r.message } }));
+        return;
+      }
+      const text = r.kind === "json" ? JSON.stringify(r.body) : r.text;
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const mid = Math.ceil(text.length / 2);
+      const send = (o: object) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+      send({ choices: [{ delta: { content: text.slice(0, mid) } }] });
+      send({ choices: [{ delta: { content: text.slice(mid) } }] });
+      send({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 } });
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address() as { port: number };
+    const llm: Llm = {
+      provider: "openai",
+      apiKey: "test-key",
+      model: "fake-reasoning-model",
+      baseUrl: `http://127.0.0.1:${port}/v1`,
+      usdPerM: [1, 2],
+    };
+    await fn(llm, requests);
+  } finally {
+    server.close();
+  }
+}
+
+test("prompts export SPOKEN_STYLE and NATIVE; HELPER_SCHEMAS order message first", () => {
+  expect(SPOKEN_STYLE).toContain('Everything in "message"');
+  expect(NATIVE.hinglish.script).toBe("Devanagari script");
+  expect((HELPER_SCHEMAS.codeHint as { propertyOrdering: string[] }).propertyOrdering[0]).toBe("message");
+  expect((HELPER_SCHEMAS.alternatives as { propertyOrdering: string[] }).propertyOrdering[0]).toBe("message");
+});
+
+test("helperPersona includes engineering domain, adapts complexity, and preserves LANGUAGES rules", () => {
+  const problem = { title: "Two Sum", statement: "Find two numbers adding to target." };
+
+  const baseline = helperPersona({
+    problem,
+    language: "english",
+    domain: DEFAULT_DOMAIN,
+    problemComplexity: DEFAULT_PROBLEM_COMPLEXITY,
+    interviewComplexity: DEFAULT_INTERVIEW_COMPLEXITY,
+  });
+  const hardStrict = helperPersona({
+    problem,
+    language: "english",
+    domain: "engineering",
+    problemComplexity: "hard",
+    interviewComplexity: "strict",
+  });
+
+  expect(baseline.toLowerCase()).toContain("engineering");
+  expect(hardStrict.toLowerCase()).toContain("engineering");
+  expect(hardStrict).not.toBe(baseline);
+  expect(hardStrict.toLowerCase()).toContain("strict");
+  expect(hardStrict.toLowerCase()).toContain("hard");
+
+  for (const lang of Object.keys(LANGUAGES) as Language[]) {
+    const entry = LANGUAGES[lang];
+    const p = helperPersona({ problem, language: lang });
+    expect(p).toContain(entry.name);
+    if ("you" in entry) {
+      expect(p).toContain(`Address the student as "${entry.you[0]}"`);
+      expect(p).toContain(entry.you[1]);
+    } else {
+      expect(p).toContain('Address the student as "you"');
+    }
+    if ("tone" in entry) {
+      expect(p).toContain(entry.tone);
+    }
+    if (lang !== "english") {
+      expect(p).toContain(NATIVE[lang].script);
+    }
+  }
+
+  expect(helperPrompts.alternatives({ code: "x", approach: "map" })).toContain("Have you thought of any other approaches?");
+  expect(helperPrompts.codeHint({ code: "x", error: "", pseudocode: [], history: "", question: "" }).toLowerCase()).toContain("never");
+});
+
+test("sanitizeEditorHint strips fences, newlines, leading comment prefixes, and caps at 160 chars", () => {
+  expect(sanitizeEditorHint(null)).toBe("");
+  expect(sanitizeEditorHint(42)).toBe("");
+  expect(sanitizeEditorHint("```python\n# Check loop bounds\n# off by one\n```")).toBe("Check loop bounds off by one");
+  expect(sanitizeEditorHint("```ts\n// Avoid mutating input\n```")).toBe("Avoid mutating input");
+  expect(sanitizeEditorHint("-- Verify base case\r\n-- before recursing")).toBe("Verify base case before recursing");
+  expect(sanitizeEditorHint("```inline```")).toBe("inline");
+
+  const long = "// " + "a".repeat(220);
+  const out = sanitizeEditorHint(long);
+  expect(out.length).toBe(160);
+  expect(out.startsWith("aaaa")).toBe(true);
+});
+
+test("helperHint caps inputs, sanitizes editorHint, validates targetLine, and falls back on unknown settings", async () => {
+  const bigCode = "C".repeat(15000);
+  const bigError = "E".repeat(4000);
+  const bigHistory = "OLD_START_" + "H".repeat(4500) + "_RECENT_TAIL";
+  const bigPseudocode = Array.from({ length: 30 }, (_, i) => `step-${i}-` + "P".repeat(400));
+
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "Check your loop boundary before accessing the next element.",
+        editorHint: "```js\n// Check index <= length - 1\n```",
+        targetLine: 7,
+      },
+    },
+    async (llm, requests) => {
+      const r = await helperHint(
+        {
+          problem: { title: "Two Sum", statement: "Return indices." },
+          language: "unknown-lang",
+          domain: "medicine",
+          problemComplexity: "extreme",
+          interviewComplexity: "brutal",
+          code: bigCode,
+          error: bigError,
+          pseudocode: bigPseudocode,
+          history: bigHistory,
+          question: "Why does it fail?",
+        },
+        llm,
+      );
+
+      expect(r.status).toBe(200);
+      expect(r.data).toEqual({
+        message: "Check your loop boundary before accessing the next element.",
+        editorHint: "Check index <= length - 1",
+        targetLine: 7,
+      });
+      expect(r.cost).toEqual({ provider: "llm", units: 150, inr: expect.any(Number) });
+
+      const sysMsg = requests[0].body.messages[0].content as string;
+      const userMsg = requests[0].body.messages[1].content as string;
+      expect(sysMsg.toLowerCase()).toContain("engineering");
+      expect(sysMsg).toContain(LANGUAGES.english.name);
+      expect(userMsg).toContain("C".repeat(12000));
+      expect(userMsg).not.toContain("C".repeat(12001));
+      expect(userMsg).toContain("E".repeat(3000));
+      expect(userMsg).not.toContain("E".repeat(3001));
+      expect(userMsg).toContain("_RECENT_TAIL");
+      expect(userMsg).not.toContain("OLD_START_");
+      expect(userMsg).not.toContain("step-25-");
+    },
+  );
+
+  for (const badLine of [0, -2, 2.5, "7", undefined, null]) {
+    await withFakeLlm(
+      {
+        kind: "json",
+        body: { message: "Check the base case.", editorHint: "Check base case", targetLine: badLine },
+      },
+      async (llm) => {
+        const r = await helperHint({ code: "def f(): pass" }, llm);
+        expect(r.status).toBe(200);
+        expect(r.data.targetLine).toBeNull();
+      },
+    );
+  }
+});
+
+test("helperHint returns 502 with cost on invalid JSON and provider errors", async () => {
+  await withFakeLlm({ kind: "raw", text: "not valid json {" }, async (llm) => {
+    const r = await helperHint({ code: "x = 1" }, llm);
+    expect(r.status).toBe(502);
+    expect(typeof r.data.error).toBe("string");
+    expect(r.cost).toEqual({ provider: "llm", units: 150, inr: expect.any(Number) });
+  });
+
+  await withFakeLlm({ kind: "error", status: 500, message: "upstream failure" }, async (llm) => {
+    const r = await helperHint({ code: "x = 1" }, llm);
+    expect(r.status).toBe(502);
+    expect(typeof r.data.error).toBe("string");
+    expect(r.cost).toBeUndefined();
+  });
+});
+
+test("helperAlternatives caps approaches to 3 normalized entries and guarantees non-empty message", async () => {
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "   ",
+        approaches: [
+          { name: "  Hash Map ", intuition: "Store seen values.", timeComplexity: "O(n)", spaceComplexity: "O(n)", tradeoff: "Extra memory for linear speed." },
+          { name: "Two Pointers", intuition: "Sort and scan.", timeComplexity: "O(n log n)", spaceComplexity: "O(1)", tradeoff: "Needs index tracking." },
+          { name: "Invalid", intuition: "" },
+          { name: "Brute Force", intuition: "Check all pairs.", timeComplexity: "O(n^2)", spaceComplexity: "O(1)", tradeoff: "Simple but slow." },
+          { name: "Fourth", intuition: "Should be dropped.", timeComplexity: "O(n)", spaceComplexity: "O(n)", tradeoff: "Dropped." },
+        ],
+      },
+    },
+    async (llm) => {
+      const r = await helperAlternatives({ code: "def twoSum(): pass", approach: "nested loops", language: "hinglish" }, llm);
+      expect(r.status).toBe(200);
+      expect(typeof r.data.message).toBe("string");
+      expect(r.data.message.trim().length).toBeGreaterThan(0);
+      expect(r.data.approaches).toHaveLength(3);
+      expect(r.data.approaches.map((a: { name: string }) => a.name)).toEqual(["Hash Map", "Two Pointers", "Brute Force"]);
+    },
+  );
+
+  await withFakeLlm({ kind: "raw", text: "{broken" }, async (llm) => {
+    const r = await helperAlternatives({ code: "x = 1", approach: "greedy" }, llm);
+    expect(r.status).toBe(502);
+    expect(typeof r.data.error).toBe("string");
+    expect(r.cost).toEqual({ provider: "llm", units: 150, inr: expect.any(Number) });
+  });
+});
