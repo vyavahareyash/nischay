@@ -137,9 +137,10 @@ if (!window.__nischayMainWorld) {
   const detectPageLanguage = (doc) => {
     const isLangSelect = (s) =>
       !s.closest("#nischay-root") &&
-      /lang|mode|compiler/i.test(
-        `${s.name} ${s.id} ${s.className} ${s.getAttribute("aria-label") || ""} ${s.getAttribute("data-e2e-locator") || ""} ${s.getAttribute("data-cy") || ""} ${[...(s.labels || [])].map((l) => l.textContent).join(" ")}`,
-      );
+      (/lang|mode|compiler/i.test(
+        `${s.name} ${s.id} ${s.getAttribute("aria-label") || ""} ${s.getAttribute("data-e2e-locator") || ""} ${s.getAttribute("data-cy") || ""} ${[...(s.labels || [])].map((l) => l.textContent).join(" ")}`,
+      ) ||
+        /(?:^|[\s_-])lang(?:uage)?(?:$|[\s_-])/i.test(s.className));
     for (const sel of [...doc.querySelectorAll("select")].filter(isLangSelect)) {
       const opt = sel.selectedOptions?.[0] || sel.options?.[sel.selectedIndex];
       for (const candidate of [opt?.textContent, sel.value]) {
@@ -158,10 +159,9 @@ if (!window.__nischayMainWorld) {
     }
     const selected = found.find((f) => f.selected);
     if (selected) return selected.norm;
-    // Nested widget elements (e.g. .language-selector > .language-value) match twice; drop ancestors wrapping another match.
+    // Nested widget elements (e.g. .language-selector > .language-value) match twice; collapse to the innermost match.
     const leaves = found.filter((a) => !found.some((b) => b !== a && a.el.contains(b.el)));
-    const norms = new Set(leaves.map((f) => f.norm));
-    return norms.size === 1 ? leaves[0].norm : "";
+    return leaves.length === 1 ? leaves[0].norm : "";
   };
 
   // Editor text one line per element: Monaco recycles .view-line nodes out of DOM order using style.top,
@@ -189,9 +189,8 @@ if (!window.__nischayMainWorld) {
       if (known(cmd)) return cmd;
     }
     if (
-      /(?:^|\n)\s*(?:function\s+[a-zA-Z_][\w-]*(?:\s*\(\s*\))?|[a-zA-Z_][\w-]*\s*\(\s*\))\s*\{[\s\S]*?\blocal\s+(?:-[a-zA-Z]+\s+)*[a-zA-Z_]\w*\s*(?:=|;)/m.test(sample) ||
-      /(?:^|\n)\s*function\s+[a-zA-Z_][\w-]*\s*\{/m.test(sample) ||
-      /(?:^|\n)\s*if\s+\[\[[\s\S]*?\]\]\s*;\s*then\b/m.test(sample)
+      /(?:^|\n)\s*(?:function\s+[a-zA-Z_][\w-]*(?:\s*\(\s*\))?|[a-zA-Z_][\w-]*\s*\(\s*\))\s*\{(?:[^\n}]*\n){0,4}[^\n}]*\blocal\s+(?:-[a-zA-Z]+\s+)*[a-zA-Z_]\w*=/m.test(sample) ||
+      /(?:^|\n)\s*if\s+\[\[[^\n]+\]\]\s*;\s*then\b/m.test(sample)
     )
       return "bash";
     if (/(?:^|\n)\s*(?:def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:\n]+)?\s*:[ \t]*(?:#.*)?$|if\s+__name__\s*==\s*['"]__main__['"]|from\s+\w+(?:\.\w+)*\s+import\s+|#\s*Write your code here\b)/m.test(sample))
@@ -213,9 +212,12 @@ if (!window.__nischayMainWorld) {
       explicit = normalizeLang(raw);
       if (explicit) break;
     }
-    // Check the editor's own document first, then fall back to the top-level page when inside an iframe.
-    const pageLang = detectPageLanguage(doc) || (doc !== document ? detectPageLanguage(document) : "");
-    const detected = explicit || pageLang || inferLanguageFromCode(codeHint);
+    // Check the editor's own document and starter code before falling back to a host page's selector from an iframe.
+    const detected =
+      explicit ||
+      detectPageLanguage(doc) ||
+      inferLanguageFromCode(codeHint) ||
+      (doc !== document ? detectPageLanguage(document) : "");
     return commentFor(detected);
   };
 
@@ -247,9 +249,11 @@ if (!window.__nischayMainWorld) {
   };
 
   const isReadOnlyMonaco = (win, ed, dom = ed?.getDomNode?.()) => {
-    const roOpt = win.monaco?.editor?.EditorOption?.readOnly;
-    if (roOpt != null && ed?.getOption?.(roOpt) === true) return true;
-    if (ed?.getOption?.("readOnly") === true || ed?.getRawOptions?.()?.readOnly === true) return true;
+    try {
+      const roOpt = win.monaco?.editor?.EditorOption?.readOnly;
+      if (roOpt != null && ed?.getOption?.(roOpt) === true) return true;
+      if (ed?.getRawOptions?.()?.readOnly === true) return true;
+    } catch {}
     if (dom?.getAttribute?.("aria-readonly") === "true") return true;
     const input = dom?.querySelector?.("textarea.inputarea");
     return Boolean(input && (input.readOnly || input.disabled || input.getAttribute?.("aria-readonly") === "true"));

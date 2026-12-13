@@ -1003,9 +1003,19 @@ test("main-world: page selectors handle nested labels, class-matched <select>, a
       expected: "//",
     },
     {
+      name: "open menu with unselected version variants still does not guess",
+      html: `<ul class="language-menu"><li class="language-option">Python</li><li class="language-option">Python 3</li></ul><textarea id="code" style="width:400px;height:300px">x</textarea>`,
+      expected: "//",
+    },
+    {
       name: "<select class='language-select'> with multiple options",
       html: `<select class="language-select"><option selected>Python 3</option><option>C++</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`,
       expected: "#",
+    },
+    {
+      name: "<select class='theme-mode'> is ignored as non-language control",
+      html: `<select class="theme-mode"><option selected>Lua</option><option>Dark</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`,
+      expected: "//",
     },
   ];
   for (const c of cases) {
@@ -1035,6 +1045,16 @@ test("main-world: page selectors handle nested labels, class-matched <select>, a
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
   await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentDocument!.getElementById("code") as HTMLTextAreaElement).value)).toBe("-- Problem: T\n-- 1. S\n\nx");
+
+  // Iframe's own code inference takes precedence over a stale top-level selector
+  await page.goto("about:blank");
+  await page.setContent(`
+    <select name="language"><option selected>Python 3</option></select>
+    <iframe id="f" srcdoc="<textarea id='code' style='width:400px;height:300px'>SELECT * FROM users;</textarea>"></iframe>`);
+  await page.locator("#f").evaluate((f: HTMLIFrameElement) => new Promise((ok) => (f.contentDocument?.readyState === "complete" ? ok(0) : f.addEventListener("load", () => ok(0)))));
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.locator("#f").evaluate((f: HTMLIFrameElement) => (f.contentDocument!.getElementById("code") as HTMLTextAreaElement).value)).toBe("-- Problem: T\n-- 1. S\n\nSELECT * FROM users;");
 });
 
 test("main-world: Monaco skips hidden and read-only editors and lets data-mode-id override plaintext (#79)", async ({ page }) => {
@@ -1083,6 +1103,29 @@ test("main-world: Monaco skips hidden and read-only editors and lets data-mode-i
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
   await expect.poll(() => page.evaluate(() => (window as any).__edits)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+
+  // 3. Bundled Monaco whose getOption throws on non-numeric keys does not crash insertion
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div id="wrap"><div class="monaco-editor" data-mode-id="python" style="width:600px;height:400px"></div></div>
+    <script>
+      window.__edits = [];
+      document.getElementById("wrap").__reactFiber$test = {
+        memoizedState: {
+          memoizedState: {
+            current: {
+              getOption: (id) => { if (typeof id !== "number") throw new TypeError("numeric option id required"); return false; },
+              getModel: () => ({ getLanguageId: () => "python" }),
+              pushUndoStop() {},
+              executeEdits(_, e) { window.__edits.push(e[0].text); },
+            },
+          },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
+  await expect.poll(() => page.evaluate(() => (window as any).__edits)).toEqual(["# Problem: T\n# 1. S\n\n"]);
 });
 
 test("main-world: heuristics handle Python shebang, Bash local, sorted .view-line, and aliases (#79)", async ({ page }) => {
@@ -1092,6 +1135,7 @@ test("main-world: heuristics handle Python shebang, Bash local, sorted .view-lin
     { name: "single-line Bash fn() { local x=1; }", html: `<textarea id="code" style="width:400px;height:300px">fn() { local x=1; }</textarea>`, expected: "#", code: `fn() { local x=1; }` },
     { name: "multiline Bash fn() { local x=1; }", html: `<textarea id="code" style="width:400px;height:300px">fn() {\n  local x=1;\n}</textarea>`, expected: "#", code: `fn() {\n  local x=1;\n}` },
     { name: "JavaScript function is not misclassified as Bash", html: `<textarea id="code" style="width:400px;height:300px">function solve() {\n  return 1;\n}</textarea>`, expected: "//", code: `function solve() {\n  return 1;\n}` },
+    { name: "K&R C main() with local declaration is not misclassified as Bash", html: `<textarea id="code" style="width:400px;height:300px">main() {\n  int a = 1;\n  int b = 2;\n  int c = 3;\n  int d = 4;\n  local y;\n}</textarea>`, expected: "//", code: `main() {\n  int a = 1;\n  int b = 2;\n  int c = 3;\n  int d = 4;\n  local y;\n}` },
     { name: "Lua local assignment still uses --", html: `<textarea id="code" style="width:400px;height:300px">local x = 1\nreturn x</textarea>`, expected: "--", code: `local x = 1\nreturn x` },
     { name: "alias Oracle", html: `<select name="language"><option selected>Oracle</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "--" },
     { name: "alias VB", html: `<select name="language"><option selected>VB</option></select><textarea id="code" style="width:400px;height:300px">x</textarea>`, expected: "'" },
