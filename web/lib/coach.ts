@@ -165,7 +165,7 @@ export async function coach(
         const said = spokenSentences(text);
         if (said === undefined) return;
         // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
-        if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text)) quiet = true;
+        if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && (isInterview || /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text))) quiet = true; // interview: the checklist is fixed, so gate() decides, never the stream
         else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
       },
     );
@@ -174,7 +174,7 @@ export async function coach(
     const parsed = JSON.parse(text);
     if (step === "score") return { status: 200, data: parsed as Score, cost };
     const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional
-    if (interview) u.steps = PITCH_STEPS.map((step) => ({ step, said: u.steps.some((s) => s.step === step && s.said) })); // the Pitch checklist is fixed: a missing item is unsaid
+    if (interview) u.steps = PITCH_STEPS.map((name) => ({ step: name, said: u.steps.some((s) => s.step === name && s.said) })); // the Pitch checklist is fixed: a missing item is unsaid
     return { status: 200, data: gate(u, asked, hints, ui, shown), cost };
   } catch (e) {
     return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };

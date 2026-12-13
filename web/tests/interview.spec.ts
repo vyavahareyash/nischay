@@ -71,3 +71,13 @@ test("interview understand: a restate with unsaid Pitch items becomes a question
     expect(r.data.steps.map((s: { step: string }) => s.step)).toEqual(PITCH_STEPS);
   } finally { close(); }
 });
+
+test("interview understand: a restate is never spoken early", async () => {
+  const reply = { steps: [{ step: "problem", said: true }], move: "restate", message: "Tumne ek app banaya. Sahi hai?", pseudocode: [], interview: "So, I built an app.", title: "App" };
+  const { llm, close } = await cannedLlm(reply);
+  try {
+    const spoken: string[] = [];
+    await coach({ step: "understand", mode: "interview", role: "SDE", interviewer: "lead", transcript: "Student: maine ek app banaya" }, llm, (s) => spoken.push(s));
+    expect(spoken).toEqual([]);
+  } finally { close(); }
+});
