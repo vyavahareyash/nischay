@@ -1754,7 +1754,7 @@ test("code phase: score >= 4 enters Code stage, keeps done text, stops hands-fre
     localStorage.setItem("nischay.language", "english");
     localStorage.setItem("nischay.handsFree", "true");
   });
-  await page.goto("/");
+  await page.goto("/coding");
   await page.locator(".mic").click();
 
   await expect(page.getByText("Here's what I understood")).toBeVisible({ timeout: 5000 });
@@ -1777,7 +1777,7 @@ test("Skip to coding in repeat phase enters Code stage immediately", async ({ pa
   await page.addInitScript(() => {
     localStorage.setItem("nischay.language", "english");
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "use a hash map");
   await expect(page.getByText("Here's what I understood")).toBeVisible();
@@ -1812,7 +1812,7 @@ test("code_hint: Give me a hint passes host code/error, sets speakable hint card
   await page.addInitScript(() => {
     localStorage.setItem("nischay.language", "english");
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "use a hash map");
   await page.getByRole("button", { name: "Yes, that's right" }).click();
@@ -1918,7 +1918,7 @@ test("code phase: single-turn voice routes coding questions vs other approaches 
   await page.addInitScript(() => {
     localStorage.setItem("nischay.language", "english");
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "use a hash map");
   await page.getByRole("button", { name: "Yes, that's right" }).click();
@@ -2357,7 +2357,7 @@ test("web demo code phase: demo error box feeds code_hint, inserts comment in Mo
   await page.addInitScript(() => {
     localStorage.setItem("nischay.language", "english");
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
   await speak(page, "use a hash map");
@@ -2476,7 +2476,7 @@ test("code phase: Tap to interrupt via mic click and Space interrupts early stre
     route.request().method() === "GET" ? route.fulfill({ json: { keySet: true } }) : route.continue(),
   );
 
-  await page.goto("/");
+  await page.goto("/coding");
   await expect(page.locator(".mic")).toHaveText(/Hold to speak/);
   const dualCard = page.locator(".card.nischay", { hasText: "Main card text." });
   await expect(dualCard.getByRole("button", { name: "Listen" })).toHaveCount(2);
@@ -2545,7 +2545,7 @@ test("code phase hear(): native-script alternative-approach phrases route to alt
       json: body.step === "alternatives" ? { message: "Alt", approaches: [] } : { message: "Hint" },
     });
   });
-  await page.goto("/");
+  await page.goto("/coding");
   await expect(page.getByRole("button", { name: uiFor("hinglish", "native").otherApproaches })).toBeVisible();
 
   const phrases = [
