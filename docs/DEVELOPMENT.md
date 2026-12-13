@@ -7,7 +7,7 @@ cp .env.example .env   # optional: add Gemini + Sarvam keys
 docker compose up --build
 ```
 
-This starts a standalone demo at http://localhost:3000 (Two Sum, same coaching flow). Use **Chrome or Edge** and allow the microphone. Without keys the app still starts and shows its main screen; coaching shows "GEMINI_API_KEY not set".
+This starts a standalone demo at http://localhost:3000: a landing page linking to coding practice on Two Sum (`/coding`, the same coaching flow as the extension) and the Project interview (`/interview`). Use **Chrome or Edge** and allow the microphone. Without keys the app still starts and shows its main screen; coaching shows "GEMINI_API_KEY not set".
 
 Without Docker:
 
@@ -37,9 +37,9 @@ The API runs as one container (the [web/Dockerfile](../web/Dockerfile) image) on
 - **Env vars and keys live only in the Lightsail deployment**, never in git or GitHub: `GEMINI_API_KEY`, `GEMINI_MODEL`, `SARVAM_API_KEY`, the `LLM_*` settings, `RATE_LIMIT=on` and `ACCESS_CODES`. To change one, create a new deployment in the Lightsail console (Containers → nischay → Deployments → Modify) with everything else unchanged. Later deploys from GitHub copy it.
 - **Rate limit and Access Code:** with `RATE_LIMIT=on`, every route counts requests in process (30 per 60 s per `<install ID>:<IP>`, `429` over it), then checks the Access Code (`401`) ([web/lib/rateLimit.ts](../web/lib/rateLimit.ts), [ADR 0016](adr/0016-access-code-entered-once.md)). Counts are per process, which is exact while the service runs one node. To rotate codes, deploy `ACCESS_CODES=new,old`, hand out the new one, then deploy `new` alone.
 - **Spending limits** are set in Google AI Studio and the Sarvam dashboard. The AWS budget alert is $12/month.
-- **Check:** `curl https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com/api/coach` returns `{"keySet":true}`.
+- **Check:** `curl https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com/api/coach` returns `{"keySet":true}`. The deployed web app, including the Project interview at `/interview`, is served from the same URL.
 
-**Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Lightsail console (Containers → nischay → Logs), or with `aws lightsail get-container-log --region ap-southeast-2 --service-name nischay --container-name web --filter-pattern cost`, filter `"cost"`, then the install ID **and** the time window of the measured run (the extension's ID covers every session on that install; the web demo's is per page load), and add up `inr`. Total spend is in the AI Studio and Sarvam dashboards.
+**Reading the cost** ([ADR 0013](adr/0013-session-cost-tracking.md)): in the Lightsail console (Containers → nischay → Logs), or with `aws lightsail get-container-log --region ap-southeast-2 --service-name nischay --container-name web --filter-pattern cost`, filter `"cost"`, then the install ID **and** the time window of the measured run (the extension's ID covers every session on that install; the web demo keeps one per browser in `localStorage`), and add up `inr`. A Project interview round is one install ID over about 7 minutes and about 65 lines (`coach` also carries the `ask` and `answer` steps). Measured runs are in [COSTS.md](COSTS.md). Total spend is in the AI Studio and Sarvam dashboards.
 
 If the service URL ever changes (for example, a custom domain), change it in the three places listed under [Extension](#extension), run `npm run build:extension` and commit.
 
@@ -60,7 +60,7 @@ cd web && npx playwright install chromium   # once
 npm test
 ```
 
-End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching, Hands-free: silence ending the turn, every reply spoken in the right language, and the mic closed while Nischay speaks) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
+End-to-end tests in [web/tests/](../web/tests/) run in Chromium with a fake microphone and mocked APIs, so they need no keys and no real voice. They cover the web app (no-key screen, full flow, Gap Question, Correction, Sarvam transcript, voice caching, Hands-free: silence ending the turn, every reply spoken in the right language, and the mic closed while Nischay speaks) and the extension on stand-in LeetCode and CodeChef pages (real sites block automated browsers). `interview.spec.ts` covers the Project interview: the server's interview steps and validation, the report maths, saved Projects in a plain-object `Storage` stand-in, and the `/interview` page end to end with every coach step mocked. `landing.spec.ts` checks the landing page links. `cost.spec.ts` is a plain unit test of the prices, with no page. Real speech, real LeetCode, and Gemini output need a manual run: [testing/VOICE_TEST.md](testing/VOICE_TEST.md).
 
 Static checks, which CI also runs:
 
@@ -83,7 +83,8 @@ npm run lint        # ESLint, Next.js recommended config
 
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the pieces fit, session flow, API contract
 - [GLOSSARY.md](../GLOSSARY.md): the domain language (Approach, Restatement, Model Explanation…)
-- [COSTS.md](COSTS.md): what each session costs in speech-to-text and text-to-speech
+- [COSTS.md](COSTS.md): what a coding Problem and a Project interview round cost, estimated and measured
+- [Project interview design](superpowers/specs/2026-12-13-project-interview-design.md): why the interview reuses the coaching session
 - [adr/](adr/): why it's built this way
 - [testing/VOICE_TEST.md](testing/VOICE_TEST.md): lines to read aloud to test with your real voice
 - [testing/STT_COMPARISON.md](testing/STT_COMPARISON.md): Sarvam vs Gemini speech-to-text, and how to re-run it (`npm run compare:stt`)

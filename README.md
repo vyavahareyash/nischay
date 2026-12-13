@@ -9,7 +9,7 @@
 
 Free and open source · Chrome or Edge · no API keys needed
 
-**Nischay** is a voice coach for coding interviews, built for students who think in their own language. Open a problem, hold the mic and explain your approach the way you'd explain it to a friend, in Hinglish, Tanglish or any mix. Nischay restates what it heard, writes your logic as pseudocode in the editor, shows you how to say it in interview English, then scores you when you say it back.
+**Nischay** is a voice coach for coding and project interview rounds, built for students who think in their own language. Open a problem, hold the mic and explain your approach the way you'd explain it to a friend, in Hinglish, Tanglish or any mix. Nischay restates what it heard, writes your logic as pseudocode in the editor, shows you how to say it in interview English, then scores you when you say it back. The same coaching works on the projects you built, when the interviewer says *"walk me through your project"*.
 
 **निश्चय · நிச்சயம் · నిశ్చయం · ನಿಶ್ಚಯ · নিশ্চয় · nischay**
 
@@ -23,6 +23,16 @@ The word is the same in nearly every language Nischay speaks. It means determina
   <source media="(prefers-color-scheme: dark)" srcset=".github/steps-dark.svg">
   <img src=".github/steps-light.svg" width="100%" alt="1. Just talk. Explain your approach out loud, in any language mix. 2. It restates what it heard. Say Haan, or say what to fix. A gap in your logic gets one question back. 3. Your approach lands in the code editor as pseudocode comments. 4. Hear the interview-English version, say it back, and get a score with one strength and one fix.">
 </picture>
+
+### Project interview
+
+Students who can build a project often freeze when asked to explain it. On the web app's **Project interview** page (`/interview`, also linked from the extension panel and popup), pick a Role (SDE, Frontend, Backend, Data/ML) and an Interviewer (Friendly HR, Technical lead or Tough), then talk about one of your projects in your own language mix:
+
+1. **Story.** Describe the project out loud. Nischay checks you covered the problem, what you built, the tech, your part and the result, asks about anything missing, and gives you back a short pitch.
+2. **Language.** Hear that pitch in interview English, say it back, and get a 0–5 score.
+3. **Depth.** The Interviewer asks 4 questions about your choices. Answer in your language mix; Nischay turns your own answer into strong interview English (never adding facts you didn't say), scores what you said, and you say the English version back.
+
+You finish with an Interview Report: Story, Language and Depth scores, and the one area to work on. Your projects and past reports stay in your browser, so next time you skip the retelling and see your score move.
 
 <img src=".github/divider-ta.svg" width="100%" alt="">
 
@@ -60,7 +70,7 @@ Works on LeetCode today. CodeChef and HackerRank problem pages load the panel to
 
 ## Privacy
 
-You don't need an account or any API keys, only the Access Code you were given: the panel asks for it once, keeps it in Chrome on your computer, and sends it with every request. The extension sends your recorded speech, the problem title and statement, and your coaching conversation to the Nischay server (`nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com`), which passes them to Google Gemini and Sarvam with our keys. The server does not save your speech or conversation. To share the rate limit fairly, the extension sends a random install ID it creates once; it is not linked to you.
+You don't need an account or any API keys, only the Access Code you were given: the panel asks for it once, keeps it in Chrome on your computer, and sends it with every request. The extension sends your recorded speech, the problem title and statement, and your coaching conversation to the Nischay server (`nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com`), which passes them to Google Gemini and Sarvam with our keys. The Project interview sends your project description the same way; your saved projects and Interview Reports stay only in this browser. The server does not save your speech or conversation. To share the rate limit fairly, the extension sends a random install ID it creates once; it is not linked to you.
 
 <img src=".github/divider-bn.svg" width="100%" alt="">
 

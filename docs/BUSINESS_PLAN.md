@@ -15,13 +15,15 @@ Across India and global non-native English engineering markets, millions of capa
 
 Nischay eliminates that barrier **inside the student’s existing workflow** on LeetCode—listening to a spoken vernacular explanation, validating logic through at most two Socratic gap questions, injecting numbered pseudocode comments directly into the code editor without ever writing solution code, modeling concise interview English, and scoring the student’s spoken English attempt on a 0–5 rubric.
 
+The same loop now covers the other half of a technical round: **Project interview practice** (web app, `/interview`). Students describe a project they built in their own language mix, get a structured pitch back, rehearse it in interview English, then answer 4 follow-up questions from a chosen interviewer (Friendly HR, Technical lead or Tough), ending with a Story / Language / Depth report saved in their browser.
+
 | Snapshot Metric | Baseline / Target |
 | :--- | :--- |
-| **Core Product** | Ambient Chrome/Edge Extension (`content.js` + `main-world.js`) + Hosted Next.js API |
+| **Core Product** | Ambient Chrome/Edge Extension (`content.js` + `main-world.js`) for coding problems + web Project interview practice (`/interview`) + Hosted Next.js API |
 | **Supported Language Mixes** | 7 mixes: Hinglish, Tamil+English, Telugu+English, Kannada+English, Marathi+English, Bengali+English, Indian English |
 | **Beachhead Market (India)** | **1.2M–1.5M** engineering graduates/year (AICTE); **43.65%** not yet job-ready (*India Skills Report 2026*) |
 | **Core Annual Addressable Wedge** | **100,000+–400,000+** placement-track students facing the spoken communication gap each year |
-| **Current Unit Cost (Hosted)** | **~₹4.00–₹4.50 / problem** in full hands-free voice mode (~₹40–45 / \$0.50 per 10 problems), optimizing to **~₹1.20–₹2.00** |
+| **Current Unit Cost (Hosted)** | **~₹4.00–₹4.50 / problem** in full hands-free voice mode (~₹40–45 / \$0.50 per 10 problems), optimizing to **~₹1.20–₹2.00**; **₹8.89 measured per Project interview round** (~7 min), optimizing to **~₹5** |
 | **Business Model** | Open-Core MIT Foundation + **Freemium PLG (B2C Pro)** + **Campus Placement Cell Licenses (B2B2C)** |
 | **Initial Proof Target** | **1,000-student pilot** across **5 Tier-2 colleges** (target: 60% of ≤2 scorers reaching ≥4 in 4 weeks / 20 problems) |
 
@@ -74,6 +76,7 @@ flowchart LR
 * **Main-World Editor Integration:** `extension/main-world.js` safely interfaces with `window.monaco` inside the LeetCode page to insert structured pseudocode steps as comments directly above the student’s solution workspace.
 * **Socratic Guardrails (`MAX_GAP_QUESTIONS = 2`):** The coaching state machine (`understand` → `confirm` → `repeat`) validates the student’s logic, fills minor unstated edge cases automatically, asks at most two targeted gap questions, provides a plain-language hint if stuck, and **strictly refuses to write implementation code**.
 * **No-Key Onboarding (`X-Nischay-Install`):** A hosted Next.js API (one AWS Lightsail container) holds provider credentials behind per-install rate limiting and an Access Code, enabling instant practice from the Chrome Web Store without requiring students to register accounts or provision API keys.
+* **One Session Engine, Two Interview Rounds:** The Project interview runs on the same coaching session in an interview mode: a fixed Pitch checklist (problem · built · tech · my part · result) replaces the algorithm steps, and one extra Depth phase adds interviewer questions (`ask`) and answers strengthened only from the student’s own words (`answer`). Hands-free voice, 7 language mixes, rate limits and cost logging come for free.
 * **Hostel-Resilient Voice UX:** A `250 ms` speech-onset gate prevents keystrokes from triggering calls, a `1.2 s` silence window accommodates thinking pauses (*"umm… matlab…"*), and clips under `300 ms` or below room-noise loudness are never billed to STT.
 
 ---
@@ -175,6 +178,8 @@ At Dec 2026 pay-as-you-go rates (excluding 18% GST), a complete hands-free probl
 | **LLM Reasoning (`gemini-3.5-flash-lite`)** | ~10 calls (~3k in / ~300 out tokens) | **₹0.10–₹0.20** | ~5% |
 | **Total per Hands-Free Problem** | Full spoken coaching flow | **₹4.10–₹4.50** | **100%** |
 
+**Project interview round (measured 13 Dec 2026 from the Lightsail cost logs):** one full round (Story, Language, 4 Depth questions, ~7 minutes, 65 provider calls) cost **₹8.89**: Sarvam TTS ₹5.28 (59%), Sarvam STT ₹2.08 (23%), LLM ₹1.53 (17%). About 2× a coding problem, because every interviewer question and English answer is spoken. Optimized with the levers below: **~₹5 per round**. Details: [COSTS.md](COSTS.md).
+
 ### 8.2 Smart Voice Routing & Margin Protection Architecture
 
 Because **TTS represents ~72% of variable COGS**, unrestricted free hands-free TTS at scale is unsustainable (10,000 free users × 20 problems/mo = ₹8–9 Lakhs/month). Nischay protects gross margins through **tiered voice routing** and **4 cost-reduction levers**:
@@ -194,7 +199,7 @@ flowchart LR
   2. **Speak Key Lines Only:** Voice only the Gap Question, Restatement, and Model Explanation (~350–600 chars instead of 1,500 chars), cutting TTS spend by ~60%.
   3. **Sarvam Business Volume Rates:** Drops STT from ₹0.49 → **₹0.38/min** and TTS from ₹2.00 → **₹1.60/1k chars**.
   4. **Client-Side VAD (`@ricky0123/vad-web` / Hinglish Turn Detector):** Prevents hostel background noise from holding open billable STT windows.
-* **Resulting Pro Gross Margins:** At 30 problems/month per Pro subscriber, optimized COGS sits around **₹45–₹60/month** against **₹133/month** effective semester ARPU—delivering **55%–66% gross margin** initially and **75%+** as volume discounts and selective caching mature.
+* **Resulting Pro Gross Margins:** At 30 problems/month per Pro subscriber, optimized COGS sits around **₹45–₹60/month** against **₹133/month** effective semester ARPU (55%–66% gross margin). Adding **4 Project interview rounds/month** (~₹5 each optimized, ₹20) brings the blended month to **₹65–₹80**, a **40%–51% gross margin** initially, rising as volume discounts and selective caching mature. Interview rounds are the costlier minutes, so the free tier caps them separately (e.g. one free round a week).
 
 ---
 
@@ -203,7 +208,7 @@ flowchart LR
 | Risk / Watchout | Why It Matters | Concrete Mitigation |
 | :--- | :--- | :--- |
 | **1. Uncapped Free Voice Burn** | Viral posts on Reddit/YouTube can trigger sudden free-user spikes that exhaust API budgets. | Enforce strict per-install (`X-Nischay-Install`) + IP rate limits and daily Sarvam voice quotas with instant browser-speech fallback. |
-| **2. Graduation Churn Cliff** | Once a student lands a campus offer, pure DSA interview prep loses daily relevance. | Expand horizontally into **System Design**, **HR/Behavioral prep**, and **Early-Career Workplace Co-Pilot** (standups, sprint demos, PR walkthroughs). |
+| **2. Graduation Churn Cliff** | Once a student lands a campus offer, pure DSA interview prep loses daily relevance. | **Started:** Project interview practice already covers the “walk me through your project” round beyond DSA. Next, expand into **System Design**, **HR/Behavioral prep**, and **Early-Career Workplace Co-Pilot** (standups, sprint demos, PR walkthroughs). |
 | **3. Rote Memorization of Model Answers** | Students could read the English Model Explanation like a script, failing dynamic follow-ups in real interviews. | Never generate code; measure **retry improvement** and **campus shortlist lift**; vary phrasing and inject interviewer follow-up questions in Pro mode. |
 | **4. Hostel Noise & Regional Accent Variance** | Loudness-only VAD can clip mid-sentence pauses or stay open in noisy dorms. | Keep `Hold-to-Talk` one click away; adopt ML-based client VAD; continuously expand `DSA_TERMS` speech hints per problem. |
 | **5. Extension UX Friction & DOM Drift** | LeetCode UI updates can break selectors; aggressive upgrade pop-ups destroy user trust. | Isolate DOM adapters cleanly (`main-world.js`), monitor automated extension E2E tests, and keep upgrade prompts strictly contextual—never blocking mid-thought. |
@@ -225,7 +230,7 @@ flowchart LR
 | Block | Nischay Specification |
 | :--- | :--- |
 | **Customer Segments** | **B2C:** Tier-2/3 Indian CS/IT students (100k–400k+ core annual wedge), job-switching developers, global ESL engineers.<br>**B2B2C / B2B:** College Training & Placement Cells (TPOs), coding bootcamps, technical recruiters (Year 2+). |
-| **Value Propositions** | Reason out loud in 7 native/code-mixed languages inside LeetCode; scaffold pseudocode with 0 cheated code; rehearse crisp interview English scored 0–5. |
+| **Value Propositions** | Reason out loud in 7 native/code-mixed languages inside LeetCode; scaffold pseudocode with 0 cheated code; rehearse crisp interview English scored 0–5; practise defending your own projects against a Friendly HR, Technical lead or Tough interviewer, with a Story / Language / Depth report. |
 | **Channels** | Chrome & Edge Web Stores, Top-300 DSA Explanation SEO Hub, Regional DSA Creators + Affiliates, `r/Btechtards` / `r/developersIndia`, Campus Ambassadors, Direct TPO Sales. |
 | **Customer Relationships** | Zero-login instant self-serve PLG; Weekly Readiness Digest nudges; dedicated onboarding & batch reporting for Campus partners. |
 | **Revenue Streams** | Pro Subscriptions (₹249/mo · ₹799/sem · ₹1,299/yr); Campus Seat Licenses (₹199–350/student/sem); Recruiter Talent Signal (Year 2+). |
@@ -239,7 +244,7 @@ flowchart LR
 ## 12. 30-Day Execution Checklist & North Star KPIs
 
 ### Immediate 30-Day Action Plan
-1. **Instrument & Publish:** Ship the production Chrome Web Store release with `ADR 0013` cost logging and verify exact `₹/problem` across the first 100 real student sessions.
+1. **Instrument & Publish:** Ship the production Chrome Web Store release with `ADR 0013` cost logging and verify exact `₹/problem` and `₹/interview round` across the first 100 real student sessions (first interview round measured: ₹8.89).
 2. **Ship Smart Free-Tier Quota + Static Audio:** Pre-cache fixed UI lines and enforce a daily free Sarvam voice cap with automatic browser-speech fallback so viral growth stays cost-bounded.
 3. **Execute the 5-College Placement Pilot:** Onboard **1,000 students across 5 Tier-2 colleges** (1 student ambassador per campus) and baseline Day-1 `0–5` explanation scores.
 4. **Launch First 20 DSA SEO Guides + 5 Creator Collabs:** Publish vernacular-to-English walkthroughs for the Top 20 interview problems and sponsor 5 Hindi/Tamil/Telugu DSA creators with trackable promo/install links.

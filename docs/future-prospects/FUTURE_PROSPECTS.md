@@ -14,6 +14,8 @@ To expand Nischay from engineering DSA practice into a multi-disciplinary platfo
 1. **The Structured Artifact** *(what replaces DSA pseudocode)*
 2. **The Scoring Rubric** *(what replaces software interview English)*
 
+**Already proven once in the product:** the **Project interview** (web app, `/interview`, shipped Dec 2026) is the first cartridge swap beyond DSA. The loop stays the same; the artifact becomes a **Pitch** (problem → built → tech → my part → result) instead of pseudocode, and the rubric adds interviewer follow-up questions scored on content and on the spoken English. It took one extra session phase and a few prompts, not a new product, which is the evidence that each vertical below is a cartridge, not a rebuild.
+
 ```mermaid
 flowchart LR
     V["1. Vernacular Intuition<br/>(Think & speak in Hinglish, Tanglish,<br/>Marathi, Telugu, Bengali + English)"] --> S["2. Socratic Logic Check<br/>(Catch missed red flags, gaps,<br/>contraindications, or flawed assumptions)"]
