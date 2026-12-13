@@ -65,11 +65,13 @@ export default function InterviewPage() {
       interview: { role: c.role, interviewer: c.interviewer, saved: prev ? { pitch: prev.pitch, storyScore: prev.storyScore } : undefined },
       onChange: (st) => id === gen.current && setS(st),
       onPitch: (p) => {
+        if (id !== gen.current) return;
         const pid = savePitch({ id: saved.current?.id, title: p.title, description: p.description, pitch: p.pitch, storyScore: p.storyScore });
         saved.current = { id: pid, title: p.title, pitch: p.pitch, storyScore: p.storyScore };
         setTitle(p.title);
       },
       onReport: (r) => {
+        if (id !== gen.current) return;
         const pid = saved.current?.id;
         if (!pid) return;
         setLastOverall(loadProjects().find((x) => x.id === pid)?.reports.at(-1)?.overall ?? null);

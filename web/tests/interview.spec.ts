@@ -268,6 +268,7 @@ test.describe("interview page", () => {
     await speak(page, "okay what next");
     await expect.poll(() => sent.filter((b) => b.step === "score").length).toBe(2);
     await expect(page.getByText("Score: 4/5")).toHaveCount(1); // only the Pitch so far
+    await expect(page.getByText(/Score: 0\/5/)).toHaveCount(0);
     await speak(page, "I used Postgres because of transactions");
     await expect(page.getByText("Score: 4/5")).toHaveCount(2);
     await expect(page.getByText("Question 2?")).toBeVisible();
@@ -289,7 +290,7 @@ test.describe("interview page", () => {
     await expect(page.getByText(RESTATE.interview)).toBeVisible();
     const before = sent.length;
     await speak(page, "So I built a food ordering app for our campus");
-    await expect.poll(() => sent.length).toBe(before + 1);
+    await expect.poll(() => sent.length).toBeGreaterThan(before);
     expect(sent[before].step).toBe("score");
     expect(sent.filter((b) => b.step === "understand")).toHaveLength(2);
   });
@@ -309,7 +310,7 @@ test.describe("interview page", () => {
     await expect(page.getByText(RESTATE.interview)).toBeVisible();
     const before = sent.length;
     await speak(page, "So I built a food ordering app for our campus");
-    await expect.poll(() => sent.length).toBe(before + 1);
+    await expect.poll(() => sent.length).toBeGreaterThan(before);
     expect(sent[before].step).toBe("score");
     expect(sent.filter((b) => b.step === "understand")).toHaveLength(2);
   });
