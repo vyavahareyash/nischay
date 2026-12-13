@@ -204,7 +204,7 @@ if (!window.__nischayMainWorld) {
     return "";
   };
 
-  const resolveCommentMarker = (doc, explicitLang = "", codeHint = "") => {
+  const resolveLanguage = (doc, explicitLang = "", codeHint = "") => {
     let explicit = "";
     for (const candidate of Array.isArray(explicitLang) ? explicitLang : [explicitLang]) {
       const raw = String(candidate || "").trim();
@@ -213,13 +213,15 @@ if (!window.__nischayMainWorld) {
       if (explicit) break;
     }
     // Check the editor's own document and starter code before falling back to a host page's selector from an iframe.
-    const detected =
+    return (
       explicit ||
       detectPageLanguage(doc) ||
       inferLanguageFromCode(codeHint) ||
-      (doc !== document ? detectPageLanguage(document) : "");
-    return commentFor(detected);
+      (doc !== document ? detectPageLanguage(document) : "")
+    );
   };
+
+  const resolveCommentMarker = (doc, explicitLang = "", codeHint = "") => commentFor(resolveLanguage(doc, explicitLang, codeHint));
 
   // The comment block for the top of the editor, `c` being the language's comment marker. Steps arrive one line each.
   const commentBlock = (c, title, steps) =>
@@ -316,40 +318,54 @@ if (!window.__nischayMainWorld) {
     return alreadyPresent(code, text, marker, title, steps, fromHydrate) ? null : text;
   };
 
-  const applyMonaco = (doc, ed, langHint, title, steps, fromHydrate = false) => {
-    const model = ed?.getModel?.();
-    if (!model) return false;
-    const code = model.getValue?.() || domLines(ed.getDomNode?.(), ".view-line") || "";
-    const hints = [model.getLanguageId?.(), model.getModeId?.(), ...(Array.isArray(langHint) ? langHint : [langHint])];
-    const text = prepareBlock(doc, hints, code, title, steps, fromHydrate);
-    if (!text) return true;
-    ed.pushUndoStop?.();
-    ed.executeEdits("nischay", [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text, forceMoveMarkers: true }]);
-    ed.pushUndoStop?.();
-    return true;
+  const lineOffset = (code, lineNum) => {
+    let offset = 0;
+    for (let i = 1; i < lineNum; i++) {
+      const nl = code.indexOf("\n", offset);
+      if (nl === -1) return code.length;
+      offset = nl + 1;
+    }
+    return offset;
   };
 
-  const insertInDocument = ({ win, doc }, title, steps, fromHydrate = false) => {
-    // 1. Monaco Editor via global window.monaco (LeetCode, CodeChef, etc.)
-    if (win.monaco?.editor?.getEditors) {
-      const editors = (win.monaco.editor.getEditors() ?? []).filter((ed) => isUsableMonaco(win, ed)).sort((a, b) => monacoHeight(b) - monacoHeight(a));
-      for (const ed of editors) {
-        if (applyMonaco(doc, ed, monacoLangHint(ed?.getDomNode?.()), title, steps, fromHydrate)) return true;
-      }
-    }
+  const resolveTargetLine = (code, targetLine) => {
+    const str = String(code || "");
+    const lines = str.split("\n");
+    const n = targetLine == null || typeof targetLine === "boolean" ? NaN : Number(targetLine);
+    const lineNum = Number.isInteger(n) && n >= 1 && n <= lines.length ? n : 1;
+    const indent = (lines[lineNum - 1]?.match(/^[ \t]*/) || [""])[0];
+    return { lineNum, indent, offset: lineOffset(str, lineNum) };
+  };
 
-    // 2. Bundled Monaco Editor without window.monaco (HackerRank, Webpack/Vite apps)
-    for (const el of byHeightDesc(win, doc.querySelectorAll(".monaco-editor"))) {
-      const ed = findMonacoInDom(el);
-      if (isReadOnlyMonaco(win, ed, el)) continue;
-      const langHint = monacoLangHint(el);
-      if (applyMonaco(doc, ed, langHint, title, steps, fromHydrate)) return true;
+  const monacoAdapter = (doc, ed, el) => {
+    const model = ed?.getModel?.();
+    if (!model) return null;
+    const dom = el || ed.getDomNode?.();
+    return {
+      doc,
+      langHints: [model.getLanguageId?.(), model.getModeId?.(), ...monacoLangHint(dom)],
+      getCode: () => {
+        const raw = model.getValue?.();
+        return raw != null ? String(raw) : domLines(dom, ".view-line");
+      },
+      insertAt: (lineNum, _offset, text) => {
+        ed.pushUndoStop?.();
+        ed.executeEdits("nischay", [{ range: { startLineNumber: lineNum, startColumn: 1, endLineNumber: lineNum, endColumn: 1 }, text, forceMoveMarkers: true }]);
+        ed.pushUndoStop?.();
+        return true;
+      },
+    };
+  };
 
-      const input = el.querySelector("textarea.inputarea");
-      if (input) {
-        const code = domLines(el, ".view-line");
-        const text = prepareBlock(doc, langHint, code, title, steps, fromHydrate);
-        if (!text) return true;
+  const monacoDomAdapter = (win, doc, el) => {
+    const input = el.querySelector("textarea.inputarea");
+    if (!input) return null;
+    return {
+      doc,
+      langHints: monacoLangHint(el),
+      getCode: () => domLines(el, ".view-line"),
+      insertAt: (lineNum, _offset, text) => {
+        if (lineNum !== 1) return false;
         input.focus();
         // shortcut: untested on real Monaco; if Ctrl/Cmd+Home is ignored the text lands at the caret, not the top
         for (const mod of ["ctrlKey", "metaKey"])
@@ -361,95 +377,98 @@ if (!window.__nischayMainWorld) {
           input.dispatchEvent(ev);
           if (ev.defaultPrevented) return true;
         }
-        if (doc.execCommand?.("insertText", false, text)) return true;
-      }
-    }
-
-    // 3. Ace Editor (global window.ace or bundled el.env.editor)
-    for (const el of byHeightDesc(win, doc.querySelectorAll(".ace_editor"))) {
-      const editor = el.env?.editor ?? (win.ace?.edit ? win.ace.edit(el) : null);
-      if (editor?.session?.insert) {
-        const mode = editor.session?.getMode?.()?.$id || "";
-        const code = editor.getValue?.() || domLines(el, ".ace_line") || "";
-        const text = prepareBlock(doc, mode, code, title, steps, fromHydrate);
-        if (!text) return true;
-        editor.session.insert({ row: 0, column: 0 }, text);
-        return true;
-      }
-    }
-
-    // 4. CodeMirror 5
-    for (const el of byHeightDesc(win, doc.querySelectorAll(".CodeMirror"))) {
-      if (el.CodeMirror?.replaceRange) {
-        const mode = el.CodeMirror.getMode?.()?.name || "";
-        const rawOpt = el.CodeMirror.getOption?.("mode") || "";
-        const optMode = typeof rawOpt === "object" ? rawOpt?.name || "" : rawOpt;
-        const code = el.CodeMirror.getValue?.() || "";
-        const text = prepareBlock(doc, [mode, optMode], code, title, steps, fromHydrate);
-        if (!text) return true;
-        el.CodeMirror.replaceRange(text, { line: 0, ch: 0 });
-        return true;
-      }
-    }
-
-    // 5. CodeMirror 6 (.cm-editor / .cm-content)
-    for (const el of byHeightDesc(win, doc.querySelectorAll(".cm-editor"))) {
-      const content = el.querySelector(".cm-content");
-      const view = el.cmView?.view ?? content?.cmView?.view ?? el.cmView?.rootView?.view;
-      const code = view?.state?.doc?.toString?.() || domLines(content, ".cm-line") || content?.textContent || "";
-      const text = prepareBlock(doc, [content?.dataset?.language, el.dataset?.language], code, title, steps, fromHydrate);
-      if (!text) return true;
-      if (view?.dispatch) {
-        view.dispatch({ changes: { from: 0, insert: text } });
-        return true;
-      }
-      if (content) {
-        content.focus();
-        const sel = win.getSelection?.();
-        if (sel) {
-          const range = doc.createRange();
-          range.selectNodeContents(content);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-        }
-        if (doc.execCommand?.("insertText", false, text)) return true;
-      }
-    }
-
-    return false;
+        return Boolean(doc.execCommand?.("insertText", false, text));
+      },
+    };
   };
 
-  // Generic <textarea> or [contenteditable] editor on other coding websites. Tried only after every context's
-  // editor libraries, so a stray textarea in the page can't beat a real editor in an iframe.
-  const insertInTextField = ({ win, doc }, title, steps, fromHydrate = false) => {
-    const candidates = [...doc.querySelectorAll("textarea, [contenteditable='true']")]
-      .filter((el) => {
-        if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
-        if ("readOnly" in el && el.readOnly) return false;
-        if ("disabled" in el && el.disabled) return false;
-        const r = el.getBoundingClientRect();
-        return r.width >= 150 && r.height >= 80;
-      })
-      .sort((a, b) => {
-        const ra = a.getBoundingClientRect();
-        const rb = b.getBoundingClientRect();
-        return rb.width * rb.height - ra.width * ra.height;
-      });
+  const aceAdapter = (doc, el, editor) => {
+    if (!editor?.session?.insert && !editor?.getValue && !editor?.session?.getValue) return null;
+    return {
+      doc,
+      langHints: editor.session?.getMode?.()?.$id || "",
+      getCode: () => {
+        const raw = editor.getValue?.() ?? editor.session?.getValue?.();
+        return raw != null ? String(raw) : domLines(el, ".ace_line");
+      },
+      insertAt: editor.session?.insert
+        ? (lineNum, _offset, text) => {
+            editor.session.insert({ row: lineNum - 1, column: 0 }, text);
+            return true;
+          }
+        : null,
+    };
+  };
 
-    const target = candidates[0];
-    if (target) {
-      const code = target.tagName === "TEXTAREA" ? target.value : target.textContent || "";
-      const text = prepareBlock(doc, [target.dataset?.language, target.getAttribute("data-mode"), target.getAttribute("aria-label")], code, title, steps, fromHydrate);
-      if (!text) return true;
+  const cm5Adapter = (doc, el) => {
+    const cm = el.CodeMirror;
+    if (!cm) return null;
+    const rawOpt = cm.getOption?.("mode") || "";
+    const optMode = typeof rawOpt === "object" ? rawOpt?.name || "" : rawOpt;
+    return {
+      doc,
+      langHints: [cm.getMode?.()?.name || "", optMode],
+      getCode: () => {
+        const raw = cm.getValue?.();
+        return raw != null ? String(raw) : domLines(el, ".CodeMirror-line");
+      },
+      insertAt: cm.replaceRange
+        ? (lineNum, _offset, text) => {
+            cm.replaceRange(text, { line: lineNum - 1, ch: 0 });
+            return true;
+          }
+        : null,
+    };
+  };
+
+  const cm6Adapter = (win, doc, el) => {
+    const content = el.querySelector(".cm-content");
+    if (content?.getAttribute?.("contenteditable") === "false") return null;
+    const view = el.cmView?.view ?? content?.cmView?.view ?? el.cmView?.rootView?.view;
+    if (!view?.dispatch && !content) return null;
+    return {
+      doc,
+      langHints: [content?.dataset?.language, el.dataset?.language],
+      getCode: () => {
+        const raw = view?.state?.doc?.toString?.();
+        return raw != null ? String(raw) : domLines(content, ".cm-line") || content?.textContent || "";
+      },
+      insertAt: (lineNum, offset, text) => {
+        if (view?.dispatch) {
+          view.dispatch({ changes: { from: offset, insert: text } });
+          return true;
+        }
+        if (content && lineNum === 1) {
+          content.focus();
+          const sel = win.getSelection?.();
+          if (sel) {
+            const range = doc.createRange();
+            range.selectNodeContents(content);
+            range.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(range);
+          }
+          if (doc.execCommand?.("insertText", false, text)) return true;
+        }
+        return false;
+      },
+    };
+  };
+
+  const textFieldAdapter = (win, doc, target) => ({
+    doc,
+    langHints: [target.dataset?.language, target.getAttribute("data-mode"), target.getAttribute("aria-label")],
+    getCode: () => (target.tagName === "TEXTAREA" ? target.value : target.textContent || ""),
+    insertAt: (_lineNum, offset, text) => {
       target.focus();
       if (target.tagName === "TEXTAREA") {
-        target.setSelectionRange(0, 0);
-        if (!doc.execCommand?.("insertText", false, text) || !target.value.startsWith(text)) {
+        const before = target.value;
+        const expected = before.slice(0, offset) + text + before.slice(offset);
+        target.setSelectionRange(offset, offset);
+        if (!doc.execCommand?.("insertText", false, text) || target.value !== expected) {
           const setter = Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, "value")?.set;
-          const next = text + target.value;
-          if (setter) setter.call(target, next);
-          else target.value = next;
+          if (setter) setter.call(target, expected);
+          else target.value = expected;
           target.dispatchEvent(new Event("input", { bubbles: true }));
           target.dispatchEvent(new Event("change", { bubbles: true }));
         }
@@ -458,32 +477,162 @@ if (!window.__nischayMainWorld) {
       const sel = win.getSelection?.();
       if (sel) {
         const range = doc.createRange();
-        range.selectNodeContents(target);
-        range.collapse(true);
+        if (offset === 0) {
+          range.selectNodeContents(target);
+          range.collapse(true);
+        } else {
+          const walker = doc.createTreeWalker(target, win.NodeFilter?.SHOW_TEXT ?? 4);
+          let rem = offset;
+          let placed = false;
+          let node;
+          while ((node = walker.nextNode())) {
+            const len = node.nodeValue?.length ?? 0;
+            if (rem <= len) {
+              range.setStart(node, rem);
+              range.collapse(true);
+              placed = true;
+              break;
+            }
+            rem -= len;
+          }
+          if (!placed) {
+            range.selectNodeContents(target);
+            range.collapse(false);
+          }
+        }
         sel.removeAllRanges();
         sel.addRange(range);
       }
       if (!doc.execCommand?.("insertText", false, text)) {
-        target.prepend(doc.createTextNode(text));
+        if (offset === 0) {
+          target.prepend(doc.createTextNode(text));
+        } else {
+          const val = target.textContent || "";
+          target.textContent = val.slice(0, offset) + text + val.slice(offset);
+        }
         target.dispatchEvent(new Event("input", { bubbles: true }));
       }
       return true;
+    },
+  });
+
+  function* discoverEditors(ctxs) {
+    for (const { win, doc } of ctxs) {
+      // 1. Monaco Editor via global window.monaco (LeetCode, CodeChef, etc.)
+      if (win.monaco?.editor?.getEditors) {
+        const editors = (win.monaco.editor.getEditors() ?? []).filter((ed) => isUsableMonaco(win, ed)).sort((a, b) => monacoHeight(b) - monacoHeight(a));
+        for (const ed of editors) {
+          const adapter = monacoAdapter(doc, ed, ed?.getDomNode?.());
+          if (adapter) yield adapter;
+        }
+      }
+
+      // 2. Bundled Monaco Editor without window.monaco (HackerRank, Webpack/Vite apps)
+      for (const el of byHeightDesc(win, doc.querySelectorAll(".monaco-editor"))) {
+        const ed = findMonacoInDom(el);
+        if (isReadOnlyMonaco(win, ed, el)) continue;
+        const adapter = monacoAdapter(doc, ed, el) ?? monacoDomAdapter(win, doc, el);
+        if (adapter) yield adapter;
+      }
+
+      // 3. Ace Editor (global window.ace or bundled el.env.editor)
+      for (const el of byHeightDesc(win, doc.querySelectorAll(".ace_editor"))) {
+        const editor = el.env?.editor ?? (win.ace?.edit ? win.ace.edit(el) : null);
+        if (el.classList?.contains("ace_readOnly") || editor?.getReadOnly?.()) continue;
+        const adapter = aceAdapter(doc, el, editor);
+        if (adapter) yield adapter;
+      }
+
+      // 4. CodeMirror 5
+      for (const el of byHeightDesc(win, doc.querySelectorAll(".CodeMirror"))) {
+        if (el.classList?.contains("CodeMirror-readonly") || el.CodeMirror?.getOption?.("readOnly") === true) continue;
+        const adapter = cm5Adapter(doc, el);
+        if (adapter) yield adapter;
+      }
+
+      // 5. CodeMirror 6 (.cm-editor / .cm-content)
+      for (const el of byHeightDesc(win, doc.querySelectorAll(".cm-editor"))) {
+        const adapter = cm6Adapter(win, doc, el);
+        if (adapter) yield adapter;
+      }
     }
 
+    // 6. Generic <textarea> or [contenteditable] editor on other coding websites. Tried only after every context's
+    // editor libraries, so a stray textarea in the page can't beat a real editor in an iframe.
+    for (const { win, doc } of ctxs) {
+      const candidates = [...doc.querySelectorAll("textarea, [contenteditable='true']")]
+        .filter((el) => {
+          if (el.closest("#nischay-root, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor")) return false;
+          if ("readOnly" in el && el.readOnly) return false;
+          if ("disabled" in el && el.disabled) return false;
+          const r = el.getBoundingClientRect();
+          return r.width >= 150 && r.height >= 80;
+        })
+        .sort((a, b) => {
+          const ra = a.getBoundingClientRect();
+          const rb = b.getBoundingClientRect();
+          return rb.width * rb.height - ra.width * ra.height;
+        });
+
+      if (candidates[0]) yield textFieldAdapter(win, doc, candidates[0]);
+    }
+  }
+
+  const handlePseudocode = (title, steps, fromHydrate) => {
+    for (const ed of discoverEditors(contexts())) {
+      if (!ed.insertAt) continue;
+      const text = prepareBlock(ed.doc, ed.langHints, ed.getCode(), title, steps, fromHydrate);
+      if (!text) return true;
+      if (ed.insertAt(1, 0, text)) return true;
+    }
     return false;
   };
 
+  const handleReadCode = (id) => {
+    for (const ed of discoverEditors(contexts())) {
+      const code = ed.getCode();
+      const lang = resolveLanguage(ed.doc, ed.langHints, code);
+      window.postMessage({ nischay: "code-read", id, code, lang }, "*");
+      return;
+    }
+    window.postMessage({ nischay: "code-read", id, code: "", lang: "" }, "*");
+  };
+
+  const handleCodeHint = (hint, targetLine) => {
+    const cleanHint = String(hint ?? "").replace(/[\r\n]+/g, " ").trim();
+    if (!cleanHint) return;
+    for (const ed of discoverEditors(contexts())) {
+      if (!ed.insertAt) continue;
+      const code = ed.getCode();
+      const marker = resolveCommentMarker(ed.doc, ed.langHints, code);
+      const { lineNum, indent, offset } = resolveTargetLine(code, targetLine);
+      const commentLine = `${indent}${marker} Hint: ${cleanHint}\n`;
+      if (ed.insertAt(lineNum, offset, commentLine)) return;
+    }
+    window.postMessage({ nischay: "code-hint-failed" }, "*");
+  };
+
   window.addEventListener("message", (e) => {
-    if (e.source !== window || e.data?.nischay !== "pseudocode") return;
+    if (e.source !== window || !e.data?.nischay) return;
 
-    const title = e.data.title;
-    const steps = e.data.steps || [];
-    const fromHydrate = Boolean(e.data.fromHydrate);
-    if (!steps.length && !title) return;
+    if (e.data.nischay === "pseudocode") {
+      const title = e.data.title;
+      const steps = e.data.steps || [];
+      const fromHydrate = Boolean(e.data.fromHydrate);
+      if (!steps.length && !title) return;
+      if (!handlePseudocode(title, steps, fromHydrate)) {
+        window.postMessage({ nischay: "pseudocode-failed", fromHydrate }, "*");
+      }
+      return;
+    }
 
-    const ctxs = contexts();
-    if (ctxs.some((ctx) => insertInDocument(ctx, title, steps, fromHydrate)) || ctxs.some((ctx) => insertInTextField(ctx, title, steps, fromHydrate))) return;
+    if (e.data.nischay === "read-code") {
+      handleReadCode(e.data.id);
+      return;
+    }
 
-    window.postMessage({ nischay: "pseudocode-failed", fromHydrate }, "*");
+    if (e.data.nischay === "code-hint") {
+      handleCodeHint(e.data.hint, e.data.targetLine);
+    }
   });
 }

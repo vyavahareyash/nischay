@@ -1490,23 +1490,72 @@
   var GENERIC_STATEMENT_SELECTORS = [...PROBE_STATEMENT_SELECTORS, '[class*="statement" i]'];
   var cleanText = (raw) => (raw ?? "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   var on = (hostname, domain) => hostname === domain || hostname.endsWith(`.${domain}`);
+  var MAX_ERROR_CHARS = 3e3;
+  var STATUS_EXCLUDE = [
+    "#nischay-root",
+    ".monaco-editor",
+    ".ace_editor",
+    ".CodeMirror",
+    ".cm-editor",
+    ...GENERIC_STATEMENT_SELECTORS
+  ].join(", ");
+  var ERROR_SIGNAL = /\b(?:compile\s*error|compilation\s*error|runtime\s*error|wrong\s*answer|time\s*limit\s*exceeded|memory\s*limit\s*exceeded|output\s*limit\s*exceeded|presentation\s*error|internal\s*error|syntax\s*error|type\s*error|reference\s*error|name\s*error|index\s*error|key\s*error|value\s*error|segmentation\s*fault|stack\s*overflow|traceback|exception)\b/i;
+  var isAcceptedText = (text) => /\bAccepted\b/i.test(text) && !/\bnot\s+accepted\b/i.test(text) && !ERROR_SIGNAL.test(text);
+  var isErrorText = (text) => ERROR_SIGNAL.test(text) || /\b(?:error|failed)\b/i.test(text);
+  var isHiddenEl = (el) => Boolean(el.closest("[hidden]") || el instanceof HTMLElement && el.style.display === "none");
+  function collectAlertErrors(doc, into) {
+    const pushUnique = (text) => {
+      if (!text) return;
+      if (into.some((existing) => existing === text || existing.includes(text))) return;
+      into.push(text);
+    };
+    for (const el of doc.querySelectorAll('[role="alert"], pre, [class*="compile-error" i], [class*="runtime-error" i]')) {
+      if (isHiddenEl(el) || el.closest(STATUS_EXCLUDE)) continue;
+      const text = cleanText(el.textContent);
+      if (!text) continue;
+      if (el.matches("pre") ? ERROR_SIGNAL.test(text) : isErrorText(text)) pushUnique(text);
+    }
+  }
+  function leetcodeStatus(doc) {
+    const subEl = doc.querySelector('[data-e2e-locator="submission-result"]');
+    const conEl = doc.querySelector('[data-e2e-locator="console-result"]');
+    const subText = subEl && !isHiddenEl(subEl) ? cleanText(subEl.textContent) : "";
+    const conText = conEl && !isHiddenEl(conEl) ? cleanText(conEl.textContent) : "";
+    const errorParts = [];
+    if (subText && !isAcceptedText(subText) && isErrorText(subText)) errorParts.push(subText);
+    if (conText && !isAcceptedText(conText) && isErrorText(conText) && !errorParts.some((e) => e.includes(conText))) {
+      errorParts.push(conText);
+    }
+    collectAlertErrors(doc, errorParts);
+    const error = cleanText(errorParts.join("\n")).slice(0, MAX_ERROR_CHARS);
+    const accepted = Boolean(subText && isAcceptedText(subText) && !error);
+    return { error, accepted };
+  }
+  function genericStatus(doc) {
+    const errorParts = [];
+    collectAlertErrors(doc, errorParts);
+    return { error: cleanText(errorParts.join("\n")).slice(0, MAX_ERROR_CHARS), accepted: false };
+  }
   function readerFor(hostname, doc = document) {
     if (on(hostname, "leetcode.com"))
       return {
         title: () => doc.querySelector('[data-e2e-locator="question-title"]')?.textContent?.trim() || doc.title.replace(/\s*-\s*LeetCode\s*$/i, "").trim(),
         statement: () => cleanText(
           doc.querySelector('[data-track-load="description_content"]')?.textContent || doc.querySelector("[data-qd-rendered-description]")?.textContent
-        )
+        ),
+        status: () => leetcodeStatus(doc)
       };
     if (on(hostname, "hackerrank.com"))
       return {
         title: () => doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
-        statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent)
+        statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent),
+        status: () => genericStatus(doc)
       };
     if (on(hostname, "codechef.com"))
       return {
         title: () => doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() || doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
-        statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent)
+        statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent),
+        status: () => genericStatus(doc)
       };
     return {
       title: () => doc.querySelector('h1[class*="problem" i], h1[class*="title" i], [class*="problem-title" i], [class*="question-title" i], main h1, article h1, h1')?.textContent?.trim() || doc.title.replace(/\s*[-|–]\s*[^-|–]+$/, "").trim() || doc.title.trim(),
@@ -1520,7 +1569,8 @@
         const clone = container.cloneNode(true);
         clone.querySelectorAll("nav, header, footer, aside, script, style, noscript, textarea, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, #nischay-root").forEach((n) => n.remove());
         return cleanText(clone.textContent);
-      }
+      },
+      status: () => genericStatus(doc)
     };
   }
 

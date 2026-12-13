@@ -1,4 +1,5 @@
 import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
+import { buildSync } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1324,4 +1325,317 @@ test("extension defers /api/session until Access Code is saved, propagates 401, 
   } finally {
     await ctx.close();
   }
+});
+
+test("main-world read-code reads code and language from global Monaco, React-fiber Monaco, Ace, CodeMirror 6, and textarea", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const readCode = (id: string) =>
+    page.evaluate(
+      (reqId) =>
+        new Promise<{ id: string; code: string; lang: string }>((resolve) => {
+          const timer = setTimeout(() => {
+            window.removeEventListener("message", onMsg);
+            resolve({ id: reqId, code: "__TIMEOUT__", lang: "__TIMEOUT__" });
+          }, 1500);
+          const onMsg = (e: MessageEvent) => {
+            if (e.source === window && e.data?.nischay === "code-read" && e.data?.id === reqId) {
+              clearTimeout(timer);
+              window.removeEventListener("message", onMsg);
+              resolve({ id: e.data.id, code: e.data.code, lang: e.data.lang });
+            }
+          };
+          window.addEventListener("message", onMsg);
+          window.postMessage({ nischay: "read-code", id: reqId }, "*");
+        }),
+      id,
+    );
+
+  // 1. Global Monaco
+  await page.setContent(`
+    <div id="ed" style="width:600px;height:400px"></div>
+    <script>
+      window.monaco = {
+        editor: {
+          getEditors: () => [{
+            getDomNode: () => document.getElementById("ed"),
+            getLayoutInfo: () => ({ height: 400 }),
+            getModel: () => ({ getLanguageId: () => "cpp", getValue: () => "class Solution {\\npublic:\\n    int solve() { return 1; }\\n};" }),
+          }],
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r1")).toEqual({
+    id: "r1",
+    code: "class Solution {\npublic:\n    int solve() { return 1; }\n};",
+    lang: "cpp",
+  });
+
+  // 2. React-fiber bundled Monaco (no window.monaco)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div id="wrap"><div class="monaco-editor" data-mode-id="python" style="height:400px"></div></div>
+    <script>
+      const ed = { getModel: () => ({ getLanguageId: () => "python", getValue: () => "def solve():\\n    return 42" }), executeEdits() {} };
+      document.getElementById("wrap").__reactFiber$test = { memoizedState: { memoizedState: { current: ed } } };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r2")).toEqual({ id: "r2", code: "def solve():\n    return 42", lang: "python" });
+
+  // 3. Ace (el.env.editor)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="ace_editor" style="height:400px"></div>
+    <script>
+      document.querySelector(".ace_editor").env = {
+        editor: {
+          getValue: () => "function solve() { return 7; }",
+          session: { getMode: () => ({ $id: "ace/mode/javascript" }), insert() {} },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r3")).toEqual({ id: "r3", code: "function solve() { return 7; }", lang: "javascript" });
+
+  // 4. CodeMirror 6
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="rust"></div></div>
+    <script>
+      document.querySelector(".cm-content").cmView = {
+        view: {
+          state: { doc: { toString: () => "fn solve() -> i32 { 3 }" } },
+          dispatch() {},
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r4")).toEqual({ id: "r4", code: "fn solve() -> i32 { 3 }", lang: "rust" });
+
+  // 5. Generic textarea fallback
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def twoSum(nums):\n    return []</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r5")).toEqual({ id: "r5", code: "def twoSum(nums):\n    return []", lang: "python" });
+
+  // 6. No editor present
+  await page.goto("about:blank");
+  await page.setContent(`<p>No editor here</p>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r6")).toEqual({ id: "r6", code: "", lang: "" });
+});
+
+test("main-world code-hint inserts indented single-line comments above targetLine and falls back to line 1", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. Monaco: indented line 3, pushUndoStop(), newline sanitization, and out-of-bounds fallback to line 1
+  await page.setContent(`
+    <div id="ed" style="width:600px;height:400px"></div>
+    <script>
+      window.__code = "def twoSum(nums, target):\\n    seen = {}\\n    for i, x in enumerate(nums):\\n        pass";
+      window.__calls = [];
+      window.monaco = {
+        editor: {
+          getEditors: () => [{
+            getDomNode: () => document.getElementById("ed"),
+            getLayoutInfo: () => ({ height: 400 }),
+            getModel: () => ({ getLanguageId: () => "python", getValue: () => window.__code }),
+            pushUndoStop() { window.__calls.push("undoStop"); },
+            executeEdits(_, edits) { window.__calls.push(edits[0]); },
+          }],
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() =>
+    window.postMessage({ nischay: "code-hint", hint: "Check complement\nbefore inserting", targetLine: 3 }, "*"),
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__calls))
+    .toEqual([
+      "undoStop",
+      {
+        range: { startLineNumber: 3, startColumn: 1, endLineNumber: 3, endColumn: 1 },
+        text: "    # Hint: Check complement before inserting\n",
+        forceMoveMarkers: true,
+      },
+      "undoStop",
+    ]);
+
+  // Fallback to line 1 for null, <= 0, and > lineCount
+  for (const badLine of [null, 0, -2, 99]) {
+    await page.evaluate(() => {
+      (window as any).__calls = [];
+    });
+    await page.evaluate(
+      (line) => window.postMessage({ nischay: "code-hint", hint: "Start with a map", targetLine: line }, "*"),
+      badLine,
+    );
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__calls))
+      .toEqual([
+        "undoStop",
+        {
+          range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 },
+          text: "# Hint: Start with a map\n",
+          forceMoveMarkers: true,
+        },
+        "undoStop",
+      ]);
+  }
+
+  // 2. CodeMirror 6: // Hint above indented line 3 + fallback to line 1
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="cpp"></div></div>
+    <script>
+      window.__cmDoc = "int solve() {\\n  int a = 0;\\n  return a;\\n}";
+      window.__cmChanges = [];
+      document.querySelector(".cm-content").cmView = {
+        view: {
+          state: { doc: { toString: () => window.__cmDoc } },
+          dispatch: (tr) => {
+            window.__cmChanges.push(tr.changes);
+            const { from, insert } = tr.changes;
+            window.__cmDoc = window.__cmDoc.slice(0, from) + insert + window.__cmDoc.slice(from);
+          },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Return computed sum", targetLine: 3 }, "*"));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__cmDoc))
+    .toBe("int solve() {\n  int a = 0;\n  // Hint: Return computed sum\n  return a;\n}");
+
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Top hint", targetLine: null }, "*"));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__cmDoc))
+    .toBe("// Hint: Top hint\nint solve() {\n  int a = 0;\n  // Hint: Return computed sum\n  return a;\n}");
+
+  // 3. Ace: // Hint above indented line 3 (0-based row 2)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="ace_editor" style="height:400px"></div>
+    <script>
+      window.__aceHints = [];
+      document.querySelector(".ace_editor").env = {
+        editor: {
+          getValue: () => "function f() {\\n  const x = 1;\\n  return x;\\n}",
+          session: {
+            getMode: () => ({ $id: "ace/mode/javascript" }),
+            insert: (pos, text) => window.__aceHints.push({ pos, text }),
+          },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Check x", targetLine: 3 }, "*"));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__aceHints))
+    .toEqual([{ pos: { row: 2, column: 0 }, text: "  // Hint: Check x\n" }]);
+
+  // 4. Textarea: # Hint above indented line 3 + out-of-bounds fallback to line 1
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def f():\n    x = 1\n    return x</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Double check return", targetLine: 3 }, "*"));
+  await expect(page.locator("#code")).toHaveValue("def f():\n    x = 1\n    # Hint: Double check return\n    return x");
+
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "First line", targetLine: 50 }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Hint: First line\ndef f():\n    x = 1\n    # Hint: Double check return\n    return x");
+
+  // 5. No editor found -> posts code-hint-failed
+  await page.goto("about:blank");
+  await page.setContent(`<p>No editor here</p>`);
+  await page.addScriptTag({ content: mainWorld });
+  const failed = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), 1000);
+        window.addEventListener("message", (e) => {
+          if (e.source === window && e.data?.nischay === "code-hint-failed") {
+            clearTimeout(timer);
+            resolve(true);
+          }
+        });
+        window.postMessage({ nischay: "code-hint", hint: "Check bounds", targetLine: 1 }, "*");
+      }),
+  );
+  expect(failed).toBe(true);
+});
+
+test("readerFor('leetcode.com', doc).status() handles Run vs Submit Accepted and extracts bounded errors", async ({ page }) => {
+  const siteBundle = buildSync({
+    entryPoints: [path.resolve(__dirname, "../../extension/src/site.ts")],
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "NischaySite",
+  }).outputFiles[0].text;
+
+  const getStatus = async (html: string, host = "leetcode.com") => {
+    await page.setContent(html);
+    await page.addScriptTag({ content: siteBundle });
+    return page.evaluate((h) => (window as any).NischaySite.readerFor(h, document).status(), host);
+  };
+
+  // Sample Run Accepted must NOT trigger accepted: true
+  expect(await getStatus(`<div data-e2e-locator="console-result">Accepted</div>`)).toEqual({
+    accepted: false,
+    error: "",
+  });
+
+  // Submit Accepted triggers accepted: true
+  expect(await getStatus(`<div data-e2e-locator="submission-result">Accepted\nRuntime: 4 ms</div>`)).toEqual({
+    accepted: true,
+    error: "",
+  });
+
+  // Sample Run Compile Error
+  const compile = await getStatus(`<div data-e2e-locator="console-result">Compile Error\nLine 3: expected ';'</div>`);
+  expect(compile.accepted).toBe(false);
+  expect(compile.error).toContain("Compile Error");
+  expect(compile.error).toContain("Line 3: expected ';'");
+
+  // Submit Runtime Error
+  const runtime = await getStatus(`<div data-e2e-locator="submission-result">Runtime Error\nZeroDivisionError: division by zero</div>`);
+  expect(runtime.accepted).toBe(false);
+  expect(runtime.error).toContain("Runtime Error");
+  expect(runtime.error).toContain("ZeroDivisionError");
+
+  // Submit Wrong Answer
+  const wa = await getStatus(`<div data-e2e-locator="submission-result">Wrong Answer\nInput: [2,7]\nOutput: [0,0]</div>`);
+  expect(wa.accepted).toBe(false);
+  expect(wa.error).toContain("Wrong Answer");
+
+  // Accepted text mixed with error indicator must remain accepted: false
+  const mixed = await getStatus(`<div data-e2e-locator="submission-result">Accepted? No, Compile Error</div>`);
+  expect(mixed.accepted).toBe(false);
+  expect(mixed.error).toContain("Compile Error");
+
+  // Compile/runtime alert outside #nischay-root and editors is captured; inside #nischay-root / editor is ignored
+  const alerts = await getStatus(`
+    <div id="nischay-root"><div role="alert">Compile Error inside Nischay</div></div>
+    <div class="monaco-editor"><pre>Runtime Error inside editor</pre></div>
+    <pre class="error-output">Runtime Error: index out of range</pre>`);
+  expect(alerts.accepted).toBe(false);
+  expect(alerts.error).toContain("Runtime Error: index out of range");
+  expect(alerts.error).not.toContain("inside Nischay");
+  expect(alerts.error).not.toContain("inside editor");
+
+  // Long error text is capped at 3000 chars
+  const huge = await getStatus(`<div data-e2e-locator="submission-result">Runtime Error\n${"x".repeat(4500)}</div>`);
+  expect(huge.accepted).toBe(false);
+  expect(huge.error.length).toBe(3000);
+
+  // Non-LeetCode sites expose status() safely
+  expect(await getStatus(`<div class="problem-statement">Find sum.</div>`, "hackerrank.com")).toEqual({
+    accepted: false,
+    error: "",
+  });
+  expect(await getStatus(`<div class="problem-statement">Find sum.</div>`, "example.com")).toEqual({
+    accepted: false,
+    error: "",
+  });
 });
