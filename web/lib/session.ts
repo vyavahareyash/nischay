@@ -835,7 +835,8 @@ export function createSession(host: Host) {
     },
     // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
     accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
-    reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${state.ui.confirmNo}`), reject()),
+    // a plain "Student:" line, not a reply to the Restatement, so the coach's yes/no check can't fire on what follows (#101)
+    reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${native().confirmNo}`), reject()),
     say,
     askHint,
     setLanguage,

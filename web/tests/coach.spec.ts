@@ -524,7 +524,7 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await speak(page, "index store karna hai value nahi");
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].transcript).toBe(
-    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.message}\nStudent: Nahi, fix karo\n` +
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.message}\nStudent: ${uiFor("hinglish", "native").confirmNo}\n` +
       `Nischay (clarify): ${uiFor("hinglish", "native").whichPart}\nStudent: index store karna hai value nahi`,
   );
   // Monaco loads from a CDN, so wait for it before checking it's empty ("not found" would fail the negative check)

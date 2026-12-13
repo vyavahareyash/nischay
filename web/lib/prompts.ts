@@ -1,6 +1,6 @@
 // Every prompt and output schema the app sends to Gemini, in one place. ${...} parts are filled in per call.
 // The understand prompt reads transcript lines the Session writes ("Student:", "Nischay (question):",
-// "Student (reply to restatement):", web/lib/session.ts): change those labels together.
+// "Student (reply to restatement):", "Nischay (clarify):", web/lib/session.ts): change those labels together.
 import { DSA_TERMS } from "./problem";
 import { LANGUAGES, type Language } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
