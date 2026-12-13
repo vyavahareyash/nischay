@@ -7,8 +7,9 @@ import { problemKeyOf } from "@/lib/problem";
 
 export const dynamic = "force-dynamic"; // env is read at runtime, not baked in at build
 
+// codeRequired: the web pages ask for the Access Code only where the server checks it (ADR 0016)
 export function GET() {
-  return Response.json({ keySet: !!llmFromEnv() });
+  return Response.json({ keySet: !!llmFromEnv(), codeRequired: process.env.RATE_LIMIT === "on" });
 }
 
 // The reply with Roman text added: the message (unless the coach already set display from its committed lines, or it is a

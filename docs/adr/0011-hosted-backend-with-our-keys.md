@@ -21,4 +21,4 @@ Supersedes [ADR 0008](0008-extension-uses-the-users-own-keys.md). For the final 
 The decision stands; only the host changed. The routes now run as one container on AWS Lightsail in Sydney, paid from AWS credits ([migration plan](../superpowers/plans/2026-12-12-vercel-to-aws-lightsail.md)). Two points above changed with it:
 
 - The rate limit is no longer `@vercel/firewall`. Each route counts requests in process (30 per 60 s per install ID + IP), which is exact because there is one long-running container ([web/lib/rateLimit.ts](../../web/lib/rateLimit.ts)). Every call also needs an Access Code ([ADR 0016](0016-access-code-entered-once.md)), which bounds the minted-install-ID problem below.
-- The single point of failure is now the Lightsail container, not Vercel. The web app at the same URL can't serve as a backup anymore, because it has no Access Code field.
+- The single point of failure is now the Lightsail container, not Vercel. The web app at the same URL asks for the Access Code too (ADR 0016, update of 13 Dec 2026).
