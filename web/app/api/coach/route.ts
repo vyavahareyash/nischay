@@ -3,6 +3,7 @@ import { limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
 import { llmFromEnv, llmKeyHint } from "@/lib/llm";
 import { romanDisplay } from "@/lib/display";
+import { problemKeyOf } from "@/lib/session";
 
 export const dynamic = "force-dynamic"; // env is read at runtime, not baked in at build
 
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   // The Student's line in Roman, converted alongside the coach call and awaited only after the last { speak } line
   const heard = romanDisplay(req, input?.language, input?.script, input?.heard);
   const reply = coach(input, llm, streams ? onSpeak : undefined).then((r) => {
-    logCost("coach", req, r.cost);
+    logCost("coach", req, r.cost, problemKeyOf(input?.problem));
     return r;
   });
   const first = await Promise.race([reply, early]);

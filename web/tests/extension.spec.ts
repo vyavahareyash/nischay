@@ -104,6 +104,7 @@ async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
   await ctx.route(`${API}/api/**`, (r) => {
     const req = r.request();
     const path = new URL(req.url()).pathname;
+    if (path === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
     calls.requests.push({ path, install: req.headers()["x-nischay-install"], code: req.headers()["x-nischay-code"] });
     if (calls.rejectedCodes.has(req.headers()["x-nischay-code"])) return r.fulfill({ status: 401, json: { error: "access code" } });
     if (path === "/api/transcribe" && !req.postData()) return r.fulfill({ status: 400, json: { error: "bad request" } }); // the code check: no audio

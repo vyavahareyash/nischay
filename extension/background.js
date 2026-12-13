@@ -558,6 +558,25 @@
         signal
       });
       return r.ok ? r : null;
+    },
+    async loadSession(problemKey) {
+      const r = await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, { headers });
+      if (!r.ok) return null;
+      const d = await r.json().catch(() => null);
+      return d?.session ?? null;
+    },
+    async saveSession(problemKey, session) {
+      await fetch(`${base}/api/session`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ problemKey, ...session })
+      });
+    },
+    async deleteSession(problemKey) {
+      await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, {
+        method: "DELETE",
+        headers
+      });
     }
   });
 
@@ -622,6 +641,15 @@
     if (msg.type === "speak") {
       const blob = await api.speak(msg.text, msg.language);
       return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };
+    }
+    if (msg.type === "loadSession") return { ok: true, status: 200, data: await api.loadSession(msg.problemKey) };
+    if (msg.type === "saveSession") {
+      await api.saveSession(msg.problemKey, msg.session);
+      return { ok: true, status: 200 };
+    }
+    if (msg.type === "deleteSession") {
+      await api.deleteSession(msg.problemKey);
+      return { ok: true, status: 200 };
     }
     return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };
   }

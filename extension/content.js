@@ -512,6 +512,7 @@
 
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
+  var problemKeyOf = (problem) => problem?.title?.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "default";
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
@@ -690,6 +691,7 @@
       if (same) return;
       if (turns.length === 0 && state.phase === "explain") set({ cards: [greetingCard(state.ui, problem)] });
       else reset(state.language);
+      hydrate(p);
     }
     function setHandsFree(on2) {
       try {
@@ -830,6 +832,40 @@
         set({ busy: false });
       }
     }
+    const persist = () => {
+      host.api.saveSession?.(problemKeyOf(problem), {
+        problem,
+        cards: state.cards,
+        phase: state.phase,
+        language: state.language,
+        script: state.script,
+        turns,
+        questionsAsked,
+        hintsGiven,
+        attempts,
+        understood
+      }).catch(() => {
+      });
+    };
+    function hydrate(p) {
+      if (!host.api.loadSession) return;
+      const myEpoch = epoch;
+      const key = problemKeyOf(p);
+      host.api.loadSession(key).then((saved2) => {
+        if (disposed || myEpoch !== epoch || !saved2 || !Array.isArray(saved2.cards) || saved2.cards.length === 0) return;
+        if (turns.length > 0 || state.cards.length > 1 || problemKeyOf(problem) !== key) return;
+        turns = Array.isArray(saved2.turns) ? saved2.turns : [];
+        questionsAsked = saved2.questionsAsked ?? 0;
+        hintsGiven = saved2.hintsGiven ?? 0;
+        attempts = saved2.attempts ?? 0;
+        understood = saved2.understood ?? null;
+        set({ cards: saved2.cards, phase: saved2.phase });
+        if ((saved2.phase === "repeat" || saved2.phase === "done") && understood?.pseudocode?.length) {
+          writePseudocode(understood.pseudocode);
+        }
+      }).catch(() => {
+      });
+    }
     const writePseudocode = (steps) => host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
     async function understand(heard) {
       const u = await coach({
@@ -841,31 +877,41 @@
       });
       if (!u) return;
       const answer = u.move === "confirmed" || u.move === "rejected";
-      if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
+      if (answer && !(state.phase === "confirm" && understood)) {
+        set({ phase: "explain" });
+        return persist();
+      }
       if (u.move === "confirmed") return accept();
       if (u.move === "rejected") return reject();
-      if (!u.message?.trim()) return set({ phase: "explain" });
+      if (!u.message?.trim()) {
+        set({ phase: "explain" });
+        return persist();
+      }
       const reply = (title) => ({ who: "nischay", title, text: u.display ?? u.message, say: u.message });
       if (u.move === "share_problem") {
         add(reply());
-        return set({ phase: "explain" });
+        set({ phase: "explain" });
+        return persist();
       }
       if (u.move === "question") {
         questionsAsked++;
         turns.push(`Nischay (question): ${u.message}`);
         add(reply());
-        return set({ phase: "gap" });
+        set({ phase: "gap" });
+        return persist();
       }
       if (u.move === "hint") {
         hintsGiven++;
         turns.push(`Nischay (hint): ${u.message}`);
         add(reply(state.ui.hintTitle));
-        return set({ phase: state.phase === "gap" ? "gap" : "explain" });
+        set({ phase: state.phase === "gap" ? "gap" : "explain" });
+        return persist();
       }
       understood = u;
       turns.push(`Nischay (restatement): ${u.message}`);
       add({ ...reply(state.ui.restated), steps: u.pseudocode });
       set({ phase: "confirm" });
+      persist();
     }
     function accept() {
       if (!understood) return;
@@ -873,8 +919,12 @@
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
+      persist();
     }
-    const reject = () => add({ who: "nischay", ...line("whichPart") });
+    const reject = () => {
+      add({ who: "nischay", ...line("whichPart") });
+      persist();
+    };
     async function hear(text, display) {
       add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
@@ -902,6 +952,7 @@
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
       if (over) set({ phase: "done" });
+      persist();
     }
     let warnedFallback = false;
     const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script);
@@ -1047,8 +1098,10 @@
         if (myEpoch === epoch) resume();
       });
     }
-    function reset(language) {
+    function reset(language, clearSaved = false) {
       stopLoop();
+      if (clearSaved) host.api.deleteSession?.(problemKeyOf(problem)).catch(() => {
+      });
       turns = [];
       questionsAsked = 0;
       hintsGiven = 0;
@@ -1063,6 +1116,7 @@
       const e = epoch;
       hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume());
     }
+    hydrate(problem);
     return {
       get state() {
         return state;
@@ -1101,7 +1155,7 @@
       setScript,
       setHandsFree,
       updateProblem,
-      restart: () => reset(state.language),
+      restart: () => reset(state.language, true),
       note: add,
       dispose: () => {
         disposed = true;
@@ -1201,6 +1255,13 @@
     speak: async (text, language) => {
       const r = await send({ type: "speak", text, language });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
+    },
+    loadSession: async (problemKey) => (await send({ type: "loadSession", problemKey }))?.data ?? null,
+    saveSession: async (problemKey, session) => {
+      await send({ type: "saveSession", problemKey, session });
+    },
+    deleteSession: async (problemKey) => {
+      await send({ type: "deleteSession", problemKey });
     }
   };
   var site = readerFor(window.location.hostname);

@@ -1709,3 +1709,42 @@ test("confirming by voice after hints inserts pseudocode into the editor without
   await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
   await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
 });
+
+test("persists session across page reload and deletes on Start over", async ({ page }) => {
+  await fakeMic(page);
+  let stored: Record<string, unknown> | null = null;
+  let deleted = false;
+  await page.route("**/api/session*", async (route) => {
+    const method = route.request().method();
+    if (method === "GET") return route.fulfill({ json: { session: stored, persisted: true } });
+    if (method === "PUT") {
+      stored = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true, persisted: true } });
+    }
+    if (method === "DELETE") {
+      stored = null;
+      deleted = true;
+      return route.fulfill({ json: { ok: true, persisted: true } });
+    }
+    return route.continue();
+  });
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    return route.fulfill({ json: UNDERSTOOD });
+  });
+
+  await page.goto("/");
+  await speak(page, "hash map use karenge");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await page.getByRole("button", { name: "Haan, sahi hai" }).click();
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await expect.poll(() => (stored as { phase?: string } | null)?.phase).toBe("repeat");
+
+  await page.reload();
+  await expect(page.getByText("Interview mein aise bolo")).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+
+  await page.getByRole("button", { name: /Start over/i }).click();
+  await expect.poll(() => deleted).toBe(true);
+  await expect(page.locator(".card.nischay")).toHaveCount(1);
+});

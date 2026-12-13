@@ -33,6 +33,13 @@ const api: Api = {
     const r = await send({ type: "speak", text, language });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
   },
+  loadSession: async (problemKey) => (await send({ type: "loadSession", problemKey }))?.data ?? null,
+  saveSession: async (problemKey, session) => {
+    await send({ type: "saveSession", problemKey, session });
+  },
+  deleteSession: async (problemKey) => {
+    await send({ type: "deleteSession", problemKey });
+  },
 };
 
 // Per site: the title is cheap and read on every page change; the statement is read only when needed.
