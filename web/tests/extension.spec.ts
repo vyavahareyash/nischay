@@ -104,6 +104,7 @@ async function mockApi(ctx: BrowserContext, coachReplies: object | object[]) {
   await ctx.route(`${API}/api/**`, (r) => {
     const req = r.request();
     const path = new URL(req.url()).pathname;
+    if (path === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
     calls.requests.push({ path, install: req.headers()["x-nischay-install"], code: req.headers()["x-nischay-code"] });
     if (calls.rejectedCodes.has(req.headers()["x-nischay-code"])) return r.fulfill({ status: 401, json: { error: "access code" } });
     if (path === "/api/transcribe" && !req.postData()) return r.fulfill({ status: 400, json: { error: "bad request" } }); // the code check: no audio
@@ -1193,4 +1194,134 @@ test("main-world: heuristics handle Python shebang, Bash local, sorted .view-lin
   await page.addScriptTag({ content: mainWorld });
   await page.evaluate(() => window.postMessage({ nischay: "pseudocode", title: "T", steps: ["S"] }, "*"));
   await expect.poll(() => page.evaluate(() => (window as any).__pasted)).toEqual(["# Problem: T\n# 1. S\n\n"]);
+});
+
+test("main-world pseudocode insertion is idempotent across reloads (#103)", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  await page.setContent(`
+    <div id="wrap"><div class="monaco-editor" data-mode-id="python" style="height:400px"></div></div>
+    <script>
+      window.__code = "def solve():\\n    pass";
+      window.__edits = [];
+      const editor = {
+        getModel: () => ({ getLanguageId: () => "python", getValue: () => window.__code }),
+        pushUndoStop() {},
+        executeEdits(_, edits) {
+          window.__edits.push(edits[0].text);
+          window.__code = edits[0].text + window.__code;
+        },
+      };
+      document.getElementById("wrap").__reactFiber$test = { memoizedState: { memoizedState: { current: editor } } };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => {
+    window.postMessage({ nischay: "pseudocode", title: "Two Sum", steps: ["Create hash map"] }, "*");
+    window.postMessage({ nischay: "pseudocode", title: "Two Sum", steps: ["Create hash map"] }, "*");
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).__edits)).toEqual(["# Problem: Two Sum\n# 1. Create hash map\n\n"]);
+});
+
+test("extension defers /api/session until Access Code is saved, propagates 401, and avoids duplicate pseudocode on reload (#103)", async () => {
+  const ctx = await launch({ accessCode: null });
+  try {
+    let savedSession: any = null;
+    const sessionCalls: { method: string; code?: string }[] = [];
+    const statefulLeetCode = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums and an integer target, return indices of the two numbers.</div>
+<script>
+  window.__edits = [];
+  const KEY = "nischay.test.editor";
+  if (localStorage.getItem(KEY) === null) localStorage.setItem(KEY, "class Solution {};");
+  window.monaco = {
+    Range: class { constructor(...a) { this.a = a; } },
+    editor: { getEditors: () => [
+      {
+        getLayoutInfo: () => ({ height: 600 }),
+        getModel: () => ({
+          getLanguageId: () => "cpp",
+          getValue: () => localStorage.getItem(KEY) || "",
+        }),
+        pushUndoStop() {},
+        executeEdits(_, e) {
+          window.__edits.push(e[0].text);
+          localStorage.setItem(KEY, e[0].text + (localStorage.getItem(KEY) || ""));
+        },
+      },
+    ] },
+  };
+</script>`;
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: statefulLeetCode }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const path = new URL(req.url()).pathname;
+      const code = req.headers()["x-nischay-code"];
+      if (path === "/api/session") {
+        sessionCalls.push({ method: req.method(), code });
+        if (code === "revoked-code") return r.fulfill({ status: 401, json: { error: "access code" } });
+        if (req.method() === "GET") return r.fulfill({ json: { session: savedSession, persisted: true } });
+        if (req.method() === "PUT") {
+          savedSession = req.postDataJSON();
+          return r.fulfill({ json: { ok: true, persisted: true } });
+        }
+        if (req.method() === "DELETE") {
+          savedSession = null;
+          return r.fulfill({ json: { ok: true, persisted: true } });
+        }
+      }
+      if (path === "/api/transcribe" && !req.postData()) {
+        return code === "revoked-code" ? r.fulfill({ status: 401, json: { error: "access code" } }) : r.fulfill({ status: 400, json: { error: "bad request" } });
+      }
+      if (path === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (path === "/api/coach") return r.fulfill({ json: RESTATE });
+      return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+    await expect(panel.getByLabel("Access Code")).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(sessionCalls).toEqual([]); // no unauthenticated /api/session before Access Code exists
+
+    await panel.getByLabel("Access Code").fill("good-code");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(panel.locator(".mic")).toBeVisible();
+    await expect.poll(() => sessionCalls.map((c) => c.method)).toEqual(["GET"]);
+
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await panel.getByRole("button", { name: "Haan, sahi hai" }).click();
+    await expect.poll(() => savedSession?.phase).toBe("repeat");
+    await expect.poll(() => page.evaluate(() => (window as any).__edits.length)).toBe(1);
+
+    // Reload restores cards without duplicate pseudocode or error cards
+    await page.reload();
+    await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (window as any).__edits.length)).toBe(0);
+    await expect(panel.locator(".card.error")).toHaveCount(0);
+
+    // 401 on DELETE (Start over) opens the Access Code gate and completing re-auth keeps reset state
+    let failDelete = true;
+    await ctx.route(`${API}/api/session*`, (r) => {
+      if (r.request().method() === "DELETE" && failDelete) return r.fulfill({ status: 401, json: { error: "access code" } });
+      if (r.request().method() === "DELETE") {
+        savedSession = null;
+        return r.fulfill({ json: { ok: true, persisted: true } });
+      }
+      return r.fulfill({ json: { session: savedSession, persisted: true } });
+    });
+    await panel.getByRole("button", { name: "Start over" }).click();
+    await expect(panel.getByLabel("Access Code")).toBeVisible();
+
+    failDelete = false;
+    await panel.getByLabel("Access Code").fill("good-code");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(panel.locator(".mic")).toBeVisible();
+    await page.waitForTimeout(200);
+    await expect(panel.getByText("Interview mein aise bolo")).toHaveCount(0);
+    expect(savedSession).toBeNull();
+  } finally {
+    await ctx.close();
+  }
 });

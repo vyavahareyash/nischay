@@ -3,7 +3,7 @@
 Nischay has two front ends over one coaching session:
 
 - **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker relays the panel's calls to the web app's routes, hosted on an AWS Lightsail container (Sydney), which hold our keys. Students bring no keys, only an Access Code ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md), [ADR 0016](adr/0016-access-code-entered-once.md)).
-- **Web app** (the `docker compose up` main screen, for development and tests): the same flow on a built-in Two Sum, through the same three stateless Next.js routes. It's also served by the container, but it has no Access Code field, so there its API calls get `401`.
+- **Web app** (the `docker compose up` main screen, for development and tests): the same flow on a built-in Two Sum, through the same Next.js routes (`/api/coach`, `/api/transcribe`, `/api/speak`, and optional `/api/session`). It's also served by the container, but it has no Access Code field, so there its API calls get `401`.
 
 Both go through the same routes, which call the shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
@@ -23,7 +23,7 @@ flowchart LR
   end
   Panel -- "chrome.runtime message" --> BG["background.js\nrelay + install ID"]
   subgraph Web["Lightsail container (or localhost:3000)"]
-    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nour keys · rate limit · Access Code"]
+    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak · /api/session\nour keys · rate limit · Access Code"]
   end
   BG -- "X-Nischay-Install\nX-Nischay-Code" --> API
   API --> Lib
@@ -53,7 +53,7 @@ While the mic is held, the audio is recorded and browser recognition runs in the
 | [web/lib/voice.ts](../web/lib/voice.ts) | Picks the provider: Sarvam, then Gemini when there's no Sarvam key or Sarvam fails |
 | [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor (follows the OS theme), coach column ported from the panel's styles; renders session state |
-| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: rate limit first, then wrap the shared modules with the server's env keys |
+| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak`, `session` routes: rate limit first, then wrap the shared modules / optional MongoDB session store with the server's env keys |
 | [web/lib/cost.ts](../web/lib/cost.ts) | Prices (with the date checked) and `logCost`: each route logs one JSON cost line per provider call; never sent to the client ([ADR 0013](adr/0013-session-cost-tracking.md)) |
 | [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: an in-process fixed window, 30 requests per 60 s per install ID + IP (`429` when over), then the Access Code check (`401`). Only on when `RATE_LIMIT=on`, which the server sets |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |
@@ -92,7 +92,7 @@ Code phase names map to glossary terms: `explain` and `gap` build the **Approach
 
 ## Server contract
 
-Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo sends a new random ID per page load, so its cost lines can be grouped, so a reload also resets its rate limit). On the server (`RATE_LIMIT=on`), each route first counts the request against 30 per 60 s, keyed on that ID (or `web`) plus the client IP, and answers `429 { error: "rate limited" }` when over the limit. Then it checks the `X-Nischay-Code` header against `ACCESS_CODES` and answers `401 { error: "access code" }` when it's missing or wrong. A `401` ends the turn, with no fallback to the browser transcript, and the extension asks for the code again ([ADR 0016](adr/0016-access-code-entered-once.md)). A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
+Every `POST` may carry `X-Nischay-Install` (the extension's random install ID; the web demo keeps a persistent random ID in `localStorage` under `nischay.installId`, so its sessions and cost lines can be grouped per install across reloads, while the extension also persists one per install). On the server (`RATE_LIMIT=on`), each route first counts the request against 30 per 60 s, keyed on that ID (or `web`) plus the client IP, and answers `429 { error: "rate limited" }` when over the limit. Then it checks the `X-Nischay-Code` header against `ACCESS_CODES` and answers `401 { error: "access code" }` when it's missing or wrong. A `401` ends the turn, with no fallback to the browser transcript, and the extension asks for the code again ([ADR 0016](adr/0016-access-code-entered-once.md)). A `429` from `coach` shows one friendly `busy` card, not an error card; from `transcribe` or `speak` it falls back to the browser like any other failure.
 
 `GET /api/coach` → `{ keySet: boolean }` (drives the "key not set" banner).
 
@@ -120,6 +120,7 @@ Streaming (#28), only for requests sent with `Accept: application/x-ndjson` (ext
 | `GEMINI_API_KEY` | none | Without it the app runs; coaching returns 503 |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Free-tier model names change; set to what AI Studio lists |
 | `SARVAM_API_KEY` | none | Without it, Gemini transcribes and speaks ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); with neither key, the browser does. Costs: [COSTS.md](COSTS.md) |
+| `MONGODB_URI` | none | Optional MongoDB connection string; when set, `/api/session` persists session state and per-session costs per `(installId, problemKey)` |
 
 Env is read per request (`dynamic = "force-dynamic"`), so the same image works with or without a key.
 
@@ -128,5 +129,5 @@ Env is read per request (`dynamic = "force-dynamic"`), so the same image works w
 - One utterance is at most 28 s (Sarvam's sync limit is 30 s). See [ADR 0005](adr/0005-sarvam-speech-to-text.md).
 - Hands-free turn detection is by loudness only: a noisy room can keep a turn open until the 28 s limit, and a thinking pause over 1.2 s ends the turn early. Without earphones, the mic can pick up other voices.
 - The fallback transcript (no key, or Sarvam and Gemini both failed) uses browser recognition, which works only in Chromium browsers and is poor at Hinglish.
-- No persistence: a session lives in the page. See [ADR 0003](adr/0003-no-persistence.md).
+- Optional persistence: without `MONGODB_URI` configured, a session lives in the page (`/api/session` returns `{ session: null, persisted: false }`). When `MONGODB_URI` is set, session cards, phase, turns, counters, language/script preferences, and per-session API costs are persisted per `(installId, problemKey)`. See [ADR 0003](adr/0003-no-persistence.md).
 - Gemini free-tier rate limits cap concurrent demo users. See [ADR 0002](adr/0002-gemini-one-call-per-step.md). Without a Sarvam key every utterance is a Gemini call too, and Gemini voice allows only 10 requests a day per project ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)).

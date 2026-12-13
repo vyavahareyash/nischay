@@ -534,31 +534,57 @@
       if (r.ok && !Object.keys(data).length) data = { error: "reply cut off" };
       return { ok: r.ok && !data?.error, status: r.status, data };
     },
-    async transcribe(audio, language, seconds, script) {
+    async transcribe(audio, language, seconds, script, problemKey) {
       const body = new FormData();
       body.append("audio", audio);
       body.append("language", language);
       body.append("script", script);
       body.append("seconds", String(seconds));
-      const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
+      const h = problemKey ? { ...headers, "X-Nischay-Problem": problemKey } : headers;
+      const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers: h, body });
       return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
     },
-    async speak(text, language) {
+    async speak(text, language, problemKey) {
+      const h = problemKey ? { ...headers, "X-Nischay-Problem": problemKey, "Content-Type": "application/json" } : { ...headers, "Content-Type": "application/json" };
       const r = await fetch(`${base}/api/speak`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: h,
         body: JSON.stringify({ text, language })
       });
       return r.ok ? r.blob() : null;
     },
-    async speakStream(text, language, signal) {
+    async speakStream(text, language, signal, problemKey) {
+      const h = problemKey ? { ...headers, "X-Nischay-Problem": problemKey, "Content-Type": "application/json" } : { ...headers, "Content-Type": "application/json" };
       const r = await fetch(`${base}/api/speak`, {
         method: "POST",
-        headers: { ...headers, "Content-Type": "application/json" },
+        headers: h,
         body: JSON.stringify({ text, language, stream: true }),
         signal
       });
       return r.ok ? r : null;
+    },
+    async loadSession(problemKey) {
+      const r = await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, { headers });
+      if (!r.ok) return { ok: false, status: r.status, session: null };
+      const d = await r.json().catch(() => null);
+      return { ok: true, status: r.status, session: d?.session ?? null };
+    },
+    async saveSession(problemKey, session) {
+      const r = await fetch(`${base}/api/session`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ problemKey, ...session }),
+        keepalive: true
+      });
+      return { ok: r.ok, status: r.status };
+    },
+    async deleteSession(problemKey) {
+      const r = await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, {
+        method: "DELETE",
+        headers,
+        keepalive: true
+      });
+      return { ok: r.ok, status: r.status };
     }
   });
 
@@ -619,11 +645,18 @@
     if (msg.type === "coach")
       return api.coach(msg.body, (text) => tab !== void 0 && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {
       }));
-    if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script);
+    if (msg.type === "transcribe")
+      return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script, msg.problemKey);
     if (msg.type === "speak") {
-      const blob = await api.speak(msg.text, msg.language);
+      const blob = await api.speak(msg.text, msg.language, msg.problemKey);
       return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };
     }
+    if (msg.type === "loadSession") {
+      const r = await api.loadSession(msg.problemKey);
+      return { ok: r.ok, status: r.status, data: r.session ?? null };
+    }
+    if (msg.type === "saveSession") return api.saveSession(msg.problemKey, msg.session);
+    if (msg.type === "deleteSession") return api.deleteSession(msg.problemKey);
     return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };
   }
 })();

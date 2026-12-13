@@ -74,10 +74,17 @@ async function handle(msg: any, tab?: number) {
   const api = fetchApi(API_BASE, { "X-Nischay-Install": await installId(), ...(accessCode && { "X-Nischay-Code": accessCode }) });
   if (msg.type === "coach")
     return api.coach(msg.body, (text) => tab !== undefined && chrome.tabs.sendMessage(tab, { type: "coachSpeak", text }).catch(() => {})); // tab closed: nothing to say
-  if (msg.type === "transcribe") return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script);
+  if (msg.type === "transcribe")
+    return api.transcribe(await (await fetch(msg.audio)).blob(), msg.language, msg.seconds, msg.script, msg.problemKey);
   if (msg.type === "speak") {
-    const blob = await api.speak(msg.text, msg.language);
+    const blob = await api.speak(msg.text, msg.language, msg.problemKey);
     return blob ? { ok: true, status: 200, audio: await toDataUrl(blob) } : { ok: false, status: 502 };
   }
+  if (msg.type === "loadSession") {
+    const r = await api.loadSession!(msg.problemKey);
+    return { ok: r.ok, status: r.status, data: r.session ?? null };
+  }
+  if (msg.type === "saveSession") return api.saveSession!(msg.problemKey, msg.session);
+  if (msg.type === "deleteSession") return api.deleteSession!(msg.problemKey);
   return { ok: false, status: 400, data: { error: `unknown message ${msg.type}` } };
 }
