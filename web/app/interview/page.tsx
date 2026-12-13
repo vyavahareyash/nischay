@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { INTERVIEWERS, ROLES, type Interviewer, type InterviewReport } from "@/lib/interview";
 import { LANGUAGES, isLanguage, type Language } from "@/lib/languages";
-import { installId } from "@/lib/installId";
 import { addReport, loadProjects, savePitch, type SavedProject } from "@/lib/projects";
-import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
+import { bindSpaceKey, createSession, initialState, stageOf, type Session } from "@/lib/session";
 import CoachFeed, { Icon } from "../CoachFeed";
+import { useAccessCode } from "../AccessCode";
 
 const RESTART = "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
 const STAGES = ["Story", "Language", "Depth"];
@@ -18,9 +18,9 @@ const LANGUAGE_KEY = "nischay.language"; // the key the home page and the sessio
 type Config = { role: string; interviewer: Interviewer; projectId: string };
 
 export default function InterviewPage() {
+  const access = useAccessCode();
   const [s, setS] = useState(initialState);
   const [ses, setSes] = useState<Session | null>(null);
-  const [keySet, setKeySet] = useState(true);
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [projectId, setProjectId] = useState(NEW);
   const [roleChoice, setRoleChoice] = useState<string>(ROLES[0]);
@@ -40,7 +40,6 @@ export default function InterviewPage() {
       const l = localStorage.getItem(LANGUAGE_KEY);
       if (isLanguage(l)) setLanguage(l);
     } catch {}
-    fetch("/api/coach").then((r) => r.json()).then((d) => setKeySet(d.keySet)).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -60,7 +59,7 @@ export default function InterviewPage() {
     config.current = c;
     const prev = saved.current;
     const next = createSession({
-      api: fetchApi("", { "X-Nischay-Install": installId() }),
+      api: access.api,
       problem: () => undefined,
       writePseudocode: () => {},
       interview: { role: c.role, interviewer: c.interviewer, saved: prev && !retell ? { pitch: prev.pitch, storyScore: prev.storyScore } : undefined },
@@ -110,7 +109,8 @@ export default function InterviewPage() {
         <section className="panel setup">
           <h1>Project interview</h1>
           <p>Describe a project you built, then practise the questions an interviewer would ask.</p>
-          {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+          {!access.keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+          {access.gate}
           <label>
             <span>Project</span>
             <select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -162,14 +162,15 @@ export default function InterviewPage() {
               ))}
             </select>
           </label>
-          <button className="start" disabled={!role} onClick={() => start()}>
+          <button className="start" disabled={!role || access.locked} onClick={() => start()}>
             Start
           </button>
           {projectId !== NEW && (
-            <button disabled={!role} onClick={() => start(true)}>
+            <button disabled={!role || access.locked} onClick={() => start(true)}>
               Retell this project
             </button>
           )}
+          {access.change}
           <p>
             <Link href="/">Back to the coding practice</Link>
           </p>
@@ -208,8 +209,8 @@ export default function InterviewPage() {
             );
           })}
         </ol>
-        {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
-        <CoachFeed s={s} session={ses} />
+        {!access.keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
+        {access.gate ?? <CoachFeed s={s} session={ses} />}
       </section>
 
       {report && <Report r={report} title={title} last={lastOverall} />}
