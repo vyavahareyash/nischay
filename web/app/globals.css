@@ -149,9 +149,27 @@ button.link { border: 0; background: none; padding: 0; color: var(--acc-text); f
 .report .questions li { display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
 .report .total { color: var(--t1); font-weight: 500; }
 
-/* / landing: the two practice pathways */
-.paths { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.path { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--t1); text-decoration: none; }
-.path:hover, .path:focus-visible { border-color: var(--acc); }
-.path span { color: var(--t2); font-size: 13px; line-height: 20px; }
-@media (max-width: 600px) { .paths { grid-template-columns: 1fr; } }
+/* / landing: the README banner's look (.github/banner.svg): orange gradient, dot grid, script dividers */
+.landing { min-height: 100%; padding-bottom: 48px; }
+.landing .wrap { max-width: 880px; margin: 0 auto; padding: 0 24px; }
+.hero { color: #fff; padding: 72px 0 56px; background: radial-gradient(circle, rgba(255,255,255,.16) 1.6px, transparent 1.7px) 0 0 / 24px 24px, linear-gradient(135deg, #e2541c, #c13d0a); }
+.hero h1 { font-size: clamp(56px, 11vw, 96px); line-height: 1; font-weight: 700; letter-spacing: -.03em; }
+.hero .tagline { margin-top: 20px; font-size: clamp(22px, 3.4vw, 28px); line-height: 1.3; }
+.hero .word { margin-top: 28px; font-size: 19px; line-height: 28px; font-weight: 600; }
+.hero .meaning { margin-top: 12px; max-width: 60ch; font-size: 16px; line-height: 24px; }
+.landing .rule { display: flex; align-items: center; gap: 12px; margin: 40px 0 20px; color: var(--acc-text); font-weight: 700; font-size: 16px; }
+.landing .rule::after { content: ""; flex: 1; height: 4px; background: radial-gradient(circle, currentColor 1.6px, transparent 1.7px) 0 50% / 12px 4px repeat-x; opacity: .55; }
+.landing h2 { font-size: 24px; line-height: 32px; font-weight: 600; margin-bottom: 16px; }
+.paths { display: flex; flex-direction: column; gap: 12px; }
+.path { display: grid; grid-template-columns: 1fr minmax(0, 340px); gap: 24px; align-items: center; padding: 20px 24px; border: 1px solid var(--line2); border-left: 4px solid #d9480f; border-radius: 12px; background: var(--bg); color: var(--t1); text-decoration: none; }
+.path:hover { border-color: var(--acc); }
+.path:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+.path .what { display: flex; flex-direction: column; gap: 6px; }
+.path strong { font-size: 22px; line-height: 28px; font-weight: 600; }
+.path .what span { color: var(--t2); font-size: 15px; line-height: 22px; }
+.path .peek { display: block; padding: 12px 14px; border-radius: 8px; background: var(--raised); font-size: 12.5px; line-height: 20px; }
+.path pre.peek { font-family: var(--mono); color: var(--acc-text); white-space: pre-wrap; }
+.path .quote { color: var(--t2); font-style: italic; font-size: 14px; }
+.landing .foot { margin-top: 28px; color: var(--t3); }
+.landing .foot a { color: inherit; }
+@media (max-width: 680px) { .path { grid-template-columns: 1fr; gap: 14px; } .hero { padding: 48px 0 40px; } }
