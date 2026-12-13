@@ -87,6 +87,25 @@ _Avoid_: Live mode, conversation mode
 What one practice session has cost us in rupees (speech-to-text, voice and coaching calls). The server logs it; it is never shown to the Student.
 _Avoid_: Bill, usage, spend
 
+## The project interview
+
+**Project**:
+Something the Student built, described by them in their Language Mix. Replaces the Problem in an interview session.
+_Avoid_: Portfolio item
+
+**Role**:
+The job the Student is practising for (SDE, Frontend, Backend, Data/ML, or free text).
+
+**Interviewer**:
+The character asking Depth questions: Friendly HR, Technical lead, or Tough. Changes tone and how hard the questions push, never the Language Mix bridge.
+_Avoid_: Persona (taken by the coach)
+
+**Pitch**:
+The Restatement of a Project, shaped as problem, what I built, my part, result.
+
+**Interview Report**:
+The end-of-session score report: the Pitch, each Depth question with its scores, and Story, Language and Depth scores with an Overall.
+
 ## Relationships
 
 - A **Problem** has one **Approach** per session; **Follow-ups** and **Corrections** extend it.
