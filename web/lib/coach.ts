@@ -99,6 +99,7 @@ export function classifyRestatementReply(transcript: string): "confirmed" | "rej
   if (REJECT_PHRASES.has(norm)) return "rejected";
   const words = norm.split(" ");
   if (words.length > 5 || words[0] === "is") return null; // "is it correct" with no "?" from speech-to-text is still a question
+  if (afterClarify && words.includes("right")) return null; // can name the part: the right pointer, the right half
   if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return afterClarify ? "rejected" : "confirmed";
   // two different reject words in one clause ("galat nahi") can be a double negative: let the LLM decide.
   // "Nahi, galat hai" (two clauses) is a plain rejection.

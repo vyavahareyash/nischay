@@ -578,8 +578,12 @@ test("classifyRestatementReply after 'which part?': a yes or no is a rejection, 
   expect(classifyRestatementReply(`${clarify}\nStudent: haan`)).toBe("rejected");
   expect(classifyRestatementReply(`${clarify}\nStudent: nahi`)).toBe("rejected");
   expect(classifyRestatementReply(`${clarify}\nStudent: index store karna hai value nahi`)).toBeNull();
+  expect(classifyRestatementReply(`${clarify}\nStudent: right`)).toBeNull(); // may mean the right pointer
+  expect(classifyRestatementReply(`${clarify}\nStudent: the first one is good`)).toBeNull();
   expect(classifyRestatementReply("Nischay (question): x?\nStudent: haan")).toBeNull(); // no clarify: not a reply
-  expect(prompts.understand(`${clarify}\nStudent: index`, 0, 0)).toContain('If the line before the LAST is "Nischay (clarify)"');
+  expect(classifyRestatementReply("Nischay (restatement): x. Sahi hai?\nStudent (reply to restatement): right")).toBe("confirmed");
+  // the model always gets a correction after "which part?": a bare yes/no never reaches it, so it may not answer rejected
+  expect(prompts.understand(`${clarify}\nStudent: index`, 0, 0)).toMatch(/right after "Nischay \(clarify\)" is a correction[^\n]*counts as said/);
 });
 
 test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", async ({ page }) => {
