@@ -1,35 +1,18 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { problem } from "@/lib/problem";
 import { LANGUAGES, type Language, type Script } from "@/lib/languages";
-import { actionsOf, bindSpaceKey, createSession, fetchApi, initialState, micLabel, stageOf, type Session } from "@/lib/session";
+import { bindSpaceKey, createSession, fetchApi, initialState, stageOf, type Session } from "@/lib/session";
+import { installId } from "@/lib/installId";
+import CoachFeed, { Icon } from "./CoachFeed";
 
 const Editor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
 
-// Stroke icons, the panel's set (extension/src/content.ts)
-const Icon = ({ d }: { d: string }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true">
-    <path d={d} />
-  </svg>
-);
-const MIC = "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3ZM19 10v2a7 7 0 0 1-14 0v-2M12 19v3";
-const VOLUME = "M11 5 6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 0 1 0 7.07";
-const PAUSE = "M9 5v14M15 5v14";
 const SETTINGS ="M20 7h-9M14 17H5M20 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z";
 const RESTART = "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
-
-// WhatsApp-style dots: someone is speaking or thinking. Visual only: the status line below the feed announces it.
-const Typing = ({ who, mark }: { who: "you" | "nischay"; mark: string }) => (
-  <div className={`card ${who} typing`} aria-hidden="true" data-mark={who === "you" ? mark : undefined}>
-    <span className="dots">
-      <i />
-      <i />
-      <i />
-    </span>
-  </div>
-);
 
 export default function Home() {
   const [s, setS] = useState(initialState);
@@ -38,21 +21,10 @@ export default function Home() {
   const [dark, setDark] = useState(false);
   const [code, setCode] = useState(problem.starter);
   const session = useRef<Session | null>(null);
-  const feed = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let installId = "";
-    try {
-      installId = localStorage.getItem("nischay.installId") || "";
-      if (!installId) {
-        installId = crypto.randomUUID();
-        localStorage.setItem("nischay.installId", installId);
-      }
-    } catch {
-      installId = crypto.randomUUID();
-    }
     const ses = createSession({
-      api: fetchApi("", { "X-Nischay-Install": installId }), // persisted per browser so reloads resume the session
+      api: fetchApi("", { "X-Nischay-Install": installId() }), // persisted per browser so reloads resume the session
       problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
       writePseudocode: (steps) =>
         setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
@@ -80,22 +52,11 @@ export default function Home() {
     fetch("/api/coach").then((r) => r.json()).then((d) => setKeySet(d.keySet)).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    feed.current?.scrollTo({ top: feed.current.scrollHeight });
-  }, [s.cards, s.talking, s.busy, s.phase]); // phase: the action buttons shrink the feed
-
   const restart = () => {
     session.current?.restart();
     setCode(problem.starter);
   };
-  const stop = () => session.current?.micUp();
   const mark = LANGUAGES[s.language].mark;
-  const listen = (text: string, english?: boolean) => (
-    <button className="speak" disabled={s.voiceLoading === text} onClick={() => session.current?.say(text, english)}>
-      <Icon d={VOLUME} />
-      {s.voiceLoading === text ? s.ui.voiceLoading : s.ui.listen}
-    </button>
-  );
 
   return (
     <main className="app">
@@ -105,6 +66,9 @@ export default function Home() {
         {problem.examples.map((x) => (
           <pre key={x}>{x}</pre>
         ))}
+        <p>
+          <Link href="/interview">Practise a project interview</Link>
+        </p>
       </section>
 
       <section className="panel editor">
@@ -192,74 +156,7 @@ export default function Home() {
         </ol>
         {!keySet && <p className="banner">GEMINI_API_KEY not set. Voice input works, coaching is off.</p>}
 
-        <div className="feed" ref={feed} aria-live="polite">
-          {s.cards.map((c, i) => (
-            // the language mark is drawn by CSS from data-mark, so it stays out of the card's text
-            <div key={i} className={`card ${c.who}`} data-mark={c.who === "you" ? mark : undefined}>
-              {c.title && <h3>{c.title}</h3>}
-              <p>{c.text}</p>
-              {!!c.steps?.length && (
-                <ol className="steps">
-                  {c.steps.map((x, j) => (
-                    <li key={j}>{x}</li>
-                  ))}
-                </ol>
-              )}
-              {c.extra && (
-                <>
-                  <p>{c.extra.text}</p>
-                  {listen(c.extra.text, true)}
-                </>
-              )}
-            </div>
-          ))}
-          {s.talking && <Typing who="you" mark={mark} />}
-          {s.busy && <Typing who="nischay" mark={mark} />}
-        </div>
-        {/* always mounted, so screen readers announce the text changing (a region added already filled often isn't read) */}
-        <p className="sr-only" role="status">
-          {s.listening ? s.ui.listening : s.busy ? s.ui.thinking : ""}
-        </p>
-
-        <div className="actions">
-          {actionsOf(s).map((a) => (
-            <button key={a.run} onClick={() => session.current?.[a.run]()}>
-              {a.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="bar">
-          <button
-            className={`mic ${s.listening ? "on" : s.speaking ? "speaking" : ""}`}
-            aria-pressed={s.listening}
-            disabled={s.busy && !(s.handsFree && s.speaking) /* Hands-free: a press while the reply's voice plays interrupts it */}
-            onPointerDown={() => session.current?.micDown()}
-            onPointerUp={stop}
-            onPointerLeave={stop}
-            onPointerCancel={stop}
-            onContextMenu={(e) => e.preventDefault()}
-          >
-            {s.listening || s.speaking ? (
-              <span className="wave" aria-hidden="true">
-                <i />
-                <i />
-                <i />
-                <i />
-                <i />
-              </span>
-            ) : (
-              <Icon d={MIC} />
-            )}
-            <span>{micLabel(s)}</span>
-            <kbd>Space</kbd>
-          </button>
-          {s.handsFree && s.active && (
-            <button className="pause" aria-label={s.ui.pause} title={s.ui.pause} onClick={() => session.current?.pauseHandsFree()}>
-              <Icon d={PAUSE} />
-            </button>
-          )}
-        </div>
+        <CoachFeed s={s} session={session.current} />
       </section>
     </main>
   );
