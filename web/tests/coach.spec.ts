@@ -534,7 +534,7 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
 
 test("a 'haan' after rejecting a Restatement never confirms it (#101)", async ({ page }) => {
   await fakeMic(page);
-  const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]); // the coach would call "haan" a yes
+  const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]); // even if the model called "haan" a yes
   await page.goto("/");
 
   await speak(page, "hash map use karunga");
@@ -545,10 +545,41 @@ test("a 'haan' after rejecting a Restatement never confirms it (#101)", async ({
 
   await speak(page, "haan");
   await expect.poll(() => sent.length).toBe(2);
-  expect(classifyRestatementReply(sent[1].transcript)).toBeNull(); // the real server must not decide it's a yes
+  expect(classifyRestatementReply(sent[1].transcript)).toBe("rejected"); // the real server: a yes names no part
+  await expect(page.getByText("Kaunsa part galat hai?")).toHaveCount(2); // asked again, not silence
   await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
   await expect(page.getByText("Interview mein aise bolo")).toBeHidden();
+});
+
+test("a spoken 'nahi' to a Restatement leaves confirming too, and a 'haan' then asks again (#101)", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [UNDERSTOOD, REJECTED, REJECTED]);
+  await page.goto("/");
+
+  await speak(page, "hash map use karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await speak(page, "nahi");
+  await expect(page.getByText("Kaunsa part galat hai?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nahi, fix karo" })).toBeHidden();
+
+  await speak(page, "haan");
+  await expect(page.getByText("Kaunsa part galat hai?")).toHaveCount(2);
+  expect(sent[2].transcript).toBe(
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.message}\nStudent (reply to restatement): nahi\n` +
+      `Nischay (clarify): ${uiFor("hinglish", "native").whichPart}\nStudent: haan`,
+  );
+  await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
+});
+
+test("classifyRestatementReply after 'which part?': a yes or no is a rejection, a named part goes to the model (#101)", () => {
+  const clarify = "Nischay (restatement): x. Sahi hai?\nStudent: Nahi, fix karo\nNischay (clarify): Kaunsa part galat hai?";
+  expect(classifyRestatementReply(`${clarify}\nStudent: haan`)).toBe("rejected");
+  expect(classifyRestatementReply(`${clarify}\nStudent: nahi`)).toBe("rejected");
+  expect(classifyRestatementReply(`${clarify}\nStudent: index store karna hai value nahi`)).toBeNull();
+  expect(classifyRestatementReply("Nischay (question): x?\nStudent: haan")).toBeNull(); // no clarify: not a reply
+  expect(prompts.understand(`${clarify}\nStudent: index`, 0, 0)).toContain('If the line before the LAST is "Nischay (clarify)"');
 });
 
 test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", async ({ page }) => {

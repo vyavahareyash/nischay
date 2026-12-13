@@ -86,9 +86,12 @@ const REJECT_PHRASES = new Set([
 
 // Plain agreements/disagreements to a Restatement are handled deterministically so phrases like
 // "Yes, right." or "It's correct" never trigger another restatement loop (#69).
+// After "which part is wrong?" a plain yes or no names no part, so either one is still a rejection (#101).
 export function classifyRestatementReply(transcript: string): "confirmed" | "rejected" | null {
-  const last = transcript.split("\n").map((l) => l.trim()).filter(Boolean).at(-1) ?? "";
-  const m = /^Student \(reply to restatement\):\s*(.+)$/i.exec(last);
+  const lines = transcript.split("\n").map((l) => l.trim()).filter(Boolean);
+  const last = lines.at(-1) ?? "";
+  const afterClarify = /^Nischay \(clarify\):/.test(lines.at(-2) ?? "");
+  const m = /^Student \(reply to restatement\):\s*(.+)$/i.exec(last) ?? (afterClarify ? /^Student:\s*(.+)$/.exec(last) : null);
   if (!m) return null;
   const reply = m[1].replace(/[‌‍]/g, ""); // joiners sit inside Indic conjuncts: drop them, don't split the word
   const norm = reply.normalize("NFC").toLowerCase().replace(/['’]/g, "").replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
@@ -96,7 +99,7 @@ export function classifyRestatementReply(transcript: string): "confirmed" | "rej
   if (REJECT_PHRASES.has(norm)) return "rejected";
   const words = norm.split(" ");
   if (words.length > 5 || words[0] === "is") return null; // "is it correct" with no "?" from speech-to-text is still a question
-  if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return "confirmed";
+  if (words.every((w) => CONFIRM_WORDS.has(w)) && words.some((w) => CONFIRM_CORE.has(w))) return afterClarify ? "rejected" : "confirmed";
   // two different reject words in one clause ("galat nahi") can be a double negative: let the LLM decide.
   // "Nahi, galat hai" (two clauses) is a plain rejection.
   const doubleNegative = reply.split(/[,.;!।]+/).some((clause) => new Set(clause.toLowerCase().split(/[^\p{L}\p{M}\p{N}]+/u).filter((w) => REJECT_CORE.has(w))).size > 1);

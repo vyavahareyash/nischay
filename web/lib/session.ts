@@ -536,6 +536,8 @@ export function createSession(host: Host) {
     if (!u) return;
     // a yes/no with nothing awaiting it: the Student keeps explaining
     const answer = u.move === "confirmed" || u.move === "rejected";
+    // a yes/no to "which part is wrong?" names no part: ask again rather than go quiet (#101)
+    if (answer && turns.at(-2)?.startsWith("Nischay (clarify):")) return reject();
     if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
     if (u.move === "confirmed") return accept(); // keeps the Pseudocode the Student just agreed to
     if (u.move === "rejected") return reject();

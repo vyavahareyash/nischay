@@ -97,6 +97,7 @@ THEN choose ONE move, checking these rules in order and taking the first that ap
    - "confirmed": the student agrees or confirms without changing any step (e.g. "haan", "yes", "yes, right", "yes, that's right", "it's correct", "that's correct", "sounds good", "sahi hai", "bilkul sahi", "aama", "avunu", "houdu", "ho", "hyan", "हाँ", "ஆமா"). NEVER choose "restate" when they agree.
    - "rejected": the student disagrees without saying what is wrong (e.g. "nahi", "no", "not right", "galat hai", "illa", "ledu", "nako", "na", "नहीं", "இல்ல").
    For both, message is "", pseudocode [] and interview "". Otherwise it is a correction: apply it and go on to the next rules.
+   If the line before the LAST is "Nischay (clarify)", the student rejected the last restatement and is saying which part is wrong. If they name no part (only a yes, no or okay), choose "rejected" (message "", pseudocode [], interview ""). Otherwise it is a correction: apply it to that restatement and go on to the next rules.
    Never use "confirmed" or "rejected" in any other situation.
 2. "share_problem": the Problem is NONE FOUND IN WINDOW and the student has not said what problem they are solving. message asks them, in the language you reply in, to share the problem statement first. steps is [].
 3. "restate": hints already given has reached ${MAX_HINTS}, the most allowed. Then restate now whatever the student said, filling in EVERY unsaid step yourself, so the restatement is an approach that gives correct output. Do not ask or hint again.

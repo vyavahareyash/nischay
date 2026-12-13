@@ -841,6 +841,7 @@
       });
       if (!u) return;
       const answer = u.move === "confirmed" || u.move === "rejected";
+      if (answer && turns.at(-2)?.startsWith("Nischay (clarify):")) return reject();
       if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
       if (u.move === "confirmed") return accept();
       if (u.move === "rejected") return reject();
