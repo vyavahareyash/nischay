@@ -510,8 +510,23 @@
   };
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
+  // lib/interview.ts
+  var INTERVIEWERS = { friendly: "Friendly HR", lead: "Technical lead", tough: "Tough" };
+  var MAX_DRILL_QUESTIONS = 4;
+  var storyScore = (gaps, hints) => Math.max(1, 5 - gaps - hints);
+  var mean = (n) => n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
+  var round1 = (n) => Math.round(n * 10) / 10;
+  function buildReport(i) {
+    const story = round1(i.storyScore);
+    const language = round1(mean([i.pitchScore, ...i.questions.map((q) => q.sayBack)]));
+    const depth = round1(mean(i.questions.map((q) => q.content)));
+    const areas = [["Story", story], ["Language", language], ["Depth", depth]];
+    const workOn = areas.reduce((lo, a) => a[1] < lo[1] ? a : lo)[0];
+    return { date: i.date ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), role: i.role, interviewer: i.interviewer, pitch: i.pitch, pitchScore: i.pitchScore, questions: i.questions, story, language, depth, overall: round1(mean([story, language, depth])), workOn };
+  }
+
   // lib/session.ts
-  var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
+  var stageOf = (p) => p === "repeat" ? 1 : p === "done" || p === "drill" ? 2 : 0;
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
@@ -533,7 +548,8 @@
     script,
     ui: uiFor(language, script),
     handsFree,
-    active: false
+    active: false,
+    report: null
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var LANGUAGE_KEY = "nischay.language";
@@ -629,6 +645,22 @@
     let hintsGiven = 0;
     let attempts = 0;
     let understood = null;
+    let storyVal = 0;
+    let pitchScore = 0;
+    let results = [];
+    let question = "";
+    let answers = [];
+    let followUps = 0;
+    let sayBack = null;
+    const seed = (s) => {
+      const sv = host.interview?.saved;
+      if (!sv) return s;
+      understood = { steps: [], move: "restate", message: "", pseudocode: [], interview: sv.pitch };
+      storyVal = sv.storyScore;
+      const card = { who: "nischay", title: s.ui.interviewTitle, text: s.ui.nowYou, say: uiFor(s.language, "native").nowYou, extra: { text: sv.pitch, english: true } };
+      return { ...s, phase: "repeat", cards: [card] };
+    };
+    state = seed(state);
     let mic = null;
     let epoch = 0;
     let looping = false;
@@ -804,8 +836,9 @@
       set({ busy: true });
       early = [];
       silenced = false;
+      const mode = host.interview && { mode: "interview", role: host.interview.role, interviewer: host.interview.interviewer };
       try {
-        const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
+        const r = await host.api.coach({ ...body, ...mode, problem, language: state.language, script: state.script }, (text) => {
           if (!text || silenced || !(state.handsFree && looping)) return;
           early.push(text);
           enqueue(text, state.language);
@@ -870,7 +903,11 @@
     }
     function accept() {
       if (!understood) return;
-      writePseudocode(understood.pseudocode);
+      if (host.interview) {
+        storyVal = storyScore(questionsAsked, hintsGiven);
+        const description = turns.filter((t) => t.startsWith("Student")).map((t) => t.replace(/^Student[^:]*: /, "")).join("\n");
+        host.onPitch?.({ title: understood.title ?? "My project", description, pitch: understood.interview, storyScore: storyVal });
+      } else writePseudocode(understood.pseudocode);
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
@@ -900,13 +937,56 @@
         return understand(text);
       }
       if (state.phase === "done") return add({ who: "nischay", ...line("done") });
+      if (state.phase === "drill") return drill(text);
+      const e = epoch;
       const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
       if (!s) return;
+      if (host.interview && e !== epoch) return;
       if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
       attempts++;
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
-      add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
-      if (over) set({ phase: "done" });
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, host.interview ? "" : over ? UI_EN.done : UI_EN.tryAgain].filter(Boolean).join("\n\n"), english: true });
+      if (!over) return;
+      if (!host.interview) return set({ phase: "done" });
+      pitchScore = s.score;
+      return ask();
+    }
+    async function ask() {
+      const e = epoch;
+      const pitch = understood?.interview ?? "";
+      const r = await coach({ step: "ask", pitch, drill: results.map(({ question: question2, content }) => ({ question: question2, content })), transcript: pitch });
+      if (!r || e !== epoch) return;
+      question = r.question;
+      answers = [];
+      followUps = 0;
+      sayBack = null;
+      add({ who: "nischay", title: INTERVIEWERS[host.interview.interviewer], text: question, english: true });
+      set({ phase: "drill" });
+    }
+    async function drill(text) {
+      const e = epoch;
+      if (!sayBack) {
+        answers.push(`Student: ${text}`);
+        const a = await coach({ step: "answer", question, transcript: answers.join("\n"), follow_ups: followUps, heard: text });
+        if (!a || e !== epoch) return;
+        if (a.move === "follow_up") {
+          followUps++;
+          answers.push(`Nischay (follow-up): ${a.message}`);
+          return add({ who: "nischay", text: a.display ?? a.message, say: a.message });
+        }
+        sayBack = { content: a.content, english: a.interview };
+        return add({ who: "nischay", title: "Say it like this", ...line("nowYou"), extra: { text: a.interview, english: true } });
+      }
+      const s = await coach({ step: "score", transcript: text, heard: text, reference: sayBack.english });
+      if (!s || e !== epoch) return;
+      if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
+      const { content } = sayBack;
+      results.push({ question, content: content.score, strength: content.strength, improve: content.improve, sayBack: s.score });
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve].filter(Boolean).join("\n\n"), english: true });
+      if (results.length < MAX_DRILL_QUESTIONS) return ask();
+      const report = buildReport({ role: host.interview.role, interviewer: host.interview.interviewer, pitch: understood?.interview ?? "", pitchScore, questions: results, storyScore: storyVal });
+      set({ phase: "done", report });
+      host.onReport?.(report);
     }
     let warnedFallback = false;
     const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script);
@@ -1059,8 +1139,13 @@
       hintsGiven = 0;
       attempts = 0;
       understood = null;
+      storyVal = pitchScore = followUps = 0;
+      results = [];
+      answers = [];
+      question = "";
+      sayBack = null;
       problem = host.problem?.();
-      set(freshState(language, problem, state.handsFree, script));
+      set(seed(freshState(language, problem, state.handsFree, script)));
     }
     function askHint() {
       if (state.phase !== "gap" || state.busy) return;

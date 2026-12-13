@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createServer } from "node:http";
 import { coach } from "../lib/coach";
-import { readInterview } from "../lib/interview";
+import { buildReport, readInterview, storyScore } from "../lib/interview";
 import { PITCH_STEPS, languageRules, persona } from "../lib/prompts";
 
 // A local OpenAI-style SSE server that answers every request with `reply` and keeps the last request body: no key, no cost.
@@ -112,4 +112,12 @@ test("interview score uses its own prompt; coding score unchanged", async () => 
     await coach({ step: "score", transcript: "So I used a map", reference: "So, a map" }, llm);
     expect(JSON.stringify(seen.body)).toContain("time complexity");
   } finally { close(); }
+});
+
+test("buildReport: area scores, overall and workOn", () => {
+  const q = (content: number, sayBack: number) => ({ question: "q", content, strength: "", improve: "", sayBack });
+  const r = buildReport({ role: "SDE", interviewer: "tough", pitch: "So…", pitchScore: 4, storyScore: 4, questions: [q(2, 4), q(3, 4)], date: "2026-12-13" });
+  expect(r).toMatchObject({ story: 4, language: 4, depth: 2.5, overall: 3.5, workOn: "Depth" });
+  expect(storyScore(2, 2)).toBe(1);
+  expect(storyScore(0, 1)).toBe(4);
 });

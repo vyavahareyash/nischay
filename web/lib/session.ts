@@ -3,6 +3,7 @@
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
 import type { Understanding } from "./coach";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, UI_EN, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
+import { INTERVIEWERS, MAX_DRILL_QUESTIONS, buildReport, storyScore, type DrillResult, type Interviewer, type InterviewReport } from "./interview";
 
 // text: what is shown, in the chosen Script. say: native script, what is spoken (defaults to text).
 // english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
@@ -16,9 +17,10 @@ export type Card = {
   extra?: { text: string; english: true };
   steps?: string[]; // the restated Pseudocode, shown as numbered lines before the Student confirms it
 };
-export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
+export type Phase = "explain" | "gap" | "confirm" | "repeat" | "drill" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
-export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
+// Interview mode: Story, Language, Depth (drill and done are both index 2).
+export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" || p === "drill" ? 2 : 0);
 export type Problem = { title: string; statement: string };
 
 export function greetingCard(ui: Ui, problem?: Problem): Card {
@@ -42,6 +44,7 @@ export type State = {
   ui: Ui; // every fixed line the Student sees: their Language Mix if it has a reviewed set, else English
   handsFree: boolean; // silence ends the turn and listening resumes on its own (ADR 0012); off: hold-to-talk
   active: boolean; // Hands-free is running: the Pause button shows; off, the mic button starts it
+  report: InterviewReport | null; // interview mode: set when the Depth stage ends
 };
 type Reply = { ok: boolean; status: number; data: any };
 
@@ -76,6 +79,11 @@ export type Host = {
   problem(): Problem | undefined; // undefined: the server's demo Problem
   writePseudocode(steps: string[], title?: string): void;
   onChange(state: State): void;
+  // Interview mode (the Project Interview): every coach call carries the role and interviewer.
+  // saved: the Project's confirmed English Pitch, so the session starts at the Pitch say-back.
+  interview?: { role: string; interviewer: Interviewer; saved?: { pitch: string; storyScore: number } };
+  onPitch?(p: { title: string; description: string; pitch: string; storyScore: number }): void; // the Pitch was confirmed
+  onReport?(r: InterviewReport): void;
 };
 
 export type Session = ReturnType<typeof createSession>;
@@ -93,6 +101,7 @@ const freshState = (language: Language, problem?: Problem, handsFree = true, scr
   ui: uiFor(language, script),
   handsFree,
   active: false,
+  report: null,
 });
 export const initialState = freshState(DEFAULT_LANGUAGE);
 
@@ -269,6 +278,24 @@ export function createSession(host: Host) {
   let hintsGiven = 0; // for the whole Approach, like Gap Questions: the coach restates after MAX_HINTS
   let attempts = 0;
   let understood: Understanding | null = null;
+  // Interview mode, the Depth stage: the Pitch say-back score, the questions answered so far, and the open one.
+  let storyVal = 0;
+  let pitchScore = 0;
+  let results: DrillResult[] = [];
+  let question = "";
+  let answers: string[] = []; // the open question's conversation: Student lines and Nischay's follow-up
+  let followUps = 0;
+  let sayBack: { content: { score: number; strength: string; improve: string }; english: string } | null = null; // set once the English answer is shown
+  // A saved Project starts at the Pitch say-back with its Model Explanation card, no understand call.
+  const seed = (s: State): State => {
+    const sv = host.interview?.saved;
+    if (!sv) return s;
+    understood = { steps: [], move: "restate", message: "", pseudocode: [], interview: sv.pitch };
+    storyVal = sv.storyScore;
+    const card: Card = { who: "nischay", title: s.ui.interviewTitle, text: s.ui.nowYou, say: uiFor(s.language, "native").nowYou, extra: { text: sv.pitch, english: true } };
+    return { ...s, phase: "repeat", cards: [card] };
+  };
+  state = seed(state);
   let mic: { stop(): void } | null = null;
   // Bumped by Start over, a language change, a new Problem and Hands-free off: a clip recorded before is
   // dropped and the listening loop doesn't resume, so there's no ghost mic.
@@ -487,12 +514,13 @@ export function createSession(host: Host) {
   }
 
   // ---- coaching
-  async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
+  async function coach(body: { step: "understand" | "score" | "ask" | "answer"; transcript: string; [k: string]: unknown }) {
     set({ busy: true });
     early = [];
     silenced = false;
+    const mode = host.interview && { mode: "interview", role: host.interview.role, interviewer: host.interview.interviewer };
     try {
-      const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
+      const r = await host.api.coach({ ...body, ...mode, problem, language: state.language, script: state.script }, (text) => {
         // also after Start over, a language change or an interrupt: the rest is dropped
         if (!text || silenced || !(state.handsFree && looping)) return;
         early.push(text);
@@ -569,7 +597,11 @@ export function createSession(host: Host) {
 
   function accept() {
     if (!understood) return;
-    writePseudocode(understood.pseudocode);
+    if (host.interview) {
+      storyVal = storyScore(questionsAsked, hintsGiven);
+      const description = turns.filter((t) => t.startsWith("Student")).map((t) => t.replace(/^Student[^:]*: /, "")).join("\n");
+      host.onPitch?.({ title: understood.title ?? "My project", description, pitch: understood.interview, storyScore: storyVal });
+    } else writePseudocode(understood.pseudocode);
     attempts = 0;
     // one card in two parts: the Language Mix lead-in, then the Model Explanation in the English voice
     add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
@@ -605,14 +637,62 @@ export function createSession(host: Host) {
       return understand(text);
     }
     if (state.phase === "done") return add({ who: "nischay", ...line("done") });
+    if (state.phase === "drill") return drill(text);
+    const e = epoch;
     const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
     if (!s) return;
+    if (host.interview && e !== epoch) return; // Start over while scoring
     if (!s.attempt) return add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored
     attempts++;
     const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
     // one English reply: score, strength, what to add, then the wrap-up or "try again"
-    add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
-    if (over) set({ phase: "done" });
+    // interview mode: no wrap-up, the Depth questions follow
+    add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, host.interview ? "" : over ? UI_EN.done : UI_EN.tryAgain].filter(Boolean).join("\n\n"), english: true });
+    if (!over) return;
+    if (!host.interview) return set({ phase: "done" });
+    pitchScore = s.score;
+    return ask();
+  }
+
+  // Depth stage: the interviewer's next question, aimed at what the earlier answers left weakest.
+  async function ask() {
+    const e = epoch;
+    const pitch = understood?.interview ?? "";
+    const r = await coach({ step: "ask", pitch, drill: results.map(({ question, content }) => ({ question, content })), transcript: pitch });
+    if (!r || e !== epoch) return;
+    question = r.question;
+    answers = [];
+    followUps = 0;
+    sayBack = null;
+    add({ who: "nischay", title: INTERVIEWERS[host.interview!.interviewer], text: question, english: true });
+    set({ phase: "drill" });
+  }
+
+  // Two sub-steps per question: the Student's answer (sayBack null), then their English say-back.
+  async function drill(text: string) {
+    const e = epoch;
+    if (!sayBack) {
+      answers.push(`Student: ${text}`);
+      const a = await coach({ step: "answer", question, transcript: answers.join("\n"), follow_ups: followUps, heard: text });
+      if (!a || e !== epoch) return;
+      if (a.move === "follow_up") {
+        followUps++;
+        answers.push(`Nischay (follow-up): ${a.message}`);
+        return add({ who: "nischay", text: a.display ?? a.message, say: a.message });
+      }
+      sayBack = { content: a.content, english: a.interview };
+      return add({ who: "nischay", title: "Say it like this", ...line("nowYou"), extra: { text: a.interview, english: true } });
+    }
+    const s = await coach({ step: "score", transcript: text, heard: text, reference: sayBack.english });
+    if (!s || e !== epoch) return;
+    if (!s.attempt) return add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored, not counted
+    const { content } = sayBack;
+    results.push({ question, content: content.score, strength: content.strength, improve: content.improve, sayBack: s.score });
+    add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve].filter(Boolean).join("\n\n"), english: true });
+    if (results.length < MAX_DRILL_QUESTIONS) return ask();
+    const report = buildReport({ role: host.interview!.role, interviewer: host.interview!.interviewer, pitch: understood?.interview ?? "", pitchScore, questions: results, storyScore: storyVal });
+    set({ phase: "done", report });
+    host.onReport?.(report);
   }
 
   // Sarvam transcript (native), or null to fall back to the browser's (no key, or Sarvam failed).
@@ -794,8 +874,13 @@ export function createSession(host: Host) {
     hintsGiven = 0;
     attempts = 0;
     understood = null;
+    storyVal = pitchScore = followUps = 0;
+    results = [];
+    answers = [];
+    question = "";
+    sayBack = null;
     problem = host.problem?.();
-    set(freshState(language, problem, state.handsFree, script));
+    set(seed(freshState(language, problem, state.handsFree, script)));
   }
 
   // Hint button: same as saying its label (native to the coach, the chosen Script on screen); only meaningful while a Gap Question is open.
