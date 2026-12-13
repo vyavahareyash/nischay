@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createServer } from "node:http";
 import { coach } from "../lib/coach";
 import { readInterview } from "../lib/interview";
-import { languageRules, persona } from "../lib/prompts";
+import { PITCH_STEPS, languageRules, persona } from "../lib/prompts";
 
 // A local OpenAI-style SSE server that answers every request with `reply` and keeps the last request body: no key, no cost.
 async function cannedLlm(reply: object) {
@@ -35,11 +35,12 @@ test("coach rejects a bad interview request", async () => {
   const t = "Student: I built a food app";
   expect((await coach({ step: "understand", mode: "exam", transcript: t }, noKey)).status).toBe(400);
   expect((await coach({ step: "understand", mode: "interview", role: "SDE", interviewer: "boss", transcript: t }, noKey)).status).toBe(400);
-  expect((await coach({ step: "ask", transcript: t }, noKey)).status).toBe(400); // ask only in interview mode
+  expect((await coach({ step: "understand", mode: "interview", role: "  ", interviewer: "lead", transcript: t }, noKey)).status).toBe(400);
+  expect((await coach({ step: "ask", transcript: t }, noKey)).status).toBe(400); // ask is not a step outside interview mode
 });
 
 test("interview understand: Pitch persona and checklist, no share_problem, title kept", async () => {
-  const reply = { steps: [{ step: "problem", said: true }], move: "restate", message: "Tumne campus ke liye food app banaya. Sahi hai?", pseudocode: [], interview: "So, I built a food ordering app for our campus.", title: "Campus Food App" };
+  const reply = { steps: PITCH_STEPS.map((step) => ({ step, said: true })), move: "restate", message: "Tumne campus ke liye food app banaya. Sahi hai?", pseudocode: [], interview: "So, I built a food ordering app for our campus.", title: "Campus Food App" };
   const { llm, seen, close } = await cannedLlm(reply);
   try {
     const r = await coach({ step: "understand", mode: "interview", role: "Backend", interviewer: "tough", language: "hinglish", transcript: "Student: maine ek app banaya" }, llm);
@@ -56,4 +57,17 @@ test("interview understand: Pitch persona and checklist, no share_problem, title
 test("persona output keeps the shared language rules", () => {
   const p = { title: "Two Sum", statement: "Given nums…" };
   expect(persona(p, "hinglish")).toContain(languageRules("hinglish"));
+});
+
+test("interview understand: a restate with unsaid Pitch items becomes a question", async () => {
+  const reply = { steps: [{ step: "problem", said: true }], move: "restate", message: "Sahi hai?", pseudocode: [], interview: "So, I built an app.", title: "App" };
+  const { llm, close } = await cannedLlm(reply);
+  try {
+    const r = await coach({ step: "understand", mode: "interview", role: "SDE", interviewer: "lead", transcript: "Student: maine ek app banaya" }, llm);
+    expect(r.status).toBe(200);
+    expect(r.data.move).toBe("question");
+    expect(r.data.interview).toBe("");
+    expect(r.data.pseudocode).toEqual([]);
+    expect(r.data.steps.map((s: { step: string }) => s.step)).toEqual(PITCH_STEPS);
+  } finally { close(); }
 });

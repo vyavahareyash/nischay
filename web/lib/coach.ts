@@ -2,7 +2,7 @@ import type { Cost } from "./cost";
 import { DEFAULT_MODEL, generate, type Llm } from "./llm";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
-import { SCHEMAS, SCORE_SYSTEM, persona, pitchPersona, pitchSchema, prompts, understandSchema } from "./prompts";
+import { PITCH_STEPS, SCHEMAS, SCORE_SYSTEM, persona, pitchPersona, pitchSchema, prompts, understandSchema } from "./prompts";
 import { readInterview } from "./interview";
 
 // The understand reply (ADR 0015). message is the one spoken reply; pseudocode and interview are filled only on "restate".
@@ -174,6 +174,7 @@ export async function coach(
     const parsed = JSON.parse(text);
     if (step === "score") return { status: 200, data: parsed as Score, cost };
     const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional
+    if (interview) u.steps = PITCH_STEPS.map((step) => ({ step, said: u.steps.some((s) => s.step === step && s.said) })); // the Pitch checklist is fixed: a missing item is unsaid
     return { status: 200, data: gate(u, asked, hints, ui, shown), cost };
   } catch (e) {
     return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };
