@@ -1813,7 +1813,8 @@ test("extension code phase: reads code+error, inserts code-hint at targetLine, r
     const altCard = panel.locator(".card.nischay", { hasText: "Have you thought of any other approaches?" });
     await expect(altCard).toBeVisible({ timeout: 5000 });
     await expect(altCard.locator(".approach")).toHaveCount(2);
-    await expect(altCard).toContainText("Sort + Two Pointers");
+    await expect(altCard.locator(".approach-name").first()).toHaveText("1. Sort + Two Pointers");
+    await expect(altCard.locator(".approach-name").nth(1)).toHaveText("2. Brute Force");
     await expect(altCard).toContainText("O(n log n)");
     await expect(altCard).toContainText("O(n)");
     await expect(altCard).toContainText("Sort value-index pairs and move left/right inward.");

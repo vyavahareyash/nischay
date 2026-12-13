@@ -29,6 +29,7 @@ const MAX_APPROACH_CHARS = 4000;
 const MAX_PSEUDOCODE_ITEMS = 20;
 const MAX_PSEUDOCODE_ITEM_CHARS = 300;
 const MAX_APPROACHES = 3;
+const MAX_EXPLAIN_STEPS = 6;
 
 // ADR 0004 for the voice: the prompt forbids code in "message", this enforces it. Spoken text never needs these
 // (SPOKEN_STYLE bans symbols), so a sentence with one is dropped rather than read aloud.
@@ -107,6 +108,27 @@ async function runHelperCall<T>(
   }
 }
 
+function capStringList(raw: unknown, maxItems: number, maxChars: number): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is string => typeof x === "string")
+    .map((s) => s.replace(/\s+/g, " ").trim().slice(0, maxChars))
+    .filter(Boolean)
+    .slice(0, maxItems);
+}
+
+function normalizeSelectedApproach(raw: unknown): AlternativeApproach {
+  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const cap = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  return {
+    name: cap(o.name, 120) || "Selected Approach",
+    intuition: cap(o.intuition, 500),
+    timeComplexity: cap(o.timeComplexity, 80),
+    spaceComplexity: cap(o.spaceComplexity, 80),
+    tradeoff: cap(o.tradeoff, 400),
+  };
+}
+
 export async function helperHint(
   body: any,
   llm: Llm,
@@ -116,13 +138,7 @@ export async function helperHint(
   // Keep start of code (slice from 0) so 1-based targetLine numbers stay aligned.
   const code = typeof body?.code === "string" ? body.code.slice(0, MAX_CODE_CHARS) : "";
   const error = typeof body?.error === "string" ? body.error.trim().slice(0, MAX_ERROR_CHARS) : "";
-  const pseudocode = Array.isArray(body?.pseudocode)
-    ? body.pseudocode
-        .filter((x: unknown): x is string => typeof x === "string")
-        .map((s: string) => s.trim().slice(0, MAX_PSEUDOCODE_ITEM_CHARS))
-        .filter(Boolean)
-        .slice(0, MAX_PSEUDOCODE_ITEMS)
-    : [];
+  const pseudocode = capStringList(body?.pseudocode, MAX_PSEUDOCODE_ITEMS, MAX_PSEUDOCODE_ITEM_CHARS);
   const history = typeof body?.history === "string" ? body.history.slice(-MAX_HISTORY_CHARS).trim() : "";
   const question = typeof body?.question === "string" ? body.question.trim().slice(0, MAX_QUESTION_CHARS) : "";
 
@@ -168,6 +184,37 @@ export async function helperAlternatives(
       return {
         message: spokenOnly(rawMsg, "Have you thought of any other approaches?"),
         approaches: normalizeApproaches(parsed.approaches),
+      };
+    },
+    onSpeak,
+  );
+}
+
+export async function helperExplainApproach(
+  body: any,
+  llm: Llm,
+  onSpeak?: (text: string) => void,
+): Promise<{ status: number; data: any; cost?: Cost }> {
+  const ctx = parseContext(body);
+  const approach = normalizeSelectedApproach(body?.selectedApproach);
+  const code = typeof body?.code === "string" ? body.code.slice(0, MAX_CODE_CHARS) : "";
+  const pseudocode = capStringList(body?.pseudocode, MAX_PSEUDOCODE_ITEMS, MAX_PSEUDOCODE_ITEM_CHARS);
+  const history = typeof body?.history === "string" ? body.history.slice(-MAX_HISTORY_CHARS).trim() : "";
+  const question = typeof body?.question === "string" ? body.question.trim().slice(0, MAX_QUESTION_CHARS) : "";
+
+  return runHelperCall(
+    llm,
+    {
+      system: helperPersona(ctx),
+      prompt: helperPrompts.explainApproach({ approach, code, pseudocode, history, question }),
+      schema: HELPER_SCHEMAS.explainApproach,
+    },
+    (parsed) => {
+      const rawMsg = typeof parsed.message === "string" ? parsed.message.trim() : "";
+      const steps = capStringList(parsed.steps, MAX_EXPLAIN_STEPS, MAX_PSEUDOCODE_ITEM_CHARS);
+      return {
+        message: spokenOnly(rawMsg, approach.intuition || `Here is how ${approach.name} works.`),
+        steps,
       };
     },
     onSpeak,

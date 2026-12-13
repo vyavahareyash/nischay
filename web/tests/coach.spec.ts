@@ -3,7 +3,7 @@ import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../li
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
-import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, createSession, greetingCard, initialState, micLabel, stageOf, type SavedSession } from "../lib/session";
+import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, createSession, formatApproachesSpeech, greetingCard, initialState, matchApproach, micLabel, stageOf, type SavedSession } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -2397,10 +2397,12 @@ test("web demo code phase: demo error box feeds code_hint, inserts comment in Mo
   await expect(altCard).toContainText("Predictable memory without hash collisions.");
   await expect(altCard.getByRole("button", { name: "Listen" })).toBeVisible();
   await altCard.getByRole("button", { name: "Listen" }).click();
-  await expect.poll(() => spoken).toEqual([
-    "Check whether the complement is already in the map before returning.",
-    "Have you thought of any other approaches? Sorting with two pointers trades extra time for less hashing.",
-  ]);
+  await expect.poll(() => spoken.length).toBeGreaterThanOrEqual(2);
+  expect(spoken[0]).toBe("Check whether the complement is already in the map before returning.");
+  const altSpoken = spoken.slice(1).join(" ");
+  expect(altSpoken).toContain("Have you thought of any other approaches? Sorting with two pointers trades extra time for less hashing.");
+  expect(altSpoken).toContain("Approach 1: Sort + Two Pointers.");
+  expect(altSpoken).toContain("Approach 2: Brute Force.");
 
   const altReq = sent.find((b) => b.step === "alternatives");
   expect(altReq.code).toContain("# Hint: Verify complement index differs from current index");
@@ -2574,4 +2576,185 @@ test("code phase hear(): native-script alternative-approach phrases route to alt
   await speak(page, "दूसरी लाइन में error क्यों आ रहा है?");
   await expect.poll(() => steps.length).toBe(phrases.length + 1);
   expect(steps.at(-1)?.step).toBe("code_hint");
+});
+
+test("formatApproachesSpeech & matchApproach: formats spoken approaches and matches by number or name", () => {
+  const approaches = [
+    { name: "Brute Force Pair Search", intuition: "Check every pair.", timeComplexity: "O(n^2)", spaceComplexity: "O(1)", tradeoff: "Simple." },
+    { name: "Sort and Two Pointers", intuition: "Sort pairs and scan inward.", timeComplexity: "O(n log n)", spaceComplexity: "O(n)", tradeoff: "No hash." },
+  ];
+  const speech = formatApproachesSpeech(approaches);
+  expect(speech).toContain("Approach 1: Brute Force Pair Search.");
+  expect(speech).toContain("O of n squared");
+  expect(speech).toContain("Approach 2: Sort and Two Pointers.");
+  expect(speech).toContain("O of n log n");
+  expect(speech).toContain("Say an approach number or name");
+
+  expect(matchApproach("2", approaches)?.name).toBe("Sort and Two Pointers");
+  expect(matchApproach("approach 1 please", approaches)?.name).toBe("Brute Force Pair Search");
+  expect(matchApproach("explain the second approach", approaches)?.name).toBe("Sort and Two Pointers");
+  expect(matchApproach("first one", approaches)?.name).toBe("Brute Force Pair Search");
+  expect(matchApproach("explain two pointers", approaches)?.name).toBe("Sort and Two Pointers");
+  expect(matchApproach("brute force samjhao", approaches)?.name).toBe("Brute Force Pair Search");
+  expect(matchApproach("approach 5", approaches)).toBeNull();
+  expect(matchApproach("why is my loop throwing index error", approaches)).toBeNull();
+  expect(matchApproach("give me another approach", approaches)).toBeNull();
+});
+
+test("code phase: alternatives speaks suggested approaches in chunks <= 800 chars and voice selects approach by number or name", async ({ page }) => {
+  await fakeMic(page);
+  const spoken = await recordSpeaks(page, 3000);
+  const requests: Array<{ step: string; selectedApproach?: { name: string }; question?: string }> = [];
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+    localStorage.setItem("nischay.handsFree", "true");
+  });
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [{ who: "nischay", text: "Ready to code." }],
+              phase: "code",
+              language: "english",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    requests.push({ step: body.step, selectedApproach: body.selectedApproach, question: body.question });
+    if (body.step === "alternatives") {
+      return route.fulfill({
+        json: {
+          message: "Have you thought of any other approaches?",
+          approaches: [
+            {
+              name: "Brute Force Pair Search",
+              intuition: "Use nested loops to check every pair of elements in the array to see if they sum up to the target value without allocating extra memory.",
+              timeComplexity: "O(n^2)",
+              spaceComplexity: "O(1)",
+              tradeoff: "Simple but slow on large arrays.",
+            },
+            {
+              name: "Sort and Two Pointers",
+              intuition: "Keep original indices, sort pairs by value, and move two pointers inward from both ends until you find the target sum.",
+              timeComplexity: "O(n log n)",
+              spaceComplexity: "O(n)",
+              tradeoff: "Avoids hash tables.",
+            },
+            {
+              name: "Binary Search Complement",
+              intuition: "After sorting value-index pairs, binary search for target minus the current value in the remaining right subarray.",
+              timeComplexity: "O(n log n)",
+              spaceComplexity: "O(n)",
+              tradeoff: "Useful practice for binary search patterns.",
+            },
+          ],
+        },
+      });
+    }
+    if (body.step === "explain_approach") {
+      return route.fulfill({
+        json: {
+          message: `Here is how ${body.selectedApproach.name} works step by step.`,
+          steps: ["Step one of approach", "Step two of approach"],
+        },
+      });
+    }
+    return route.fulfill({ json: { message: "Hint" } });
+  });
+
+  await page.goto("/coding");
+  await page.getByRole("button", { name: "Other approaches" }).click();
+
+  const altCard = page.locator(".card.nischay", { hasText: "Have you thought of any other approaches?" });
+  await expect(altCard).toBeVisible();
+  await expect(altCard.locator(".approach-name").first()).toContainText("1.");
+  await expect(altCard.locator(".approach-name").nth(1)).toContainText("2.");
+
+  // Auto-TTS speaks both the intro message and the suggested approaches, keeping each /api/speak chunk <= 800 chars
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBeGreaterThanOrEqual(2);
+  const combined = spoken.map((s) => s.text).join(" ");
+  expect(combined).toContain("Have you thought of any other approaches?");
+  expect(combined).toContain("Approach 1: Brute Force Pair Search.");
+  expect(combined).toContain("Approach 2: Sort and Two Pointers.");
+  expect(combined).toContain("Approach 3: Binary Search Complement.");
+  for (const s of spoken) expect(s.text.length).toBeLessThanOrEqual(800);
+
+  // Say approach number -> routes to explain_approach with Approach 2
+  await speak(page, "2");
+  await expect(page.locator(".card.nischay", { hasText: "Here is how Sort and Two Pointers works step by step." })).toBeVisible();
+  expect(requests.at(-1)).toMatchObject({
+    step: "explain_approach",
+    selectedApproach: { name: "Sort and Two Pointers" },
+  });
+
+  // Say approach name -> routes to explain_approach with Approach 1
+  await speak(page, "explain brute force");
+  await expect(page.locator(".card.nischay", { hasText: "Here is how Brute Force Pair Search works step by step." })).toBeVisible();
+  expect(requests.at(-1)).toMatchObject({
+    step: "explain_approach",
+    selectedApproach: { name: "Brute Force Pair Search" },
+  });
+
+  // Explicit request for another approach still calls alternatives
+  await speak(page, "give me another approach");
+  await expect.poll(() => requests.filter((r) => r.step === "alternatives").length).toBe(2);
+});
+
+test("code phase: hydrated session restores lastApproaches so voice number selection works after reload", async ({ page }) => {
+  await fakeMic(page);
+  const requests: Array<Record<string, unknown>> = [];
+  const saved: SavedSession = {
+    cards: [
+      {
+        who: "nischay",
+        title: "Other approaches",
+        text: "Have you thought of any other approaches?",
+        approaches: [
+          { name: "Hash Set", intuition: "Track seen values.", timeComplexity: "O(n)", spaceComplexity: "O(n)", tradeoff: "Uses extra memory." },
+          { name: "Two Pointers", intuition: "Sort and scan.", timeComplexity: "O(n log n)", spaceComplexity: "O(1)", tradeoff: "Mutates order." },
+        ],
+        speakable: true,
+      },
+    ],
+    phase: "code",
+    language: "english",
+    script: "native",
+    turns: [],
+    questionsAsked: 0,
+    hintsGiven: 0,
+    attempts: 0,
+    understood: null,
+    acceptedPrompted: true,
+  };
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { persisted: true, session: saved } })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    return route.fulfill({ json: { message: "Hash Set explained.", steps: ["Create set", "Check complement"] } });
+  });
+  await page.goto("/coding");
+  await expect(page.getByText("1. Hash Set")).toBeVisible();
+  await speak(page, "1");
+  await expect(page.getByText("Hash Set explained.")).toBeVisible();
+  expect(requests.at(-1)).toMatchObject({
+    step: "explain_approach",
+    selectedApproach: { name: "Hash Set" },
+  });
 });

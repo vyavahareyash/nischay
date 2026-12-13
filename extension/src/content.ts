@@ -262,10 +262,10 @@ function cardEl(c: Card, s: State) {
   }
   if (c.approaches?.length) {
     const ul = Object.assign(document.createElement("ul"), { className: "approaches" });
-    for (const a of c.approaches) {
+    c.approaches.forEach((a, i) => {
       const li = Object.assign(document.createElement("li"), { className: "approach" });
       const head = Object.assign(document.createElement("div"), { className: "approach-head" });
-      head.append(Object.assign(document.createElement("strong"), { className: "approach-name", textContent: a.name }));
+      head.append(Object.assign(document.createElement("strong"), { className: "approach-name", textContent: `${i + 1}. ${a.name}` }));
       const badges = Object.assign(document.createElement("span"), { className: "approach-badges" });
       badges.append(
         Object.assign(document.createElement("span"), { className: "badge", textContent: `Time: ${a.timeComplexity}` }),
@@ -278,7 +278,7 @@ function cardEl(c: Card, s: State) {
         Object.assign(document.createElement("p"), { className: "approach-tradeoff", textContent: a.tradeoff }),
       );
       ul.append(li);
-    }
+    });
     el.append(ul);
   }
   if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));
