@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { INTERVIEWERS, ROLES, type Interviewer, type InterviewReport } from "@/lib/interview";
-import { LANGUAGES, isLanguage, type Language } from "@/lib/languages";
+import { LANGUAGES, isLanguage, type Language, type Script } from "@/lib/languages";
 import { addReport, loadProjects, savePitch, type SavedProject } from "@/lib/projects";
 import { bindSpaceKey, createSession, initialState, stageOf, type Session } from "@/lib/session";
 import CoachFeed, { Icon } from "../CoachFeed";
 import { useAccessCode } from "../AccessCode";
 
+const SETTINGS = "M20 7h-9M14 17H5M20 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM10 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z";
 const RESTART = "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
 const STAGES = ["Story", "Language", "Depth"];
 const NEW = "new";
@@ -21,6 +22,7 @@ export default function InterviewPage() {
   const access = useAccessCode();
   const [s, setS] = useState(initialState);
   const [ses, setSes] = useState<Session | null>(null);
+  const [settings, setSettings] = useState(false);
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [projectId, setProjectId] = useState(NEW);
   const [roleChoice, setRoleChoice] = useState<string>(ROLES[0]);
@@ -194,11 +196,43 @@ export default function InterviewPage() {
           </span>
           <span className="tools">
             <button onClick={newSession}>New session</button>
+            <button
+              className="icon"
+              aria-label="Settings"
+              aria-expanded={settings}
+              aria-controls="settings-row"
+              onClick={() => setSettings(!settings)}
+            >
+              <Icon d={SETTINGS} />
+            </button>
             <button className="icon" aria-label={s.ui.startOver} title={s.ui.startOver} onClick={startOver}>
               <Icon d={RESTART} />
             </button>
           </span>
         </header>
+        <div className="settings" id="settings-row" hidden={!settings}>
+          {s.language !== "english" && ( // English has no Script choice
+            <label className="switch">
+              <span>{s.ui.script}</span>
+              <select
+                aria-label={s.ui.script}
+                value={s.script}
+                onChange={(e) => {
+                  ses.setScript(e.target.value as Script); // saves the choice; it restarts like the coding page does
+                  startOver(); // the page's restart, so a Pitch saved this session isn't lost
+                }}
+              >
+                <option value="native">{s.ui.native}</option>
+                <option value="roman">{s.ui.roman}</option>
+              </select>
+            </label>
+          )}
+          <label className="switch">
+            <span>{s.ui.handsFree}</span>
+            <input type="checkbox" role="switch" checked={s.handsFree} onChange={(e) => ses.setHandsFree(e.target.checked)} />
+          </label>
+          {access.change}
+        </div>
         <ol className="stages">
           {STAGES.map((label, i) => {
             const at = stageOf(s.phase);
