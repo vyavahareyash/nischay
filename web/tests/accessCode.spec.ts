@@ -62,7 +62,7 @@ test("web: Change Access Code can be cancelled, keeping the old one", async ({ p
   await setupPage(page);
   await page.addInitScript(() => localStorage.setItem("nischay.accessCode", "good"));
   await codeServer(page);
-  await page.goto("/");
+  await page.goto("/coding");
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Change Access Code" }).click();
   await expect(page.getByLabel("Access Code")).toBeVisible();
@@ -79,7 +79,7 @@ test("web: coding page sends the saved code when it resumes the session", async 
     resumeCode = route.request().headers()["x-nischay-code"];
     return route.fulfill({ json: { session: null } });
   });
-  await page.goto("/");
+  await page.goto("/coding");
   await page.getByLabel("Access Code").fill("good");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByLabel("Access Code")).toBeHidden();

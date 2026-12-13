@@ -71,7 +71,7 @@ cp .env.example .env    # add your Gemini key
 docker compose up --build
 ```
 
-A standalone demo runs at `localhost:3000` with the same coaching flow on Two Sum. Setup without Docker, environment variables, tests and the architecture docs are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+A standalone demo runs at `localhost:3000`: the landing page links to coding practice on Two Sum (`/coding`, the same coaching flow) and the project interview (`/interview`). Setup without Docker, environment variables, tests and the architecture docs are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 <img src=".github/divider-en.svg" width="100%" alt="">
 
