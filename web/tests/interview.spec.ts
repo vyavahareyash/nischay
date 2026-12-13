@@ -247,6 +247,24 @@ test.describe("interview page", () => {
     await fakeMic(page);
   });
 
+  test("Settings: Hands-free and Script, as on the coding page; a Script change restarts the interview", async ({ page }) => {
+    const sent = await mockInterview(page);
+    await setup(page);
+    await page.getByRole("button", { name: "Settings" }).click();
+    const handsFree = page.getByRole("switch", { name: "Hands-free" });
+    await handsFree.check();
+    expect(await page.evaluate(() => localStorage.getItem("nischay.handsFree"))).toBe("true");
+    await handsFree.uncheck(); // hold-to-talk for the turn below
+
+    await page.getByLabel("Script").selectOption("native");
+    expect(await page.evaluate(() => localStorage.getItem("nischay.script"))).toBe("native");
+    await expect(page.getByLabel("Script")).toHaveValue("native");
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur()); // Space in a select doesn't reach the mic
+    await speak(page, "maine ek app banaya");
+    await expect.poll(() => sent.length).toBeGreaterThan(0);
+    expect(sent[0]).toMatchObject({ mode: "interview", role: "Backend", script: "native" });
+  });
+
   test("full interview: Story → Pitch say-back → 4 Depth questions → report", async ({ page }) => {
     const sent = await mockInterview(page);
     await toFirstQuestion(page);
@@ -296,7 +314,7 @@ test.describe("interview page", () => {
     await expect(page.getByText("Say it like this", { exact: true })).toBeVisible();
     await speak(page, "I used Postgres because of transactions");
     await expect.poll(() => sent.filter((b) => b.step === "ask").length).toBe(2); // the second question is on its way
-    await page.locator("button.icon").click();
+    await page.getByRole("button", { name: "Start over" }).click();
     await page.waitForTimeout(2000);
     await expect(page.getByText("Question 2?")).toHaveCount(0);
     // the Pitch was already saved, so the new session starts at the Model Explanation: no understand call
