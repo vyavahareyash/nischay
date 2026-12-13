@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { sanitizeEditorHint } from "@/lib/helperPrompts";
 import { problem } from "@/lib/problem";
 import { LANGUAGES, type Language, type Script } from "@/lib/languages";
 import { bindSpaceKey, createSession, initialState, stageOf, type Session } from "@/lib/session";
@@ -21,13 +22,32 @@ export default function Home() {
   const [settings, setSettings] = useState(false);
   const [dark, setDark] = useState(false);
   const [code, setCode] = useState(problem.starter);
+  const [demoError, setDemoError] = useState("");
+  const codeRef = useRef(problem.starter);
+  const demoErrorRef = useRef("");
 
   useEffect(() => {
     const ses = createSession({
       api: access.api,
       problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
-      writePseudocode: (steps) =>
-        setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
+      writePseudocode: (steps) => {
+        const next = `${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`;
+        codeRef.current = next;
+        setCode(next);
+      },
+      readCodeContext: async () => ({ code: codeRef.current, error: demoErrorRef.current }),
+      insertCodeHint: (hint, targetLine) => {
+        const clean = sanitizeEditorHint(hint);
+        if (!clean) return;
+        const lines = codeRef.current.split("\n");
+        const n = targetLine == null ? NaN : Number(targetLine);
+        const lineNum = Number.isInteger(n) && n >= 1 && n <= lines.length ? n : 1;
+        const indent = (lines[lineNum - 1]?.match(/^[ \t]*/) || [""])[0];
+        lines.splice(lineNum - 1, 0, `${indent}# Hint: ${clean}`);
+        const next = lines.join("\n");
+        codeRef.current = next;
+        setCode(next);
+      },
       onChange: setS,
     });
     session.current = ses;
@@ -48,9 +68,15 @@ export default function Home() {
     return () => m.removeEventListener("change", follow);
   }, []);
 
+  const resetEditor = () => {
+    codeRef.current = problem.starter;
+    setCode(problem.starter);
+    demoErrorRef.current = "";
+    setDemoError("");
+  };
   const restart = () => {
     session.current?.restart();
-    setCode(problem.starter);
+    resetEditor();
   };
   const mark = LANGUAGES[s.language].mark;
 
@@ -68,17 +94,37 @@ export default function Home() {
       </section>
 
       <section className="panel editor">
-        <Editor
-          height="100%"
-          defaultLanguage="python"
-          value={code}
-          onChange={(v) => setCode(v ?? "")}
-          theme={dark ? "graphite-dark" : "light"}
-          beforeMount={(monaco) =>
-            monaco.editor.defineTheme("graphite-dark", { base: "vs-dark", inherit: true, rules: [], colors: { "editor.background": "#19191b" } })
-          }
-          options={{ minimap: { enabled: false }, fontSize: 13, wordWrap: "on" }}
-        />
+        <div className="editor-wrap">
+          <Editor
+            height="100%"
+            defaultLanguage="python"
+            value={code}
+            onChange={(v) => {
+              const next = v ?? "";
+              codeRef.current = next;
+              setCode(next);
+            }}
+            theme={dark ? "graphite-dark" : "light"}
+            beforeMount={(monaco) =>
+              monaco.editor.defineTheme("graphite-dark", { base: "vs-dark", inherit: true, rules: [], colors: { "editor.background": "#19191b" } })
+            }
+            options={{ minimap: { enabled: false }, fontSize: 13, wordWrap: "on" }}
+          />
+        </div>
+        {s.phase === "code" && (
+          <div className="demo-error">
+            <label htmlFor="demo-error">Run error / test output (for demo)</label>
+            <textarea
+              id="demo-error"
+              placeholder="Paste a traceback or test failure…"
+              value={demoError}
+              onChange={(e) => {
+                demoErrorRef.current = e.target.value;
+                setDemoError(e.target.value);
+              }}
+            />
+          </div>
+        )}
       </section>
 
       <section className="panel coach">
@@ -93,7 +139,7 @@ export default function Home() {
               value={s.language}
               onChange={(e) => {
                 session.current?.setLanguage(e.target.value as Language);
-                setCode(problem.starter);
+                resetEditor();
               }}
             >
               {Object.entries(LANGUAGES).map(([k, l]) => (
@@ -127,7 +173,7 @@ export default function Home() {
                 value={s.script}
                 onChange={(e) => {
                   session.current?.setScript(e.target.value as Script);
-                  setCode(problem.starter);
+                  resetEditor();
                 }}
               >
                 <option value="native">{s.ui.native}</option>

@@ -70,6 +70,10 @@ export const UI_EN = {
   tryAgain: "Let's try that again.",
   gapFallback: "Almost there. One important step is still missing. Can you walk me through the whole approach again?",
   shareProblem: "What problem are you encountering? Please share the problem statement first so I can help.",
+  skipToCode: "Skip to coding",
+  otherApproaches: "Other approaches",
+  alternativesTitle: "Other approaches",
+  codeHintFailed: "Couldn't add the hint to the code editor, so it's only shown here.",
 };
 export type Ui = typeof UI_EN;
 
@@ -108,6 +112,10 @@ const UI_HINGLISH_ROMAN: Ui = {
   tryAgain: "Theek hai, phir se try karte hain.",
   gapFallback: "Lagbhag ho gaya. Ek zaroori step abhi baaki hai. Poora approach ek baar phir samjhaoge?",
   shareProblem: "Tum kaunsa problem solve kar rahe ho? Pehle problem statement batao, phir main help karunga.",
+  skipToCode: "Coding shuru karo",
+  otherApproaches: "Doosre approaches",
+  alternativesTitle: "Doosre approaches",
+  codeHintFailed: "Code editor mein hint nahi jud paaya, isliye yahin dikha raha hoon.",
 };
 
 const UI_HINGLISH: Ui = {
@@ -145,6 +153,10 @@ const UI_HINGLISH: Ui = {
   script: "Script",
   native: "हिंदी",
   roman: "Roman",
+  skipToCode: "Coding शुरू करो",
+  otherApproaches: "दूसरे approaches",
+  alternativesTitle: "दूसरे approaches",
+  codeHintFailed: "Code editor में hint नहीं जुड़ पाया, इसलिए यहीं दिखा रहा हूँ.",
 };
 
 const UI_MARATHI: Ui = {
@@ -182,6 +194,10 @@ const UI_MARATHI: Ui = {
   tryAgain: "ठीक आहे, पुन्हा try करूया.",
   gapFallback: "जवळपास झालं. एक महत्त्वाचा step अजून राहिला आहे. पूर्ण approach पुन्हा एकदा सांगाल का?",
   shareProblem: "तुम्ही कोणता problem सोडवत आहात? आधी problem statement सांगा, मग मी मदत करतो.",
+  skipToCode: "Coding सुरू करा",
+  otherApproaches: "इतर approaches",
+  alternativesTitle: "इतर approaches",
+  codeHintFailed: "Code editor मध्ये hint जोडता आला नाही, म्हणून इथेच दाखवत आहे.",
 };
 
 const UI_TAMIL: Ui = {
@@ -219,6 +235,10 @@ const UI_TAMIL: Ui = {
   tryAgain: "சரி, மறுபடி try பண்ணலாம்.",
   gapFallback: "கிட்டத்தட்ட வந்துட்டீங்க. ஒரு முக்கியமான step இன்னும் விடுபட்டிருக்கு. முழு approach-ஐ மறுபடி சொல்ல முடியுமா?",
   shareProblem: "நீங்கள் எந்த problem solve பண்றீங்க? முதல்ல problem statement சொல்லுங்கள், அப்புறம் நான் உதவி பண்றேன்.",
+  skipToCode: "Coding தொடங்குங்கள்",
+  otherApproaches: "மற்ற approaches",
+  alternativesTitle: "மற்ற approaches",
+  codeHintFailed: "Code editor-ல hint சேர்க்க முடியல, அதனால இங்க மட்டும் காட்டுறேன்.",
 };
 
 const UI_TELUGU: Ui = {
@@ -256,6 +276,10 @@ const UI_TELUGU: Ui = {
   tryAgain: "సరే, మళ్ళీ try చేద్దాం.",
   gapFallback: "దాదాపు వచ్చేసింది. ఒక ముఖ్యమైన step ఇంకా మిగిలి ఉంది. మొత్తం approach మళ్ళీ ఒకసారి చెప్పగలరా?",
   shareProblem: "మీరు ఏ problem solve చేస్తున్నారు? ముందు problem statement చెప్పండి, తర్వాత నేను సహాయం చేస్తాను.",
+  skipToCode: "Coding మొదలుపెట్టండి",
+  otherApproaches: "ఇతర approaches",
+  alternativesTitle: "ఇతర approaches",
+  codeHintFailed: "Code editor లో hint జోడించలేకపోయాను, అందుకే ఇక్కడ మాత్రమే చూపిస్తున్నాను.",
 };
 
 const UI_KANNADA: Ui = {
@@ -293,6 +317,10 @@ const UI_KANNADA: Ui = {
   tryAgain: "ಸರಿ, ಮತ್ತೆ try ಮಾಡೋಣ.",
   gapFallback: "ಬಹುತೇಕ ಆಯ್ತು. ಒಂದು ಮುಖ್ಯ step ಇನ್ನೂ ಬಾಕಿ ಇದೆ. ಪೂರ್ತಿ approach ಮತ್ತೊಮ್ಮೆ ಹೇಳ್ತೀರಾ?",
   shareProblem: "ನೀವು ಯಾವ problem solve ಮಾಡ್ತಿದ್ದೀರಿ? ಮೊದಲು problem statement ಹೇಳಿ, ಆಮೇಲೆ ನಾನು ಸಹಾಯ ಮಾಡ್ತೀನಿ.",
+  skipToCode: "Coding ಶುರು ಮಾಡಿ",
+  otherApproaches: "ಬೇರೆ approaches",
+  alternativesTitle: "ಬೇರೆ approaches",
+  codeHintFailed: "Code editor ನಲ್ಲಿ hint ಸೇರಿಸಲು ಆಗಲಿಲ್ಲ, ಅದಕ್ಕೆ ಇಲ್ಲಿ ಮಾತ್ರ ತೋರಿಸುತ್ತಿದ್ದೇನೆ.",
 };
 
 const UI_BENGALI: Ui = {
@@ -330,6 +358,10 @@ const UI_BENGALI: Ui = {
   tryAgain: "ঠিক আছে, আবার try করি।",
   gapFallback: "প্রায় হয়ে গেছে। একটা জরুরি step এখনও বাকি আছে। পুরো approach আরেকবার বলবে?",
   shareProblem: "তুমি কোন problem solve করছ? আগে problem statement বলো, তারপর আমি সাহায্য করব।",
+  skipToCode: "Coding শুরু করো",
+  otherApproaches: "অন্য approaches",
+  alternativesTitle: "অন্য approaches",
+  codeHintFailed: "Code editor-এ hint যোগ করা যায়নি, তাই শুধু এখানেই দেখাচ্ছি।",
 };
 
 export type Script = "native" | "roman";
@@ -384,6 +416,10 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
     tryAgain: "Theek aahe, punha try karuya.",
     gapFallback: "Javalpas jhala. Ek mahattvacha step ajun rahila aahe. Purn approach punha ekda sangal ka?",
     shareProblem: "Tumhi konta problem sodvat aahat? Aadhi problem statement sanga, mag mi madat karto.",
+    skipToCode: "Coding suru kara",
+    otherApproaches: "Itar approaches",
+    alternativesTitle: "Itar approaches",
+    codeHintFailed: "Code editor madhye hint jodta aala nahi, mhanun ithech dakhvat aahe.",
   },
   tamil: {
     greeting: "Problem purindhatha? Ungal approach sollungal, nanbanidam solvadhu pola. Tamil, English, mix - ellam sari thaan.",
@@ -420,6 +456,10 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
     tryAgain: "Sari, marubadi try pannalaam.",
     gapFallback: "Kittathatta vandhuteenga. Oru mukkiyamaana step innum vidupattirukku. Muzhu approach-ai marubadi solla mudiyuma?",
     shareProblem: "Neengal endha problem solve panreenga? Mudhalla problem statement sollungal, apuram naan udhavi panren.",
+    skipToCode: "Coding thodangungal",
+    otherApproaches: "Matra approaches",
+    alternativesTitle: "Matra approaches",
+    codeHintFailed: "Code editor-la hint serkka mudiyala, adhanaala inga mattum kaatturen.",
   },
   telugu: {
     greeting: "Problem artham aindaa? Mee approach cheppandi, snehithudiki cheppinattu. Telugu, English, mix - anni okay.",
@@ -456,6 +496,10 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
     tryAgain: "Sare, malli try cheddaam.",
     gapFallback: "Daadaapu vachchesindi. Oka mukhyamaina step inka migili undi. Mottam approach malli okasaari cheppagalaraa?",
     shareProblem: "Meeru ye problem solve chestunnaaru? Mundu problem statement cheppandi, tarvata nenu sahaayam chestaanu.",
+    skipToCode: "Coding modalupettandi",
+    otherApproaches: "Itara approaches",
+    alternativesTitle: "Itara approaches",
+    codeHintFailed: "Code editor lo hint jodincha lekapoyanu, anduke ikkada matrame chupistunnanu.",
   },
   kannada: {
     greeting: "Problem artha aayitaa? Nimma approach heli, snehitanige helodante. Kannada, English, mix - ellaa aagutte.",
@@ -492,6 +536,10 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
     tryAgain: "Sari, matte try maadona.",
     gapFallback: "Bahuteka aayitu. Ondu mukhya step innu baaki ide. Purti approach mattomme helteeraa?",
     shareProblem: "Neevu yaava problem solve maadtiddeeri? Modalu problem statement heli, aamele naanu sahaaya maadteeni.",
+    skipToCode: "Coding shuru maadi",
+    otherApproaches: "Bere approaches",
+    alternativesTitle: "Bere approaches",
+    codeHintFailed: "Code editor nalli hint serisalu aagalilla, adakke illi maatra torisuttiddene.",
   },
   bengali: {
     greeting: "Problem bujhle? Tomar approach bolo, jemon bondhuke bolte. Bengali, English, mix - sob cholbe.",
@@ -528,6 +576,10 @@ const UI_ROMAN: Partial<Record<Language, Ui>> = {
     tryAgain: "Thik ache, abar try kori.",
     gapFallback: "Prai hoye geche. Ekta joruri step ekhono baki ache. Puro approach arekbar bolbe?",
     shareProblem: "Tumi kon problem solve korchho? Age problem statement bolo, tarpor ami sahajyo korbo.",
+    skipToCode: "Coding shuru koro",
+    otherApproaches: "Onno approaches",
+    alternativesTitle: "Onno approaches",
+    codeHintFailed: "Code editor-e hint jog kora jayni, tai shudhu ekhanei dekhaachhi.",
   },
 };
 export const uiFor = (l: Language, s: Script = DEFAULT_SCRIPT): Ui => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;

@@ -539,6 +539,78 @@ test("session hydration restores language/script/problem, guards active turns & 
     expect(ses3.state.cards).toHaveLength(1);
     ses2.dispose();
     ses3.dispose();
+
+    // Hydrating "code" (and legacy "done") restores codeTurns, speakable/approaches cards, and acceptedPrompted
+    let altCalls = 0;
+    let lastHintHistory = "";
+    const codeSavedDoc: SavedSession = {
+      problem: { title: "Two Sum", statement: "Given nums" },
+      cards: [
+        { who: "nischay", title: "Problem: Two Sum", text: "Greeting" },
+        {
+          who: "nischay",
+          title: "Other approaches",
+          text: "Have you thought of any other approaches?",
+          speakable: true,
+          approaches: [
+            {
+              name: "Two pointers",
+              intuition: "Sort pairs and use two pointers.",
+              timeComplexity: "O(n log n)",
+              spaceComplexity: "O(n)",
+              tradeoff: "Avoids hashing.",
+            },
+          ],
+        },
+      ],
+      phase: "done" as any,
+      language: "english",
+      script: "native",
+      turns: ["Student: hash map"],
+      questionsAsked: 0,
+      hintsGiven: 0,
+      attempts: 1,
+      understood: {
+        steps: [{ step: "hash map", said: true }],
+        move: "restate",
+        message: "Use a map?",
+        pseudocode: ["Create a map"],
+        interview: "I use a map.",
+      },
+      codeTurns: ["Student: why error?", "Nischay (hint): Check index bounds."],
+      acceptedPrompted: true,
+    } as SavedSession;
+
+    const sesCode = createSession({
+      api: {
+        coach: async (body: any) => {
+          if (body.step === "alternatives") altCalls++;
+          if (body.step === "code_hint") lastHintHistory = body.history ?? "";
+          return {
+            ok: true,
+            status: 200,
+            data: { message: "Check the loop end.", editorHint: "Check loop bound", targetLine: 2 },
+          };
+        },
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({ ok: true, status: 200, session: codeSavedDoc }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums" }),
+      writePseudocode: () => {},
+      readCodeContext: async () => ({ code: "return []", error: "IndexError", accepted: true }),
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(sesCode.state.phase).toBe("code");
+    expect((sesCode.state.cards[1] as any).speakable).toBe(true);
+    expect((sesCode.state.cards[1] as any).approaches).toHaveLength(1);
+    await (sesCode as any).notifyCodeOutcome({ accepted: true });
+    expect(altCalls).toBe(0); // acceptedPrompted prevented duplicate alternatives prompt after reload
+    await (sesCode as any).askCodeHint();
+    expect(lastHintHistory).toContain("Student: why error?");
+    expect(lastHintHistory).toContain("Nischay (hint): Check index bounds.");
+    sesCode.dispose();
   } finally {
     (globalThis as any).window = origWindow;
     (globalThis as any).localStorage = origLocalStorage;
@@ -550,5 +622,111 @@ test("session hydration restores language/script/problem, guards active turns & 
     else (globalThis as any).MediaRecorder = origRecorder;
     if (origAudioContext === undefined) delete (globalThis as any).AudioContext;
     else (globalThis as any).AudioContext = origAudioContext;
+  }
+});
+
+test("/api/session persists and validates code phase, approaches, speakable, codeTurns, and acceptedPrompted", async () => {
+  const savedUri = process.env.MONGODB_URI;
+  const g = globalThis as typeof globalThis & { __nischayMongo?: unknown };
+  delete g.__nischayMongo;
+  const docs = new Map<string, Record<string, unknown>>();
+  const origConnect = MongoClient.prototype.connect;
+  (MongoClient.prototype as any).connect = async () => ({
+    db: () => ({
+      collection: () => ({
+        createIndex: async () => "ok",
+        updateOne: async (filter: { installId: string; problemKey: string }, update: { $set: Record<string, unknown>; $setOnInsert: Record<string, unknown> }) => {
+          const k = `${filter.installId}::${filter.problemKey}`;
+          const cur = docs.get(k) ?? { _id: "mongo-id", ...update.$setOnInsert };
+          docs.set(k, { ...cur, ...update.$set });
+          return { acknowledged: true };
+        },
+        findOne: async (filter: { installId: string; problemKey: string }, opts?: { projection?: Record<string, 0 | 1> }) => {
+          const doc = docs.get(`${filter.installId}::${filter.problemKey}`);
+          if (!doc) return null;
+          if (!opts?.projection) return doc;
+          const out: Record<string, unknown> = {};
+          for (const [k, v] of Object.entries(doc)) if (opts.projection[k] !== 0) out[k] = v;
+          return out;
+        },
+      }),
+    }),
+    close: async () => {},
+  });
+  process.env.MONGODB_URI = "mongodb://127.0.0.1:27017";
+  try {
+    // Rejects invalid speakable, approaches, codeTurns, acceptedPrompted
+    const bad = [
+      { problemKey: "two-sum", cards: [{ who: "nischay", text: "hi", speakable: "yes" }], phase: "code", language: "english", script: "native" },
+      { problemKey: "two-sum", cards: [{ who: "nischay", text: "hi", approaches: [{ name: 123 }] }], phase: "code", language: "english", script: "native" },
+      { problemKey: "two-sum", cards: [], phase: "code", language: "english", script: "native", codeTurns: [123] },
+      { problemKey: "two-sum", cards: [], phase: "code", language: "english", script: "native", acceptedPrompted: "true" },
+    ];
+    for (const body of bad) {
+      const r = await PUT(installReq("http://x/api/session", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
+      expect(r.status, JSON.stringify(body)).toBe(400);
+    }
+
+    const approach = {
+      name: "Sort + Two Pointers",
+      intuition: "Sort pairs and scan inwards.",
+      timeComplexity: "O(n log n)",
+      spaceComplexity: "O(n)",
+      tradeoff: "No hash table needed.",
+    };
+    const putRes = await PUT(
+      installReq("http://x/api/session", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          problemKey: "two-sum",
+          cards: [{ who: "nischay", title: "Other approaches", text: "Have you thought of any other approaches?", speakable: true, approaches: [approach] }],
+          phase: "code",
+          language: "english",
+          script: "native",
+          turns: ["Student: hash map"],
+          questionsAsked: 0,
+          hintsGiven: 0,
+          attempts: 1,
+          understood: null,
+          codeTurns: ["Student: why bug?", "Nischay (hint): Check bounds."],
+          acceptedPrompted: true,
+        }),
+      }),
+    );
+    expect(putRes.status).toBe(200);
+
+    const getRes = await GET(installReq("http://x/api/session?problemKey=two-sum"));
+    expect(getRes.status).toBe(200);
+    const { session } = await getRes.json();
+    expect(session.phase).toBe("code");
+    expect(session.cards[0].speakable).toBe(true);
+    expect(session.cards[0].approaches).toEqual([approach]);
+    expect(session.codeTurns).toEqual(["Student: why bug?", "Nischay (hint): Check bounds."]);
+    expect(session.acceptedPrompted).toBe(true);
+
+    // Legacy "done" phase stored in DB normalizes to "code" on GET
+    docs.set("inst-1::legacy-prob", {
+      _id: "legacy-id",
+      installId: "inst-1",
+      problemKey: "legacy-prob",
+      cards: [{ who: "nischay", text: "done" }],
+      phase: "done",
+      language: "english",
+      script: "native",
+      turns: [],
+      questionsAsked: 0,
+      hintsGiven: 0,
+      attempts: 1,
+      understood: null,
+    });
+    const legacyGet = await GET(installReq("http://x/api/session?problemKey=legacy-prob"));
+    expect(legacyGet.status).toBe(200);
+    expect((await legacyGet.json()).session.phase).toBe("code");
+  } finally {
+    MongoClient.prototype.connect = origConnect;
+    delete g.__nischayMongo;
+    if (savedUri === undefined) delete process.env.MONGODB_URI;
+    else process.env.MONGODB_URI = savedUri;
   }
 });

@@ -2,6 +2,7 @@
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
 import type { Understanding } from "./coach";
+import type { AlternativeApproach } from "./helperPrompts";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, UI_EN, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { INTERVIEWERS, MAX_DRILL_QUESTIONS, buildReport, storyScore, type DrillResult, type Interviewer, type InterviewReport } from "./interview";
 import { problemKeyOf } from "./problem";
@@ -17,11 +18,13 @@ export type Card = {
   english?: boolean;
   extra?: { text: string; english: true };
   steps?: string[]; // the restated Pseudocode, shown as numbered lines before the Student confirms it
+  approaches?: AlternativeApproach[];
+  speakable?: boolean;
 };
-export type Phase = "explain" | "gap" | "confirm" | "repeat" | "drill" | "done";
+export type Phase = "explain" | "gap" | "confirm" | "repeat" | "code" | "drill" | "done";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
 // Interview mode: Story, Language, Depth (drill and done are both index 2).
-export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" || p === "drill" ? 2 : 0);
+export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "code" || p === "drill" || p === "done" ? 2 : 0);
 export type Problem = { title: string; statement: string };
 
 export type SavedSession = {
@@ -35,6 +38,8 @@ export type SavedSession = {
   hintsGiven: number;
   attempts: number;
   understood: Understanding | null;
+  codeTurns?: string[];
+  acceptedPrompted?: boolean;
 };
 
 export { problemKeyOf } from "./problem";
@@ -61,12 +66,13 @@ export type State = {
   handsFree: boolean; // silence ends the turn and listening resumes on its own (ADR 0012); off: hold-to-talk
   active: boolean; // Hands-free is running: the Pause button shows; off, the mic button starts it
   report: InterviewReport | null; // interview mode: set when the Depth stage ends
+  interview?: boolean; // interview mode: no Code stage, so no Skip to code
 };
 type Reply = { ok: boolean; status: number; data: any };
 
 // What both front ends show for a State, so the web demo and the extension panel can't drift apart.
 // run names the Session method the button calls.
-export type Action = { label: string; run: "accept" | "reject" | "askHint" };
+export type Action = { label: string; run: "accept" | "reject" | "askHint" | "askCodeHint" | "askAlternatives" | "skipToCode" };
 export const actionsOf = (s: State): Action[] =>
   s.busy
     ? []
@@ -77,9 +83,16 @@ export const actionsOf = (s: State): Action[] =>
         ]
       : s.phase === "gap"
         ? [{ label: s.ui.askHint, run: "askHint" }]
-        : [];
+        : s.phase === "repeat" && !s.interview
+          ? [{ label: s.ui.skipToCode, run: "skipToCode" }]
+          : s.phase === "code"
+            ? [
+                { label: s.ui.askHint, run: "askCodeHint" },
+                { label: s.ui.otherApproaches, run: "askAlternatives" },
+              ]
+            : [];
 export const micLabel = (s: State) =>
-  s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
+  s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree && s.phase !== "code" ? s.ui.tap : s.ui.hold;
 
 export type SessionResult = { ok: boolean; status: number; session?: SavedSession | null };
 
@@ -99,6 +112,8 @@ export type Host = {
   api: Api;
   problem(): Problem | undefined; // undefined: the server's demo Problem
   writePseudocode(steps: string[], title?: string, fromHydrate?: boolean): void;
+  readCodeContext?: () => Promise<{ code: string; error: string; accepted?: boolean }>;
+  insertCodeHint?: (hint: string, targetLine?: number | null) => void;
   onChange(state: State): void;
   // Interview mode (the Project Interview): every coach call carries the role and interviewer.
   // saved: the Project's confirmed English Pitch, so the session starts at the Pitch say-back.
@@ -330,6 +345,8 @@ export function createSession(host: Host) {
   let hintsGiven = 0; // for the whole Approach, like Gap Questions: the coach restates after MAX_HINTS
   let attempts = 0;
   let understood: Understanding | null = null;
+  let codeTurns: string[] = [];
+  let acceptedPrompted = false;
   // Interview mode, the Depth stage: the Pitch say-back score, the questions answered so far, and the open one.
   let storyVal = 0;
   let pitchScore = 0;
@@ -344,12 +361,13 @@ export function createSession(host: Host) {
     if (!sv) {
       // a new interview opens with the project prompt, not the coding greeting
       if (!host.interview) return s;
+      s = { ...s, interview: true };
       return { ...s, cards: [{ who: "nischay", text: "Tell me about a project you built: the problem, what you built, your part, and the result. Any language mix works.", english: true }] };
     }
     understood = { steps: [], move: "restate", message: "", pseudocode: [], interview: sv.pitch };
     storyVal = sv.storyScore;
     const card: Card = { who: "nischay", title: s.ui.interviewTitle, text: s.ui.nowYou, say: uiFor(s.language, "native").nowYou, extra: { text: sv.pitch, english: true } };
-    return { ...s, phase: "repeat", cards: [card] };
+    return { ...s, interview: true, phase: "repeat", cards: [card] };
   };
   state = seed(state);
   let mic: { stop(): void } | null = null;
@@ -387,7 +405,7 @@ export function createSession(host: Host) {
   const add = (c: Card) => {
     set({ cards: [...state.cards, c] });
     // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
-    if (!(state.handsFree && looping && c.who === "nischay")) return;
+    if (!(state.handsFree && (looping || c.speakable) && c.who === "nischay")) return;
     if (silenced) {
       silenced = false;
       early = [];
@@ -438,6 +456,8 @@ export function createSession(host: Host) {
     }
     if (turns.length === 0 && state.phase === "explain") {
       epoch++;
+      codeTurns = [];
+      acceptedPrompted = false;
       set({ cards: [greetingCard(state.ui, problem)] });
     } else {
       reset(state.language, false, p); // mid-session: the conversation was about another Problem
@@ -452,6 +472,7 @@ export function createSession(host: Host) {
     set({ handsFree: on });
     if (on) {
       unlock(); // the toggle is a tap: later replies can play
+      if (state.phase === "code") return;
       emptyRounds = 0;
       loop(true);
       resume();
@@ -481,7 +502,7 @@ export function createSession(host: Host) {
   function resume() {
     if (disposed || !looping || !state.handsFree || state.busy || state.speaking) return;
     // over or failed: the loop stops, so the mic button offers play, not pause
-    if (state.phase === "done" || state.cards.at(-1)?.who === "error") return loop(false);
+    if (state.phase === "code" || state.cards.at(-1)?.who === "error") return loop(false);
     record(true);
   }
 
@@ -588,7 +609,8 @@ export function createSession(host: Host) {
   }
 
   // ---- coaching
-  async function coach(body: { step: "understand" | "score" | "ask" | "answer"; transcript: string; [k: string]: unknown }) {
+  async function coach(body: { step: "understand" | "score" | "ask" | "answer" | "code_hint" | "alternatives"; [k: string]: unknown }, speakable = false, keepBusy = false) {
+    const myEpoch = epoch;
     set({ busy: true });
     early = [];
     silenced = false;
@@ -596,10 +618,11 @@ export function createSession(host: Host) {
     try {
       const r = await host.api.coach({ ...body, ...mode, problem, language: state.language, script: state.script }, (text) => {
         // also after Start over, a language change or an interrupt: the rest is dropped
-        if (!text || silenced || !(state.handsFree && looping)) return;
+        if (!text || silenced || disposed || myEpoch !== epoch || !(state.handsFree && (looping || speakable))) return;
         early.push(text);
         enqueue(text, state.language);
       });
+      if (disposed || myEpoch !== epoch) return null;
       if (r.status === 429) {
         add({ who: "nischay", ...line("busy") }); // our API is rate limited: a friendly line, not an error
         return null;
@@ -615,10 +638,10 @@ export function createSession(host: Host) {
     } catch (e) {
       if (early.length) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
       early = [];
-      add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
+      if (!disposed && myEpoch === epoch) add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
       return null;
     } finally {
-      set({ busy: false });
+      if (!keepBusy && !disposed && myEpoch === epoch) set({ busy: false });
     }
   }
 
@@ -638,6 +661,8 @@ export function createSession(host: Host) {
       hintsGiven,
       attempts,
       understood,
+      codeTurns: [...codeTurns],
+      acceptedPrompted,
     };
     pendingSaves.add(key);
     persistQueue = persistQueue
@@ -686,10 +711,13 @@ export function createSession(host: Host) {
           problem = saved.problem;
         }
         turns = Array.isArray(saved.turns) ? saved.turns : [];
+        codeTurns = Array.isArray(saved.codeTurns) ? saved.codeTurns : [];
+        acceptedPrompted = Boolean(saved.acceptedPrompted);
         questionsAsked = saved.questionsAsked ?? 0;
         hintsGiven = saved.hintsGiven ?? 0;
         attempts = saved.attempts ?? 0;
         understood = saved.understood ?? null;
+        const phase: Phase = (saved.phase as string) === "done" ? "code" : saved.phase;
         const language = isLanguage(saved.language) ? saved.language : state.language;
         script = isScript(saved.script) ? saved.script : script;
         try {
@@ -697,8 +725,8 @@ export function createSession(host: Host) {
           localStorage.setItem(SCRIPT_KEY, script);
         } catch {}
         const ui = uiFor(language, script);
-        set({ cards: saved.cards, phase: saved.phase, language, script, ui });
-        if ((saved.phase === "repeat" || saved.phase === "done") && understood?.pseudocode?.length) {
+        set({ cards: saved.cards, phase, language, script, ui });
+        if ((phase === "repeat" || phase === "code") && understood?.pseudocode?.length) {
           writePseudocode(understood.pseudocode, true);
         }
       })
@@ -818,6 +846,16 @@ export function createSession(host: Host) {
       add({ who: "nischay", ...line("done") });
       return persist();
     }
+    if (state.phase === "code") {
+      if (
+        /(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
+          text,
+        )
+      ) {
+        return runAlternatives(text);
+      }
+      return runCodeHint(text);
+    }
     if (state.phase === "drill") return drill(text);
     const e = epoch;
     const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
@@ -841,8 +879,94 @@ export function createSession(host: Host) {
       question = "";
       return ask();
     }
-    if (over) set({ phase: "done" });
+    if (over) {
+      set({ phase: "code" });
+      loop(false);
+    }
     persist();
+  }
+
+  async function runCodeHint(question: string) {
+    const myEpoch = epoch;
+    set({ busy: true });
+    try {
+      const ctx = (await host.readCodeContext?.().catch(() => null)) ?? { code: "", error: "" };
+      if (disposed || myEpoch !== epoch) return;
+      const data = await coach(
+        {
+          step: "code_hint",
+          transcript: turns.join("\n"),
+          heard: question,
+          code: ctx.code,
+          error: ctx.error,
+          pseudocode: understood?.pseudocode ?? [],
+          history: codeTurns.join("\n"),
+          question,
+        },
+        true,
+        true,
+      );
+      if (!data || disposed || myEpoch !== epoch) return;
+      const message = typeof data.message === "string" ? data.message.trim() : "";
+      const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
+      if (message) {
+        codeTurns.push(`Student: ${question}`, `Nischay (hint): ${message}`);
+        if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+        add({
+          who: "nischay",
+          title: state.ui.hintTitle,
+          text: display ?? message,
+          say: message,
+          speakable: true,
+        });
+      }
+      if (typeof data.editorHint === "string" && data.editorHint.trim()) {
+        host.insertCodeHint?.(data.editorHint.trim(), data.targetLine ?? null);
+      }
+      persist();
+    } finally {
+      if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
+    }
+  }
+
+  async function runAlternatives(heard?: string) {
+    const myEpoch = epoch;
+    set({ busy: true });
+    try {
+      const ctx = (await host.readCodeContext?.().catch(() => null)) ?? { code: "", error: "" };
+      if (disposed || myEpoch !== epoch) return false;
+      const approach = understood?.pseudocode?.length ? understood.pseudocode.join("\n") : turns.join("\n");
+      const data = await coach(
+        {
+          step: "alternatives",
+          code: ctx.code,
+          approach,
+          ...(heard && { heard }),
+        },
+        true,
+        true,
+      );
+      if (!data || disposed || myEpoch !== epoch) return false;
+      const message = typeof data.message === "string" ? data.message.trim() : "";
+      const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
+      const approaches = Array.isArray(data.approaches) ? data.approaches : [];
+      if (!message && approaches.length === 0) return false;
+      if (heard) codeTurns.push(`Student: ${heard}`);
+      if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
+      if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+      add({
+        who: "nischay",
+        title: state.ui.alternativesTitle,
+        text: display ?? message,
+        say: message,
+        approaches,
+        speakable: true,
+      });
+      persist();
+      return true;
+    } finally {
+      if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
+    }
   }
 
   // Depth stage: the interviewer's next question, aimed at what the earlier answers left weakest.
@@ -1085,6 +1209,8 @@ export function createSession(host: Host) {
     hintsGiven = 0;
     attempts = 0;
     understood = null;
+    codeTurns = [];
+    acceptedPrompted = false;
     storyVal = pitchScore = followUps = 0;
     results = [];
     answers = [];
@@ -1103,6 +1229,43 @@ export function createSession(host: Host) {
     hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
   }
 
+  function skipToCode() {
+    if (state.phase !== "repeat" || state.busy || host.interview) return;
+    stopLoop();
+    set({ phase: "code" });
+    persist();
+  }
+
+  async function askCodeHint(question?: string) {
+    if (state.phase !== "code" || state.busy) return;
+    unlock();
+    dropClip();
+    const q = question?.trim();
+    if (q) {
+      add({ who: "you", text: q });
+      await runCodeHint(q);
+    } else {
+      add({ who: "you", text: state.ui.askHint });
+      await runCodeHint(native().askHint);
+    }
+  }
+
+  async function askAlternatives() {
+    if (state.phase !== "code" || state.busy) return;
+    unlock();
+    dropClip();
+    add({ who: "you", text: state.ui.otherApproaches });
+    await runAlternatives(native().otherApproaches);
+  }
+
+  async function notifyCodeOutcome(outcome: { accepted?: boolean }) {
+    if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;
+    const myEpoch = epoch;
+    acceptedPrompted = true;
+    const ok = await runAlternatives();
+    if (!ok && !disposed && myEpoch === epoch) persist();
+  }
+
   if (host.autoHydrate !== false && !host.interview) hydrate(problem);
 
   return {
@@ -1114,6 +1277,16 @@ export function createSession(host: Host) {
     // While listening or thinking a press does nothing: silence ends the turn, and pauseHandsFree stops the loop.
     micDown: () => {
       unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
+      if (state.phase === "code") {
+        if (state.speaking) {
+          silenced = state.busy && early.length > 0;
+          hush();
+          if (state.busy) return;
+        }
+        if (mic || state.busy) return;
+        hush();
+        return record(false);
+      }
       if (state.handsFree) {
         if (!looping) {
           emptyRounds = 0;
@@ -1131,7 +1304,7 @@ export function createSession(host: Host) {
     pause: stopLoop, // the panel was minimised: Hands-free waits for the next press
     pauseHandsFree: pauseLoop, // the Pause button: a turn already sent is kept, its reply shown unspoken
     micUp: () => {
-      if (!state.handsFree) mic?.stop();
+      if (!state.handsFree || state.phase === "code") mic?.stop();
     },
     // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
     accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
@@ -1139,6 +1312,10 @@ export function createSession(host: Host) {
     reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${native().confirmNo}`), reject()),
     say,
     askHint,
+    skipToCode,
+    askCodeHint,
+    askAlternatives,
+    notifyCodeOutcome,
     setLanguage,
     setScript,
     setHandsFree,

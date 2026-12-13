@@ -3,7 +3,7 @@ import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../li
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
 import { needsDisplay } from "../lib/display";
-import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, greetingCard, initialState, micLabel } from "../lib/session";
+import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, createSession, greetingCard, initialState, micLabel, stageOf, type SavedSession } from "../lib/session";
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -1532,6 +1532,11 @@ test("actionsOf: Yes/No while confirming, the Hint button on a Gap Question, not
   expect(actionsOf({ ...s, phase: "gap" })).toEqual([{ label: s.ui.askHint, run: "askHint" }]);
   expect(actionsOf({ ...s, phase: "confirm", busy: true })).toEqual([]);
   expect(actionsOf({ ...s, phase: "explain" })).toEqual([]);
+  expect(actionsOf({ ...s, phase: "repeat" })).toEqual([{ label: s.ui.skipToCode, run: "skipToCode" }]);
+  expect(actionsOf({ ...s, phase: "code" })).toEqual([
+    { label: s.ui.askHint, run: "askCodeHint" },
+    { label: s.ui.otherApproaches, run: "askAlternatives" },
+  ]);
 });
 
 test("micLabel: listening, then speaking (Hands-free: tap to interrupt), then thinking, else tap or hold", () => {
@@ -1541,6 +1546,8 @@ test("micLabel: listening, then speaking (Hands-free: tap to interrupt), then th
   expect(micLabel({ ...s, handsFree: true, speaking: true, busy: true })).toBe("Tap to interrupt");
   expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
   expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
+  expect(micLabel({ ...s, phase: "code", handsFree: true })).toBe(s.ui.hold);
+  expect(micLabel({ ...s, phase: "code", handsFree: true, speaking: true, busy: true })).toBe("Tap to interrupt");
   expect(micLabel(s)).toBe(s.ui.hold);
 });
 
@@ -1699,4 +1706,872 @@ test("persists session across page reload and deletes on Start over", async ({ p
   await page.getByRole("button", { name: /Start over/i }).click();
   await expect.poll(() => deleted).toBe(true);
   await expect(page.locator(".card.nischay")).toHaveCount(1);
+});
+
+async function withSessionGlobals<T>(fn: () => Promise<T>): Promise<T> {
+  const origWindow = (globalThis as any).window;
+  const origLocalStorage = (globalThis as any).localStorage;
+  const origAudio = (globalThis as any).Audio;
+  const origSynth = (globalThis as any).speechSynthesis;
+  const origUtterance = (globalThis as any).SpeechSynthesisUtterance;
+  const store = new Map<string, string>();
+  (globalThis as any).window = {};
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => store.set(k, v),
+  };
+  (globalThis as any).Audio = class { src = ""; play = async () => {}; pause() {} };
+  (globalThis as any).SpeechSynthesisUtterance = class {
+    lang = "";
+    voice: unknown = null;
+    onend?: () => void;
+    onerror?: () => void;
+  };
+  (globalThis as any).speechSynthesis = {
+    cancel() {},
+    getVoices: () => [],
+    speak(u: { onend?: () => void }) {
+      queueMicrotask(() => u.onend?.());
+    },
+  };
+  try {
+    return await fn();
+  } finally {
+    (globalThis as any).window = origWindow;
+    (globalThis as any).localStorage = origLocalStorage;
+    (globalThis as any).Audio = origAudio;
+    (globalThis as any).speechSynthesis = origSynth;
+    (globalThis as any).SpeechSynthesisUtterance = origUtterance;
+  }
+}
+
+test("code phase: score >= 4 enters Code stage, keeps done text, stops hands-free loop, and shows code actions", { tag: "@timing" }, async ({ page }) => {
+  await fakeMic(page, "noise");
+  await mockCoach(page, [UNDERSTOOD]);
+  await recordTranscribes(page, "I use a hash map to look up complements in linear time");
+  await recordSpeaks(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+    localStorage.setItem("nischay.handsFree", "true");
+  });
+  await page.goto("/coding");
+  await page.locator(".mic").click();
+
+  await expect(page.getByText("Here's what I understood")).toBeVisible({ timeout: 5000 });
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await expect(page.getByText("Say it like this in an interview")).toBeVisible();
+
+  await expect(page.getByText("Score: 4/5")).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText(uiFor("english").done)).toBeVisible();
+  await expect(page.locator(".stages li[aria-current='step']")).toHaveText("Code");
+  await expect(page.getByRole("button", { name: "Give me a hint" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Other approaches" })).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: uiFor("english").pause })).toHaveCount(0);
+});
+
+test("Skip to coding in repeat phase enters Code stage immediately", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [UNDERSTOOD]);
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+  });
+  await page.goto("/coding");
+
+  await speak(page, "use a hash map");
+  await expect(page.getByText("Here's what I understood")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await expect(page.getByText("Say it like this in an interview")).toBeVisible();
+
+  await page.getByRole("button", { name: "Skip to coding" }).click();
+  await expect(page.locator(".stages li[aria-current='step']")).toHaveText("Code");
+  await expect(page.getByRole("button", { name: "Give me a hint" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Other approaches" })).toBeVisible();
+  expect(sent).toHaveLength(1);
+});
+
+test("code_hint: Give me a hint passes host code/error, sets speakable hint card, and triggers editor comment insertion", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [UNDERSTOOD]);
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (body.step === "code_hint") {
+      return route.fulfill({
+        json: {
+          message: "Check whether you insert before looking up the complement.",
+          editorHint: "Check complement before storing current index",
+          targetLine: 3,
+        },
+      });
+    }
+    return route.fulfill({ json: UNDERSTOOD });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+  });
+  await page.goto("/coding");
+
+  await speak(page, "use a hash map");
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await page.getByRole("button", { name: "Skip to coding" }).click();
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+
+  await expect(page.getByText("Check whether you insert before looking up the complement.")).toBeVisible();
+  expect(sent.at(-1)).toMatchObject({ step: "code_hint" });
+
+  // Verify host readCodeContext, speakable card, and insertCodeHint directly via createSession
+  await withSessionGlobals(async () => {
+    const coachCalls: any[] = [];
+    const inserted: { hint: string; targetLine?: number | null }[] = [];
+    const ses = createSession({
+      api: {
+        coach: async (body: any) => {
+          coachCalls.push(body);
+          return {
+            ok: true,
+            status: 200,
+            data: {
+              message: "Check bounds on the inner index.",
+              editorHint: "Guard against reusing the same index",
+              targetLine: 4,
+            },
+          };
+        },
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "repeat",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: { ...UNDERSTOOD, move: "restate" } as Understanding,
+          } as SavedSession,
+        }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums..." }),
+      writePseudocode: () => {},
+      readCodeContext: async () => ({ code: "def twoSum(nums, target):\n  seen = {}\n  return []", error: "Wrong Answer on [3,3]" }),
+      insertCodeHint: (hint, targetLine) => inserted.push({ hint, targetLine }),
+      onChange: () => {},
+    });
+    expect(stageOf("code")).toBe(2);
+    await new Promise((r) => setTimeout(r, 10));
+    ses.skipToCode();
+    expect(ses.state.phase).toBe("code");
+    await ses.askCodeHint();
+    expect(coachCalls.at(-1)).toMatchObject({
+      step: "code_hint",
+      code: "def twoSum(nums, target):\n  seen = {}\n  return []",
+      error: "Wrong Answer on [3,3]",
+      pseudocode: UNDERSTOOD.pseudocode,
+    });
+    expect(ses.state.cards.at(-1)).toMatchObject({
+      who: "nischay",
+      title: uiFor("english").hintTitle,
+      text: "Check bounds on the inner index.",
+      speakable: true,
+    });
+    expect(inserted).toEqual([{ hint: "Guard against reusing the same index", targetLine: 4 }]);
+    ses.dispose();
+  });
+});
+
+test("code phase: single-turn voice routes coding questions vs other approaches and keeps hands-free inactive", async ({ page }) => {
+  await fakeMic(page);
+  const sent: any[] = [];
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (body.step === "code_hint") {
+      return route.fulfill({
+        json: {
+          message: "Store the index after checking the complement.",
+          editorHint: "Insert after lookup",
+          targetLine: 2,
+        },
+      });
+    }
+    if (body.step === "alternatives") {
+      return route.fulfill({
+        json: {
+          message: "Have you thought of any other approaches? You could sort and use two pointers.",
+          approaches: [
+            { name: "Two pointers", intuition: "Sort with indices and converge.", timeComplexity: "O(n log n)", spaceComplexity: "O(n)", tradeoff: "Uses less hash overhead." },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ json: UNDERSTOOD });
+  });
+  const spoken = await recordSpeaks(page);
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+  });
+  await page.goto("/coding");
+
+  await speak(page, "use a hash map");
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await page.getByRole("button", { name: "Skip to coding" }).click();
+
+  // Enable handsFree in code phase: continuous mic loop stays off, single-turn voice speaks reply & stops
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("switch", { name: "Hands-free" }).check();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await speak(page, "why is my complement missing");
+  await expect(page.getByText("Store the index after checking the complement.")).toBeVisible();
+  expect(sent.at(-1)).toMatchObject({ step: "code_hint", question: "why is my complement missing" });
+  await expect.poll(() => spoken.map((s) => s.text)).toContain("Store the index after checking the complement.");
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: uiFor("english").pause })).toHaveCount(0);
+
+  await speak(page, "what about other approaches");
+  await expect(page.getByText(/Have you thought of any other approaches/)).toBeVisible();
+  expect(sent.at(-1)).toMatchObject({ step: "alternatives" });
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: uiFor("english").pause })).toHaveCount(0);
+
+  await speak(page, "what about duplicates");
+  await expect.poll(() => sent.filter((s) => s.step === "code_hint").length).toBe(2);
+  const secondHint = sent.filter((s) => s.step === "code_hint")[1];
+  expect(secondHint.history).toContain("Student: why is my complement missing");
+  expect(secondHint.history).toContain("Nischay (hint): Store the index after checking the complement.");
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+});
+
+test("notifyCodeOutcome({ accepted: true }) triggers alternatives once per problem until restart() or updateProblem()", async () => {
+  await withSessionGlobals(async () => {
+    let altCount = 0;
+    let phaseProb = { title: "Two Sum", statement: "Given nums..." };
+    const ses = createSession({
+      api: {
+        coach: async (body: any) => {
+          if (body.step === "alternatives") {
+            altCount++;
+            return {
+              ok: true,
+              status: 200,
+              data: {
+                message: "Have you thought of any other approaches?",
+                approaches: [{ name: "Sort + Two Pointers", intuition: "Sort pairs.", timeComplexity: "O(n log n)", spaceComplexity: "O(n)", tradeoff: "No hash table." }],
+              },
+            };
+          }
+          return { ok: true, status: 200, data: UNDERSTOOD };
+        },
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: { ...UNDERSTOOD, move: "restate" } as Understanding,
+          } as SavedSession,
+        }),
+      },
+      problem: () => phaseProb,
+      writePseudocode: () => {},
+      readCodeContext: async () => ({ code: "return []", error: "", accepted: true }),
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    await ses.notifyCodeOutcome({ accepted: true });
+    await ses.notifyCodeOutcome({ accepted: true });
+    expect(altCount).toBe(1);
+    expect(ses.state.cards.at(-1)?.approaches).toHaveLength(1);
+
+    ses.restart();
+    await ses.notifyCodeOutcome({ accepted: true }); // ignored while in explain
+    expect(altCount).toBe(1);
+    ses.hydrate();
+    await new Promise((r) => setTimeout(r, 10));
+    await ses.notifyCodeOutcome({ accepted: true });
+    expect(altCount).toBe(2);
+
+    phaseProb = { title: "3Sum", statement: "Find triplets..." };
+    ses.updateProblem(phaseProb);
+    await new Promise((r) => setTimeout(r, 10));
+    await ses.notifyCodeOutcome({ accepted: true });
+    expect(altCount).toBe(3);
+    ses.dispose();
+  });
+});
+
+test("new code-phase UI labels exist in every language and script", () => {
+  for (const l of Object.keys(LANGUAGES) as Language[]) {
+    for (const s of ["native", "roman"] as const) {
+      const ui = uiFor(l, s);
+      expect(ui.skipToCode).toBeTruthy();
+      expect(ui.otherApproaches).toBeTruthy();
+      expect(ui.alternativesTitle).toBeTruthy();
+      expect(ui.codeHintFailed).toBeTruthy();
+    }
+  }
+});
+
+test("code_hint: streams early TTS sentence while handsFree is true without starting mic loop", async () => {
+  await withSessionGlobals(async () => {
+    const spoken: { text: string; language: string }[] = [];
+    let releaseCoach!: () => void;
+    const ses = createSession({
+      api: {
+        coach: async (_body: any, onSpeak?: (t: string) => void) => {
+          onSpeak?.("Check your loop bounds.");
+          await new Promise<void>((r) => {
+            releaseCoach = r;
+          });
+          return {
+            ok: true,
+            status: 200,
+            data: { message: "Check your loop bounds. Also test empty input.", editorHint: "Check loop bounds", targetLine: 2 },
+          };
+        },
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async (text, language) => {
+          spoken.push({ text, language });
+          return null;
+        },
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums..." }),
+      writePseudocode: () => {},
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    ses.setHandsFree(true);
+    expect(ses.state.active).toBe(false);
+
+    const pending = ses.askCodeHint();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(spoken).toEqual([{ text: "Check your loop bounds.", language: "english" }]);
+    releaseCoach();
+    await pending;
+    expect(spoken).toEqual([
+      { text: "Check your loop bounds.", language: "english" },
+      { text: "Also test empty input.", language: "english" },
+    ]);
+    expect(ses.state.active).toBe(false);
+    expect(ses.state.listening).toBe(false);
+    ses.dispose();
+  });
+});
+
+test("notifyCodeOutcome: restart() or updateProblem() while alternatives is pending does not persist reset greeting state", async () => {
+  await withSessionGlobals(async () => {
+    let releaseRead!: (v: { code: string; error: string; accepted?: boolean }) => void;
+    const ops: string[] = [];
+    let prob = { title: "Two Sum", statement: "Given nums..." };
+    const ses = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: { message: "Alt", approaches: [] } }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+        saveSession: async (key) => {
+          ops.push(`save:${key}`);
+          return { ok: true, status: 200 };
+        },
+        deleteSession: async (key) => {
+          ops.push(`delete:${key}`);
+          return { ok: true, status: 200 };
+        },
+      },
+      problem: () => prob,
+      writePseudocode: () => {},
+      readCodeContext: () => new Promise((r) => (releaseRead = r)),
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    const pending = ses.notifyCodeOutcome({ accepted: true });
+    await new Promise((r) => setTimeout(r, 5));
+    ses.restart();
+    releaseRead({ code: "return []", error: "", accepted: true });
+    await pending;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ops).toEqual(["delete:two-sum"]);
+
+    // Also verify updateProblem() mid-flight does not persist the switched problem's blank greeting
+    ops.length = 0;
+    let releaseHydrate!: (v: any) => void;
+    let resolveSecondRead!: (v: { code: string; error: string }) => void;
+    let firstRead = true;
+    const ses2 = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: { message: "Alt", approaches: [] } }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: () =>
+          firstRead
+            ? ((firstRead = false),
+              Promise.resolve({
+                ok: true,
+                status: 200,
+                session: {
+                  cards: [{ who: "nischay", text: "hi" }],
+                  phase: "code",
+                  language: "english",
+                  script: "native",
+                  turns: [],
+                  questionsAsked: 0,
+                  hintsGiven: 0,
+                  attempts: 0,
+                  understood: null,
+                } as SavedSession,
+              }))
+            : new Promise((r) => (releaseHydrate = r)),
+        saveSession: async (key) => {
+          ops.push(`save:${key}`);
+          return { ok: true, status: 200 };
+        },
+      },
+      problem: () => prob,
+      writePseudocode: () => {},
+      readCodeContext: () => new Promise((r) => (resolveSecondRead = r)),
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    const pending2 = ses2.notifyCodeOutcome({ accepted: true });
+    await new Promise((r) => setTimeout(r, 5));
+    prob = { title: "3Sum", statement: "Find triplets" };
+    ses2.updateProblem(prob);
+    resolveSecondRead({ code: "return []", error: "" });
+    await pending2;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ops).toEqual([]);
+    releaseHydrate?.({ ok: true, status: 200, session: null });
+    ses.dispose();
+    ses2.dispose();
+  });
+});
+
+test("runCodeHint: keeps busy true until insertCodeHint finishes and old epoch never clears new epoch busy", async () => {
+  await withSessionGlobals(async () => {
+    let busyInsideInsert = false;
+    let releaseRead!: (v: { code: string; error: string }) => void;
+    let readCount = 0;
+    const ses = createSession({
+      api: {
+        coach: async () => ({
+          ok: true,
+          status: 200,
+          data: { message: "Check bounds.", editorHint: "Check bounds", targetLine: 1 },
+        }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums..." }),
+      writePseudocode: () => {},
+      readCodeContext: () => {
+        readCount++;
+        if (readCount === 1) return Promise.resolve({ code: "pass", error: "" });
+        return new Promise((r) => (releaseRead = r));
+      },
+      insertCodeHint: () => {
+        busyInsideInsert = ses.state.busy;
+      },
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    await ses.askCodeHint();
+    expect(busyInsideInsert).toBe(true);
+    expect(ses.state.busy).toBe(false);
+
+    // Cross-epoch: start second askCodeHint (blocks on readCodeContext), restart, hydrate into code, start third askCodeHint
+    const staleHint = ses.askCodeHint();
+    await new Promise((r) => setTimeout(r, 5));
+    const staleRead = releaseRead;
+    ses.restart();
+    ses.hydrate();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const activeHint = ses.askCodeHint();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(ses.state.busy).toBe(true);
+
+    // Resolve stale read from old epoch -> must NOT clear new epoch's busy
+    staleRead({ code: "stale", error: "" });
+    await staleHint;
+    expect(ses.state.busy).toBe(true);
+
+    releaseRead({ code: "fresh", error: "" });
+    await activeHint;
+    expect(ses.state.busy).toBe(false);
+    await new Promise((r) => setTimeout(r, 10));
+    ses.dispose();
+  });
+});
+
+test("runAlternatives: blank message and empty approaches skips adding an empty card", async () => {
+  await withSessionGlobals(async () => {
+    const ses = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: { message: "   ", approaches: [] } }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums..." }),
+      writePseudocode: () => {},
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ses.state.cards).toHaveLength(1);
+
+    await ses.notifyCodeOutcome({ accepted: true });
+    expect(ses.state.cards).toHaveLength(1);
+
+    await ses.askAlternatives();
+    // Only the "you" card for clicking Other approaches was added, no blank Nischay card
+    expect(ses.state.cards).toHaveLength(2);
+    expect(ses.state.cards[1].who).toBe("you");
+    ses.dispose();
+  });
+});
+
+test("web demo code phase: demo error box feeds code_hint, inserts comment in Monaco, renders Listen and structured alternatives card", async ({ page }) => {
+  await fakeMic(page);
+  const sent: any[] = [];
+  const spoken: string[] = [];
+  await page.route("**/api/speak", async (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    await route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" });
+  });
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (body.step === "code_hint") {
+      return route.fulfill({
+        json: {
+          message: "Check whether the complement is already in the map before returning.",
+          editorHint: "Verify complement index differs from current index",
+          targetLine: 7,
+        },
+      });
+    }
+    if (body.step === "alternatives") {
+      return route.fulfill({
+        json: {
+          message: "Have you thought of any other approaches? Sorting with two pointers trades extra time for less hashing.",
+          approaches: [
+            {
+              name: "Sort + Two Pointers",
+              intuition: "Sort value-index pairs and scan from both ends.",
+              timeComplexity: "O(n log n)",
+              spaceComplexity: "O(n)",
+              tradeoff: "Predictable memory without hash collisions.",
+            },
+            {
+              name: "Brute Force",
+              intuition: "Compare all pairs i < j.",
+              timeComplexity: "O(n^2)",
+              spaceComplexity: "O(1)",
+              tradeoff: "No extra space, slower on large inputs.",
+            },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ json: UNDERSTOOD });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+  });
+  await page.goto("/coding");
+
+  await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
+  await speak(page, "use a hash map");
+  await expect(page.getByText("Here's what I understood")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await expect(page.getByText("Say it like this in an interview")).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+
+  await page.getByRole("button", { name: "Skip to coding" }).click();
+  const errorBox = page.getByLabel("Run error / test output (for demo)");
+  await expect(errorBox).toBeVisible();
+  await errorBox.fill("IndexError: list index out of range");
+
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  const hintCard = page.locator(".card.nischay", { hasText: "Check whether the complement is already in the map before returning." });
+  await expect(hintCard).toBeVisible();
+  await expect(hintCard.getByRole("button", { name: "Listen" })).toBeVisible();
+  await hintCard.getByRole("button", { name: "Listen" }).click();
+  await expect.poll(() => spoken).toEqual(["Check whether the complement is already in the map before returning."]);
+
+  const hintReq = sent.find((b) => b.step === "code_hint");
+  expect(hintReq).toMatchObject({
+    step: "code_hint",
+    error: "IndexError: list index out of range",
+  });
+  expect(hintReq.code).toContain("# 1. Create an empty hash map");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Hint: Verify complement index differs from current index");
+
+  await page.getByRole("button", { name: "Other approaches" }).click();
+  const altCard = page.locator(".card.nischay", { hasText: "Have you thought of any other approaches?" });
+  await expect(altCard).toBeVisible();
+  await expect(altCard.locator(".approach")).toHaveCount(2);
+  await expect(altCard).toContainText("Sort + Two Pointers");
+  await expect(altCard).toContainText("O(n log n)");
+  await expect(altCard).toContainText("O(n)");
+  await expect(altCard).toContainText("Sort value-index pairs and scan from both ends.");
+  await expect(altCard).toContainText("Predictable memory without hash collisions.");
+  await expect(altCard.getByRole("button", { name: "Listen" })).toBeVisible();
+  await altCard.getByRole("button", { name: "Listen" }).click();
+  await expect.poll(() => spoken).toEqual([
+    "Check whether the complement is already in the map before returning.",
+    "Have you thought of any other approaches? Sorting with two pointers trades extra time for less hashing.",
+  ]);
+
+  const altReq = sent.find((b) => b.step === "alternatives");
+  expect(altReq.code).toContain("# Hint: Verify complement index differs from current index");
+});
+
+test("code phase: Tap to interrupt via mic click and Space interrupts early streaming TTS and silences remaining sentences", async ({ page }) => {
+  await fakeMic(page);
+  const spoken = await recordSpeaks(page, 3000);
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+    localStorage.setItem("nischay.handsFree", "true");
+    const real = window.fetch;
+    let hintCount = 0;
+    window.fetch = (input, init) => {
+      if (String(input).endsWith("/api/coach") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        if (body.step === "code_hint") {
+          hintCount++;
+          const n = hintCount;
+          const enc = new TextEncoder();
+          const lines = [
+            { speak: `Hint ${n} first sentence.` },
+            { speak: `Hint ${n} second sentence.` },
+            {
+              message: `Hint ${n} first sentence. Hint ${n} second sentence. Hint ${n} final detail.`,
+              editorHint: `Hint: Check bounds ${n}`,
+              targetLine: 1,
+            },
+          ];
+          const stream = new ReadableStream({
+            async start(c) {
+              for (const [i, line] of lines.entries()) {
+                if (i) await new Promise((r) => ((window as unknown as { __releaseCodeStream: () => void }).__releaseCodeStream = () => r(null)));
+                c.enqueue(enc.encode(JSON.stringify(line) + "\n"));
+              }
+              c.close();
+            },
+          });
+          return Promise.resolve(new Response(stream, { headers: { "Content-Type": "application/x-ndjson" } }));
+        }
+      }
+      return real(input, init);
+    };
+  });
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [
+                {
+                  who: "nischay",
+                  text: "Main card text.",
+                  speakable: true,
+                  extra: { text: "Extra English text.", english: true },
+                },
+              ],
+              phase: "code",
+              language: "english",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) =>
+    route.request().method() === "GET" ? route.fulfill({ json: { keySet: true } }) : route.continue(),
+  );
+
+  await page.goto("/coding");
+  await expect(page.locator(".mic")).toHaveText(/Hold to speak/);
+  const dualCard = page.locator(".card.nischay", { hasText: "Main card text." });
+  await expect(dualCard.getByRole("button", { name: "Listen" })).toHaveCount(2);
+
+  const release = () => page.evaluate(() => (window as unknown as { __releaseCodeStream: () => void }).__releaseCodeStream());
+
+  // 1) Click .mic to interrupt early streaming TTS
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await expect(page.locator(".mic")).toContainText("Tap to interrupt");
+  await page.locator(".mic").click();
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await release();
+  await release();
+  await expect(page.getByText("Hint 1 first sentence. Hint 1 second sentence. Hint 1 final detail.")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(spoken.map((s) => s.text)).toEqual(["Hint 1 first sentence."]);
+
+  // 2) Press Space to interrupt early streaming TTS
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(2);
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await release();
+  await release();
+  await expect(page.getByText("Hint 2 first sentence. Hint 2 second sentence. Hint 2 final detail.")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(spoken.map((s) => s.text)).toEqual(["Hint 1 first sentence.", "Hint 2 first sentence."]);
+});
+
+test("code phase hear(): native-script alternative-approach phrases route to alternatives", async ({ page }) => {
+  await fakeMic(page);
+  const steps: Array<{ step: string; heard?: string; question?: string }> = [];
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [{ who: "nischay", text: "hi" }],
+              phase: "code",
+              language: "hinglish",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    steps.push({ step: body.step, heard: body.heard, question: body.question });
+    return route.fulfill({
+      json: body.step === "alternatives" ? { message: "Alt", approaches: [] } : { message: "Hint" },
+    });
+  });
+  await page.goto("/coding");
+  await expect(page.getByRole("button", { name: uiFor("hinglish", "native").otherApproaches })).toBeVisible();
+
+  const phrases = [
+    "दूसरे approaches बताओ",
+    "दूसरा तरीका बताओ",
+    "नया approach है क्या",
+    "कोई और तरीका?",
+    "और कोई approach",
+    "इतर approaches",
+    "மற்ற approach",
+    "இன்னொரு way",
+    "వేరే approach",
+    "ఇతర ways",
+    "ಬೇರೆ approach",
+    "ಇನ್ನೊಂದು way",
+    "অন্য approach",
+    "আরেকটা way",
+  ];
+  for (const [i, phrase] of phrases.entries()) {
+    await speak(page, phrase);
+    await expect.poll(() => steps.length).toBe(i + 1);
+  }
+  expect(steps.map((s) => s.step)).toEqual(phrases.map(() => "alternatives"));
+
+  // A normal coding question in native script still routes to code_hint
+  await speak(page, "दूसरी लाइन में error क्यों आ रहा है?");
+  await expect.poll(() => steps.length).toBe(phrases.length + 1);
+  expect(steps.at(-1)?.step).toBe("code_hint");
 });

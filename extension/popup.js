@@ -53,6 +53,14 @@
       })
     );
   }
+  var STATUS_EXCLUDE = [
+    "#nischay-root",
+    ".monaco-editor",
+    ".ace_editor",
+    ".CodeMirror",
+    ".cm-editor",
+    ...GENERIC_STATEMENT_SELECTORS
+  ].join(", ");
 
   // ../extension/src/urls.ts
   var PROBLEM_PATHS = [

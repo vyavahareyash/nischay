@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { limited } from "../lib/rateLimit";
+import { helperLimited, limited } from "../lib/rateLimit";
 
 // Pure checks of the in-process limiter (ADR 0011): 30 requests per 60 s window per install + IP,
 // and of the Access Code check behind it (ADR 0016).
@@ -79,4 +79,12 @@ test("fails closed: no ACCESS_CODES on the server rejects every request", async 
   } finally {
     process.env.ACCESS_CODES = saved;
   }
+});
+
+test("helper calls: 10 pass, the 11th in the same minute is 429, next window resets", () => {
+  const now = 60_000 * 9000;
+  for (let i = 0; i < 10; i++) expect(helperLimited(req("10.0.9.1"), now)).toBeNull();
+  expect(helperLimited(req("10.0.9.1"), now)?.status).toBe(429);
+  expect(helperLimited(req("10.0.9.2"), now)).toBeNull(); // another client is counted separately
+  expect(helperLimited(req("10.0.9.1"), now + 60_000)).toBeNull();
 });

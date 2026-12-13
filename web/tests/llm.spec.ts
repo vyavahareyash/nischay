@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createServer } from "node:http";
-import { generate, llmFromEnv, portableSchema } from "../lib/llm";
+import { generate, llmFromEnv, portableSchema, reasoningLlmFromEnv } from "../lib/llm";
 
 // The OpenAI-compatible adapter against a local fake server: no real key, no network, no cost.
 
@@ -51,4 +51,50 @@ test("generate over an OpenAI-compatible API: sends system, prompt and schema; s
   } finally {
     server.close();
   }
+});
+
+test("reasoningLlmFromEnv: defaults to gemini-3.8-flash + medium thinkingLevel; llmFromEnv omits thinkingLevel", () => {
+  expect(reasoningLlmFromEnv({})).toBeUndefined();
+  expect(reasoningLlmFromEnv({ GEMINI_API_KEY: "k" })).toEqual({
+    provider: "gemini",
+    apiKey: "k",
+    model: "gemini-3.8-flash",
+    thinkingLevel: "medium",
+    usdPerM: [0.75, 3.75],
+  });
+  expect(
+    reasoningLlmFromEnv({ GEMINI_API_KEY: "k", GEMINI_REASONING_MODEL: "gemini-3.8-flash", GEMINI_THINKING_LEVEL: "invalid" }),
+  ).toEqual({
+    provider: "gemini",
+    apiKey: "k",
+    model: "gemini-3.8-flash",
+    thinkingLevel: "medium",
+    usdPerM: [0.75, 3.75],
+  });
+  expect(reasoningLlmFromEnv({ GEMINI_API_KEY: "k", GEMINI_THINKING_LEVEL: "HIGH" })).toEqual({
+    provider: "gemini",
+    apiKey: "k",
+    model: "gemini-3.8-flash",
+    thinkingLevel: "high",
+    usdPerM: [0.75, 3.75],
+  });
+  const openai = reasoningLlmFromEnv({
+    LLM_PROVIDER: "openai",
+    LLM_API_KEY: "k",
+    LLM_BASE_URL: "http://x/v1",
+    LLM_MODEL: "m",
+    LLM_REASONING_MODEL: "r",
+  });
+  expect(openai).toEqual({ provider: "openai", apiKey: "k", baseUrl: "http://x/v1", model: "r", usdPerM: [0, 0] });
+  expect(openai?.thinkingLevel).toBeUndefined();
+  expect(llmFromEnv({ GEMINI_API_KEY: "k" })?.thinkingLevel).toBeUndefined();
+});
+
+test("reasoningLlmFromEnv: its prices come from env, separately from the coach model's", () => {
+  expect(reasoningLlmFromEnv({ GEMINI_API_KEY: "k", GEMINI_REASONING_IN_USD_PER_M: "1.5", GEMINI_REASONING_OUT_USD_PER_M: "7.5" })?.usdPerM).toEqual([1.5, 7.5]);
+  expect(llmFromEnv({ GEMINI_API_KEY: "k" })?.usdPerM).toBeUndefined(); // the coach keeps PRICES' flash-lite rate
+  const openai = { LLM_PROVIDER: "openai", LLM_API_KEY: "k", LLM_BASE_URL: "http://x/v1", LLM_MODEL: "m", LLM_IN_USD_PER_M: "0.3", LLM_OUT_USD_PER_M: "2.5" };
+  expect(reasoningLlmFromEnv(openai)?.usdPerM).toEqual([0.3, 2.5]); // unset: falls back to the coach's
+  expect(reasoningLlmFromEnv({ ...openai, LLM_REASONING_IN_USD_PER_M: "0.75", LLM_REASONING_OUT_USD_PER_M: "3.75" })?.usdPerM).toEqual([0.75, 3.75]);
+  expect(llmFromEnv({ ...openai, LLM_REASONING_IN_USD_PER_M: "9" })?.usdPerM).toEqual([0.3, 2.5]);
 });

@@ -48,7 +48,7 @@ export default function CoachFeed({ s, session }: { s: State; session: Session |
           // the language mark is drawn by CSS from data-mark, so it stays out of the card's text
           <div key={i} className={`card ${c.who}`} data-mark={c.who === "you" ? mark : undefined}>
             {c.title && <h3>{c.title}</h3>}
-            <p>{c.text}</p>
+            {c.text && <p>{c.text}</p>}
             {!!c.steps?.length && (
               <ol className="steps">
                 {c.steps.map((x, j) => (
@@ -56,6 +56,24 @@ export default function CoachFeed({ s, session }: { s: State; session: Session |
                 ))}
               </ol>
             )}
+            {!!c.approaches?.length && (
+              <ul className="approaches">
+                {c.approaches.map((a, j) => (
+                  <li key={j} className="approach">
+                    <div className="approach-head">
+                      <strong className="approach-name">{a.name}</strong>
+                      <span className="approach-badges">
+                        <span className="badge">Time: {a.timeComplexity}</span>
+                        <span className="badge">Space: {a.spaceComplexity}</span>
+                      </span>
+                    </div>
+                    <p className="approach-intuition">{a.intuition}</p>
+                    <p className="approach-tradeoff">{a.tradeoff}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {c.speakable && (c.say ?? c.text).trim() && listen(c.say ?? c.text, c.english)}
             {c.extra && (
               <>
                 <p>{c.extra.text}</p>

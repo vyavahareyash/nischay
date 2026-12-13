@@ -1,4 +1,5 @@
 import { type BrowserContext, chromium, expect, type Page, test } from "@playwright/test";
+import { buildSync } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -1323,6 +1324,637 @@ test("extension defers /api/session until Access Code is saved, propagates 401, 
     await page.waitForTimeout(200);
     await expect(panel.getByText("Interview mein aise bolo")).toHaveCount(0);
     expect(savedSession).toBeNull();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("main-world read-code reads code and language from global Monaco, React-fiber Monaco, Ace, CodeMirror 6, and textarea", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+  const readCode = (id: string) =>
+    page.evaluate(
+      (reqId) =>
+        new Promise<{ id: string; code: string; lang: string }>((resolve) => {
+          const timer = setTimeout(() => {
+            window.removeEventListener("message", onMsg);
+            resolve({ id: reqId, code: "__TIMEOUT__", lang: "__TIMEOUT__" });
+          }, 1500);
+          const onMsg = (e: MessageEvent) => {
+            if (e.source === window && e.data?.nischay === "code-read" && e.data?.id === reqId) {
+              clearTimeout(timer);
+              window.removeEventListener("message", onMsg);
+              resolve({ id: e.data.id, code: e.data.code, lang: e.data.lang });
+            }
+          };
+          window.addEventListener("message", onMsg);
+          window.postMessage({ nischay: "read-code", id: reqId }, "*");
+        }),
+      id,
+    );
+
+  // 1. Global Monaco
+  await page.setContent(`
+    <div id="ed" style="width:600px;height:400px"></div>
+    <script>
+      window.monaco = {
+        editor: {
+          getEditors: () => [{
+            getDomNode: () => document.getElementById("ed"),
+            getLayoutInfo: () => ({ height: 400 }),
+            getModel: () => ({ getLanguageId: () => "cpp", getValue: () => "class Solution {\\npublic:\\n    int solve() { return 1; }\\n};" }),
+          }],
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r1")).toEqual({
+    id: "r1",
+    code: "class Solution {\npublic:\n    int solve() { return 1; }\n};",
+    lang: "cpp",
+  });
+
+  // 2. React-fiber bundled Monaco (no window.monaco)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div id="wrap"><div class="monaco-editor" data-mode-id="python" style="height:400px"></div></div>
+    <script>
+      const ed = { getModel: () => ({ getLanguageId: () => "python", getValue: () => "def solve():\\n    return 42" }), executeEdits() {} };
+      document.getElementById("wrap").__reactFiber$test = { memoizedState: { memoizedState: { current: ed } } };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r2")).toEqual({ id: "r2", code: "def solve():\n    return 42", lang: "python" });
+
+  // 3. Ace (el.env.editor)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="ace_editor" style="height:400px"></div>
+    <script>
+      document.querySelector(".ace_editor").env = {
+        editor: {
+          getValue: () => "function solve() { return 7; }",
+          session: { getMode: () => ({ $id: "ace/mode/javascript" }), insert() {} },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r3")).toEqual({ id: "r3", code: "function solve() { return 7; }", lang: "javascript" });
+
+  // 4. CodeMirror 6
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="rust"></div></div>
+    <script>
+      document.querySelector(".cm-content").cmView = {
+        view: {
+          state: { doc: { toString: () => "fn solve() -> i32 { 3 }" } },
+          dispatch() {},
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r4")).toEqual({ id: "r4", code: "fn solve() -> i32 { 3 }", lang: "rust" });
+
+  // 5. Generic textarea fallback
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def twoSum(nums):\n    return []</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r5")).toEqual({ id: "r5", code: "def twoSum(nums):\n    return []", lang: "python" });
+
+  // 6. No editor present
+  await page.goto("about:blank");
+  await page.setContent(`<p>No editor here</p>`);
+  await page.addScriptTag({ content: mainWorld });
+  expect(await readCode("r6")).toEqual({ id: "r6", code: "", lang: "" });
+});
+
+test("main-world code-hint inserts indented single-line comments above targetLine and falls back to line 1", async ({ page }) => {
+  const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
+
+  // 1. Monaco: indented line 3, pushUndoStop(), newline sanitization, and out-of-bounds fallback to line 1
+  await page.setContent(`
+    <div id="ed" style="width:600px;height:400px"></div>
+    <script>
+      window.__code = "def twoSum(nums, target):\\n    seen = {}\\n    for i, x in enumerate(nums):\\n        pass";
+      window.__calls = [];
+      window.monaco = {
+        editor: {
+          getEditors: () => [{
+            getDomNode: () => document.getElementById("ed"),
+            getLayoutInfo: () => ({ height: 400 }),
+            getModel: () => ({ getLanguageId: () => "python", getValue: () => window.__code }),
+            pushUndoStop() { window.__calls.push("undoStop"); },
+            executeEdits(_, edits) { window.__calls.push(edits[0]); },
+          }],
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() =>
+    window.postMessage({ nischay: "code-hint", hint: "Check complement\nbefore inserting", targetLine: 3 }, "*"),
+  );
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__calls))
+    .toEqual([
+      "undoStop",
+      {
+        range: { startLineNumber: 3, startColumn: 1, endLineNumber: 3, endColumn: 1 },
+        text: "    # Hint: Check complement before inserting\n",
+        forceMoveMarkers: true,
+      },
+      "undoStop",
+    ]);
+
+  // Fallback to line 1 for null, <= 0, and > lineCount
+  for (const badLine of [null, 0, -2, 99]) {
+    await page.evaluate(() => {
+      (window as any).__calls = [];
+    });
+    await page.evaluate(
+      (line) => window.postMessage({ nischay: "code-hint", hint: "Start with a map", targetLine: line }, "*"),
+      badLine,
+    );
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__calls))
+      .toEqual([
+        "undoStop",
+        {
+          range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 },
+          text: "# Hint: Start with a map\n",
+          forceMoveMarkers: true,
+        },
+        "undoStop",
+      ]);
+  }
+
+  // 2. CodeMirror 6: // Hint above indented line 3 + fallback to line 1
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="cm-editor" style="height:400px"><div class="cm-content" data-language="cpp"></div></div>
+    <script>
+      window.__cmDoc = "int solve() {\\n  int a = 0;\\n  return a;\\n}";
+      window.__cmChanges = [];
+      document.querySelector(".cm-content").cmView = {
+        view: {
+          state: { doc: { toString: () => window.__cmDoc } },
+          dispatch: (tr) => {
+            window.__cmChanges.push(tr.changes);
+            const { from, insert } = tr.changes;
+            window.__cmDoc = window.__cmDoc.slice(0, from) + insert + window.__cmDoc.slice(from);
+          },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Return computed sum", targetLine: 3 }, "*"));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__cmDoc))
+    .toBe("int solve() {\n  int a = 0;\n  // Hint: Return computed sum\n  return a;\n}");
+
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Top hint", targetLine: null }, "*"));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__cmDoc))
+    .toBe("// Hint: Top hint\nint solve() {\n  int a = 0;\n  // Hint: Return computed sum\n  return a;\n}");
+
+  // 3. Ace: // Hint above indented line 3 (0-based row 2)
+  await page.goto("about:blank");
+  await page.setContent(`
+    <div class="ace_editor" style="height:400px"></div>
+    <script>
+      window.__aceHints = [];
+      document.querySelector(".ace_editor").env = {
+        editor: {
+          getValue: () => "function f() {\\n  const x = 1;\\n  return x;\\n}",
+          session: {
+            getMode: () => ({ $id: "ace/mode/javascript" }),
+            insert: (pos, text) => window.__aceHints.push({ pos, text }),
+          },
+        },
+      };
+    </script>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Check x", targetLine: 3 }, "*"));
+  await expect
+    .poll(() => page.evaluate(() => (window as any).__aceHints))
+    .toEqual([{ pos: { row: 2, column: 0 }, text: "  // Hint: Check x\n" }]);
+
+  // 4. Textarea: # Hint above indented line 3 + out-of-bounds fallback to line 1
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def f():\n    x = 1\n    return x</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "Double check return", targetLine: 3 }, "*"));
+  await expect(page.locator("#code")).toHaveValue("def f():\n    x = 1\n    # Hint: Double check return\n    return x");
+
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "First line", targetLine: 50 }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Hint: First line\ndef f():\n    x = 1\n    # Hint: Double check return\n    return x");
+
+  // 4b. Sanitizes markdown code fences, leading comment markers + Hint: prefix, and caps hint at 160 chars
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def f():\n    return 0</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  const longBody = "Check bounds " + "x".repeat(200);
+  await page.evaluate(
+    (h) => window.postMessage({ nischay: "code-hint", hint: h, targetLine: 2 }, "*"),
+    "```python\n// Hint: " + longBody + "\n```",
+  );
+  const expectedSanitized = longBody.slice(0, 160);
+  await expect(page.locator("#code")).toHaveValue(`def f():\n    # Hint: ${expectedSanitized}\n    return 0`);
+
+  // Strips # / -- / Hint: prefixes too, and ignores fence-only empty hints
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def f():\n    return 0</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "```\n```", targetLine: 1 }, "*"));
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "# Hint: Use a set", targetLine: 1 }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Hint: Use a set\ndef f():\n    return 0");
+
+  // 5. No editor found -> posts code-hint-failed
+  await page.goto("about:blank");
+  await page.setContent(`<p>No editor here</p>`);
+  await page.addScriptTag({ content: mainWorld });
+  const failed = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(false), 1000);
+        window.addEventListener("message", (e) => {
+          if (e.source === window && e.data?.nischay === "code-hint-failed") {
+            clearTimeout(timer);
+            resolve(true);
+          }
+        });
+        window.postMessage({ nischay: "code-hint", hint: "Check bounds", targetLine: 1 }, "*");
+      }),
+  );
+  expect(failed).toBe(true);
+});
+
+test("readerFor('leetcode.com', doc).status() handles Run vs Submit Accepted and extracts bounded errors", async ({ page }) => {
+  const siteBundle = buildSync({
+    entryPoints: [path.resolve(__dirname, "../../extension/src/site.ts")],
+    bundle: true,
+    write: false,
+    format: "iife",
+    globalName: "NischaySite",
+  }).outputFiles[0].text;
+
+  const getStatus = async (html: string, host = "leetcode.com") => {
+    await page.setContent(html);
+    await page.addScriptTag({ content: siteBundle });
+    return page.evaluate((h) => (window as any).NischaySite.readerFor(h, document).status(), host);
+  };
+
+  // Sample Run Accepted must NOT trigger accepted: true
+  expect(await getStatus(`<div data-e2e-locator="console-result">Accepted</div>`)).toEqual({
+    accepted: false,
+    error: "",
+  });
+
+  // Submit Accepted triggers accepted: true
+  expect(await getStatus(`<div data-e2e-locator="submission-result">Accepted\nRuntime: 4 ms</div>`)).toEqual({
+    accepted: true,
+    error: "",
+  });
+
+  // Sample Run Compile Error
+  const compile = await getStatus(`<div data-e2e-locator="console-result">Compile Error\nLine 3: expected ';'</div>`);
+  expect(compile.accepted).toBe(false);
+  expect(compile.error).toContain("Compile Error");
+  expect(compile.error).toContain("Line 3: expected ';'");
+
+  // Submit Runtime Error
+  const runtime = await getStatus(`<div data-e2e-locator="submission-result">Runtime Error\nZeroDivisionError: division by zero</div>`);
+  expect(runtime.accepted).toBe(false);
+  expect(runtime.error).toContain("Runtime Error");
+  expect(runtime.error).toContain("ZeroDivisionError");
+
+  // Submit Wrong Answer
+  const wa = await getStatus(`<div data-e2e-locator="submission-result">Wrong Answer\nInput: [2,7]\nOutput: [0,0]</div>`);
+  expect(wa.accepted).toBe(false);
+  expect(wa.error).toContain("Wrong Answer");
+
+  // Accepted text mixed with error indicator must remain accepted: false
+  const mixed = await getStatus(`<div data-e2e-locator="submission-result">Accepted? No, Compile Error</div>`);
+  expect(mixed.accepted).toBe(false);
+  expect(mixed.error).toContain("Compile Error");
+
+  // Compile/runtime alert outside #nischay-root and editors is captured; inside #nischay-root / editor is ignored
+  const alerts = await getStatus(`
+    <div id="nischay-root"><div role="alert">Compile Error inside Nischay</div></div>
+    <div class="monaco-editor"><pre>Runtime Error inside editor</pre></div>
+    <pre class="error-output">Runtime Error: index out of range</pre>`);
+  expect(alerts.accepted).toBe(false);
+  expect(alerts.error).toContain("Runtime Error: index out of range");
+  expect(alerts.error).not.toContain("inside Nischay");
+  expect(alerts.error).not.toContain("inside editor");
+
+  // Long error text is capped at 3000 chars
+  const huge = await getStatus(`<div data-e2e-locator="submission-result">Runtime Error\n${"x".repeat(4500)}</div>`);
+  expect(huge.accepted).toBe(false);
+  expect(huge.error.length).toBe(3000);
+
+  // Hidden ancestor (inline display:none, CSS class display:none, visibility:hidden) does not block Submit Accepted
+  expect(
+    await getStatus(`
+      <style>.inactive-tab { display: none; } .vis-hidden { visibility: hidden; }</style>
+      <div style="display: none"><div data-e2e-locator="console-result">Compile Error\nStale error</div></div>
+      <div class="inactive-tab"><div data-e2e-locator="console-result">Runtime Error\nStale tab</div></div>
+      <div class="vis-hidden"><pre>Runtime Error: hidden alert</pre></div>
+      <div data-e2e-locator="submission-result">Accepted\nRuntime: 4 ms</div>
+    `),
+  ).toEqual({ accepted: true, error: "" });
+
+  // Hidden stale submission-result or console-result earlier in DOM must NOT shadow later visible results
+  expect(
+    await getStatus(`
+      <div style="display: none"><div data-e2e-locator="submission-result">Wrong Answer</div></div>
+      <div data-e2e-locator="submission-result">Accepted\nRuntime: 4 ms</div>
+    `),
+  ).toEqual({ accepted: true, error: "" });
+  expect(
+    await getStatus(`
+      <div style="display: none"><div data-e2e-locator="console-result">Accepted</div></div>
+      <div data-e2e-locator="console-result">Compile Error\nLine 2</div>
+    `),
+  ).toEqual({ accepted: false, error: "Compile Error\nLine 2" });
+
+  // Non-LeetCode sites expose status() safely
+  expect(await getStatus(`<div class="problem-statement">Find sum.</div>`, "hackerrank.com")).toEqual({
+    accepted: false,
+    error: "",
+  });
+  expect(await getStatus(`<div class="problem-statement">Find sum.</div>`, "example.com")).toEqual({
+    accepted: false,
+    error: "",
+  });
+});
+
+test("extension code phase: reads code+error, inserts code-hint at targetLine, renders Listen, and triggers alternatives on Accepted", async () => {
+  const ctx = await launch();
+  try {
+    const ui = uiFor("hinglish", "roman");
+    const coachCalls: any[] = [];
+    const spoken: string[] = [];
+
+    const LEETCODE_CODE_FLOW = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums and an integer target, return indices of the two numbers.</div>
+<div id="console-wrap"><div data-e2e-locator="console-result"></div></div>
+<div data-e2e-locator="submission-result"></div>
+<script>
+  window.__code = "class Solution {\\npublic:\\n    vector<int> twoSum(vector<int>& nums, int target) {\\n        return {};\\n    }\\n};";
+  window.__edits = [];
+  window.monaco = {
+    Range: class { constructor(...a) { this.a = a; } },
+    editor: { getEditors: () => [
+      {
+        getLayoutInfo: () => ({ height: 600 }),
+        getModel: () => ({ getLanguageId: () => "cpp", getValue: () => window.__code }),
+        pushUndoStop() {},
+        executeEdits(_, edits) {
+          const e = edits[0];
+          window.__edits.push(e);
+          const lines = window.__code.split("\\n");
+          const idx = Math.max(0, e.range.startLineNumber - 1);
+          lines.splice(idx, 0, e.text.replace(/\\n$/, ""));
+          window.__code = lines.join("\\n");
+        },
+      },
+    ] },
+  };
+</script>`;
+
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: LEETCODE_CODE_FLOW }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const pathname = new URL(req.url()).pathname;
+      if (pathname === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
+      if (pathname === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (pathname === "/api/speak") {
+        spoken.push(req.postDataJSON().text);
+        return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
+      }
+      const body = req.postDataJSON();
+      coachCalls.push(body);
+      if (body.step === "code_hint") {
+        return r.fulfill({
+          json: {
+            message: "Complement pehle check karo, phir map mein insert karo.",
+            editorHint: "Check complement before inserting into map",
+            targetLine: 8,
+          },
+        });
+      }
+      if (body.step === "alternatives") {
+        return r.fulfill({
+          json: {
+            message: "Have you thought of any other approaches? Sorting with two pointers avoids extra hash storage.",
+            approaches: [
+              {
+                name: "Sort + Two Pointers",
+                intuition: "Sort value-index pairs and move left/right inward.",
+                timeComplexity: "O(n log n)",
+                spaceComplexity: "O(n)",
+                tradeoff: "Slower than hash map but deterministic memory.",
+              },
+              {
+                name: "Brute Force",
+                intuition: "Check every pair of indices.",
+                timeComplexity: "O(n^2)",
+                spaceComplexity: "O(1)",
+                tradeoff: "Zero extra space but quadratic time.",
+              },
+            ],
+          },
+        });
+      }
+      return r.fulfill({ json: RESTATE });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await panel.getByRole("button", { name: ui.confirmYes }).click();
+    await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+
+    await panel.getByRole("button", { name: ui.skipToCode }).click();
+    await expect(panel.getByRole("button", { name: ui.askHint })).toBeVisible();
+
+    // LeetCode DOM error appears
+    await page.evaluate(() => {
+      document.querySelector('[data-e2e-locator="console-result"]')!.textContent = "Runtime Error\nLine 4: vector out of bounds";
+    });
+
+    await panel.getByRole("button", { name: ui.askHint }).click();
+    const hintCard = panel.locator(".card.nischay", { hasText: "Complement pehle check karo, phir map mein insert karo." });
+    await expect(hintCard).toBeVisible();
+    await expect(hintCard.getByRole("button", { name: ui.listen })).toBeVisible();
+    await hintCard.getByRole("button", { name: ui.listen }).click();
+    await expect.poll(() => spoken).toEqual(["Complement pehle check karo, phir map mein insert karo."]);
+
+    const hintReq = coachCalls.find((c) => c.step === "code_hint");
+    expect(hintReq).toMatchObject({
+      step: "code_hint",
+      error: "Runtime Error\nLine 4: vector out of bounds",
+    });
+    expect(hintReq.code).toContain("vector<int> twoSum");
+
+    // main-world.js inserted indented comment above targetLine 4 (plus pseudocode offset lines)
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__code as string))
+      .toContain("        // Hint: Check complement before inserting into map\n        return {};");
+
+    // Clear console error and switch submission-result to Accepted
+    await page.evaluate(() => {
+      (document.getElementById("console-wrap") as HTMLElement).style.display = "none";
+      document.querySelector('[data-e2e-locator="submission-result"]')!.textContent = "Accepted\nRuntime: 2 ms";
+    });
+
+    const altCard = panel.locator(".card.nischay", { hasText: "Have you thought of any other approaches?" });
+    await expect(altCard).toBeVisible({ timeout: 5000 });
+    await expect(altCard.locator(".approach")).toHaveCount(2);
+    await expect(altCard).toContainText("Sort + Two Pointers");
+    await expect(altCard).toContainText("O(n log n)");
+    await expect(altCard).toContainText("O(n)");
+    await expect(altCard).toContainText("Sort value-index pairs and move left/right inward.");
+    await expect(altCard).toContainText("Slower than hash map but deterministic memory.");
+    await expect(altCard.getByRole("button", { name: ui.listen })).toBeVisible();
+
+    // Further unrelated DOM mutations must not re-trigger alternatives
+    await page.evaluate(() => {
+      const div = document.createElement("div");
+      div.textContent = "Accepted";
+      document.body.append(div);
+    });
+    await page.waitForTimeout(400);
+    expect(coachCalls.filter((c) => c.step === "alternatives")).toHaveLength(1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension code phase: shows codeHintFailed error card when editor is missing", async () => {
+  const ctx = await launch();
+  try {
+    const ui = uiFor("hinglish", "roman");
+    const NO_EDITOR_LEETCODE = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums.</div>`;
+
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: NO_EDITOR_LEETCODE }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const pathname = new URL(req.url()).pathname;
+      if (pathname === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
+      if (pathname === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (pathname === "/api/speak") return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
+      const body = req.postDataJSON();
+      if (body.step === "code_hint") {
+        return r.fulfill({
+          json: {
+            message: "Check complement before inserting.",
+            editorHint: "Check complement first",
+            targetLine: 1,
+          },
+        });
+      }
+      return r.fulfill({ json: RESTATE });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await panel.getByRole("button", { name: ui.confirmYes }).click();
+    await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+    await panel.getByRole("button", { name: ui.skipToCode }).click();
+
+    await panel.getByRole("button", { name: ui.askHint }).click();
+    await expect(panel.locator(".card.nischay", { hasText: "Check complement before inserting." })).toBeVisible();
+    await expect(panel.locator(".card.error", { hasText: ui.codeHintFailed })).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension code phase: editor keystroke mutations ignore outcome scans and card renders both speakable & extra Listen buttons", async () => {
+  const ctx = await launch();
+  try {
+    const ui = uiFor("english", "native");
+    let altCalls = 0;
+
+    const HTML = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums.</div>
+<div class="monaco-editor"><div class="view-lines"></div></div>
+<div class="CodeMirror-code"></div>
+<div class="ace_content"></div>
+<div class="cm-content"></div>
+<div data-e2e-locator="submission-result">Accepted</div>`;
+
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: HTML }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const pathname = new URL(req.url()).pathname;
+      if (pathname === "/api/session") {
+        return r.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [
+                {
+                  who: "nischay",
+                  text: "Main speakable text.",
+                  speakable: true,
+                  extra: { text: "Extra English section.", english: true },
+                },
+              ],
+              phase: "code",
+              language: "english",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        });
+      }
+      if (pathname === "/api/coach") {
+        const body = req.postDataJSON();
+        if (body.step === "alternatives") altCalls++;
+        return r.fulfill({ json: { message: "Alt", approaches: [] } });
+      }
+      return r.fulfill({ json: {} });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+
+    const dualCard = panel.locator(".card.nischay", { hasText: "Main speakable text." });
+    await expect(dualCard).toBeVisible();
+    await expect(dualCard.getByRole("button", { name: ui.listen })).toHaveCount(2);
+
+    // Mutate inside editor nodes while submission-result is already Accepted: must NOT trigger site.status() / alternatives
+    await page.evaluate(() => {
+      for (const sel of [".view-lines", ".CodeMirror-code", ".ace_content", ".cm-content"]) {
+        const line = document.createElement("div");
+        line.textContent = "x = 1";
+        document.querySelector(sel)!.append(line);
+      }
+    });
+    await page.waitForTimeout(350);
+    expect(altCalls).toBe(0);
+
+    // Mutating outside editor nodes triggers outcome scan -> alternatives fires once
+    await page.evaluate(() => {
+      const badge = document.createElement("span");
+      badge.textContent = "Updated";
+      document.body.append(badge);
+    });
+    await expect.poll(() => altCalls, { timeout: 3000 }).toBe(1);
   } finally {
     await ctx.close();
   }

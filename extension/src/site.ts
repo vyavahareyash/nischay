@@ -69,6 +69,84 @@ const cleanText = (raw?: string | null) =>
 // The domain itself or a subdomain; includes() would also match leetcode.com.evil.tld
 const on = (hostname: string, domain: string) => hostname === domain || hostname.endsWith(`.${domain}`);
 
+const MAX_ERROR_CHARS = 3000;
+const STATUS_EXCLUDE = [
+  "#nischay-root",
+  ".monaco-editor",
+  ".ace_editor",
+  ".CodeMirror",
+  ".cm-editor",
+  ...GENERIC_STATEMENT_SELECTORS,
+].join(", ");
+
+const ERROR_SIGNAL =
+  /\b(?:compile\s*error|compilation\s*error|runtime\s*error|wrong\s*answer|time\s*limit\s*exceeded|memory\s*limit\s*exceeded|output\s*limit\s*exceeded|presentation\s*error|internal\s*error|syntax\s*error|type\s*error|reference\s*error|name\s*error|index\s*error|key\s*error|value\s*error|segmentation\s*fault|stack\s*overflow|traceback|exception)\b/i;
+
+const isAcceptedText = (text: string) =>
+  /\bAccepted\b/i.test(text) && !/\bnot\s+accepted\b/i.test(text) && !ERROR_SIGNAL.test(text);
+
+const isErrorText = (text: string) => ERROR_SIGNAL.test(text) || /\b(?:error|failed)\b/i.test(text);
+
+const isHiddenEl = (el: Element, doc: Document): boolean => {
+  if (el.closest("[hidden]")) return true;
+  const view = doc.defaultView;
+  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+    if (cur instanceof HTMLElement && (cur.style.display === "none" || cur.style.visibility === "hidden" || cur.style.visibility === "collapse")) {
+      return true;
+    }
+    if (view?.getComputedStyle) {
+      const cs = view.getComputedStyle(cur);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") return true;
+    }
+  }
+  return false;
+};
+
+function collectAlertErrors(doc: Document, into: string[]) {
+  const pushUnique = (text: string) => {
+    if (!text) return;
+    if (into.some((existing) => existing === text || existing.includes(text))) return;
+    into.push(text);
+  };
+  for (const el of doc.querySelectorAll('[role="alert"], pre, [class*="compile-error" i], [class*="runtime-error" i]')) {
+    if (isHiddenEl(el, doc) || el.closest(STATUS_EXCLUDE)) continue;
+    const text = cleanText(el.textContent);
+    if (!text) continue;
+    if (el.matches("pre") ? ERROR_SIGNAL.test(text) : isErrorText(text)) pushUnique(text);
+  }
+}
+
+const visibleLocatorText = (doc: Document, selector: string) =>
+  cleanText(
+    [...doc.querySelectorAll(selector)]
+      .filter((el) => !isHiddenEl(el, doc))
+      .map((el) => cleanText(el.textContent))
+      .filter(Boolean)
+      .join("\n"),
+  );
+
+function leetcodeStatus(doc: Document): { error: string; accepted: boolean } {
+  const subText = visibleLocatorText(doc, '[data-e2e-locator="submission-result"]');
+  const conText = visibleLocatorText(doc, '[data-e2e-locator="console-result"]');
+
+  const errorParts: string[] = [];
+  if (subText && !isAcceptedText(subText) && isErrorText(subText)) errorParts.push(subText);
+  if (conText && !isAcceptedText(conText) && isErrorText(conText) && !errorParts.some((e) => e.includes(conText))) {
+    errorParts.push(conText);
+  }
+  collectAlertErrors(doc, errorParts);
+
+  const error = cleanText(errorParts.join("\n")).slice(0, MAX_ERROR_CHARS);
+  const accepted = Boolean(subText && isAcceptedText(subText) && !error);
+  return { error, accepted };
+}
+
+function genericStatus(doc: Document): { error: string; accepted: boolean } {
+  const errorParts: string[] = [];
+  collectAlertErrors(doc, errorParts);
+  return { error: cleanText(errorParts.join("\n")).slice(0, MAX_ERROR_CHARS), accepted: false };
+}
+
 export function readerFor(hostname: string, doc: Document = document) {
   if (on(hostname, "leetcode.com"))
     return {
@@ -80,6 +158,7 @@ export function readerFor(hostname: string, doc: Document = document) {
           doc.querySelector('[data-track-load="description_content"]')?.textContent ||
             doc.querySelector("[data-qd-rendered-description]")?.textContent,
         ),
+      status: () => leetcodeStatus(doc),
     };
   if (on(hostname, "hackerrank.com"))
     return {
@@ -87,6 +166,7 @@ export function readerFor(hostname: string, doc: Document = document) {
         doc.querySelector(".challenge-page-label, h1.ui-icon-label, h1")?.textContent?.trim() ||
         doc.title.replace(/\s*\|\s*HackerRank\s*$/i, "").trim(),
       statement: () => cleanText(doc.querySelector(".challenge-body-html, .challenge_problem_statement, .problem-statement")?.textContent),
+      status: () => genericStatus(doc),
     };
   if (on(hostname, "codechef.com"))
     return {
@@ -94,6 +174,7 @@ export function readerFor(hostname: string, doc: Document = document) {
         doc.querySelector("h1[class*='problem-title'], h1")?.textContent?.trim() ||
         doc.title.replace(/\s*\|\s*CodeChef\s*$/i, "").trim(),
       statement: () => cleanText(doc.querySelector("#problem-statement, div[class*='problem-statement']")?.textContent),
+      status: () => genericStatus(doc),
     };
 
   // Generic reader for any coding website outside LeetCode, HackerRank, and CodeChef.
@@ -115,5 +196,6 @@ export function readerFor(hostname: string, doc: Document = document) {
       clone.querySelectorAll("nav, header, footer, aside, script, style, noscript, textarea, .monaco-editor, .ace_editor, .CodeMirror, .cm-editor, #nischay-root").forEach((n) => n.remove());
       return cleanText(clone.textContent);
     },
+    status: () => genericStatus(doc),
   };
 }

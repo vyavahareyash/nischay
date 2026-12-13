@@ -7,10 +7,10 @@ import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
 import { MAX_FOLLOW_UPS, type Interviewer } from "./interview";
 
 // Everything in "message" is spoken by a voice (spec §4), so it is written to be heard, not read.
-const SPOKEN_STYLE = `Everything in "message" is read aloud by a voice, so write it to be heard: one or two short spoken sentences, no lists, no numbering, no brackets, no symbols or markdown, no labels like "Restatement:" or "Hint:". Say complexity in words, like "O of n" or "O of n log n", never "O(n)". Say numbers the way you would speak them.`;
+export const SPOKEN_STYLE = `Everything in "message" is read aloud by a voice, so write it to be heard: one or two short spoken sentences, no lists, no numbering, no brackets, no symbols or markdown, no labels like "Restatement:" or "Hint:". Say complexity in words, like "O of n" or "O of n log n", never "O(n)". Say numbers the way you would speak them.`;
 
 // The script each Language Mix is spoken from, and one example line in it (English words stay in Latin letters).
-const NATIVE: Record<Exclude<Language, "english">, { script: string; example: string }> = {
+export const NATIVE: Record<Exclude<Language, "english">, { script: string; example: string }> = {
   hinglish: { script: "Devanagari script", example: "पहले एक hash map बनाओ" },
   marathi: { script: "Devanagari script", example: "आधी एक hash map बनवा" },
   tamil: { script: "Tamil script", example: "நீங்க ஒரு hash map use பண்றீங்க" },

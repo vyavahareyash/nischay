@@ -1,7 +1,8 @@
 import { coach } from "@/lib/coach";
-import { limited } from "@/lib/rateLimit";
+import { helperAlternatives, helperHint } from "@/lib/helper";
+import { helperLimited, limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
-import { llmFromEnv, llmKeyHint } from "@/lib/llm";
+import { llmFromEnv, llmKeyHint, reasoningLlmFromEnv } from "@/lib/llm";
 import { romanDisplay } from "@/lib/display";
 import { problemKeyOf } from "@/lib/problem";
 
@@ -27,7 +28,14 @@ async function withDisplay(r: { status: number; data: any }, input: any, req: Re
 export async function POST(req: Request) {
   const blocked = await limited(req);
   if (blocked) return blocked;
-  const llm = llmFromEnv();
+  const input = await req.json().catch(() => null);
+  const step = input?.step;
+  const isHelper = step === "code_hint" || step === "alternatives";
+  if (isHelper) {
+    const slow = helperLimited(req); // the reasoning model costs more per call: a tighter limit on top of the shared one
+    if (slow) return slow;
+  }
+  const llm = isHelper ? reasoningLlmFromEnv() : llmFromEnv();
   if (!llm) return Response.json({ error: llmKeyHint() }, { status: 503 });
   // Only clients that ask for the stream get it: extension builds from before #28 read one JSON body
   const streams = req.headers.get("accept")?.includes("application/x-ndjson");
@@ -42,12 +50,18 @@ export async function POST(req: Request) {
     send(s);
     started();
   };
-  const input = await req.json().catch(() => null);
   const problemKey = input?.problem?.title?.trim() ? problemKeyOf(input.problem) : undefined;
   // The Student's line in Roman, converted alongside the coach call and awaited only after the last { speak } line
   const heard = romanDisplay(req, input?.language, input?.script, input?.heard, problemKey);
-  const reply = coach(input, llm, streams ? onSpeak : undefined).then((r) => {
-    logCost("coach", req, r.cost, problemKey);
+  const speak = streams ? onSpeak : undefined;
+  const call =
+    step === "code_hint"
+      ? helperHint(input, llm, speak)
+      : step === "alternatives"
+        ? helperAlternatives(input, llm, speak)
+        : coach(input, llm, speak);
+  const reply = call.then((r) => {
+    logCost(isHelper ? "helper" : "coach", req, r.cost, problemKey); // helper: its own line and byRoute total
     return r;
   });
   const first = await Promise.race([reply, early]);
