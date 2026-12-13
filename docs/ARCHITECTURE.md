@@ -75,15 +75,16 @@ stateDiagram-v2
   gap --> gap: Follow-up, still a gap (max 2 questions)
   gap --> confirm: Follow-up closes it, or Hint (stuck / cap) + Restatement
   confirm --> confirm: Correction → new Restatement
+  confirm --> explain: Rejection → Nischay asks which part
   confirm --> repeat: Confirmation → Pseudocode + Model Explanation
   repeat --> repeat: each Attempt → Explanation Score
 ```
 
 Code phase names map to glossary terms: `explain` and `gap` build the **Approach**, `confirm` awaits **Confirmation**, `repeat` collects **Attempts**.
 
-- **Confirmation by voice:** in `confirm`, every reply goes to the coach, which returns `confirmed` (a plain yes, any language), `rejected` (a plain no: Nischay asks which part), or treats it as a **Correction**. The buttons do the same without a model call.
+- **Confirmation by voice:** in `confirm`, every reply goes to the coach, which returns `confirmed` (a plain yes, any language), `rejected` (a plain no: Nischay asks which part and the phase returns to `explain`, so a later "haan" can't confirm the rejected Restatement; a yes or no to that question names no part, so Nischay asks again, while a named part goes to the model as a Correction, #101), or treats it as a **Correction**. The buttons do the same without a model call.
 - **Language Mix:** picked in the panel header and remembered in the browser. It is sent with every coach and transcribe call. Fixed UI strings are Hinglish or English; other languages get the English UI. See [ADR 0007](adr/0007-language-is-a-parameter.md).
-- **Conversation, not just answers:** every turn about the Approach is kept as `Student: …` / `Nischay (question|hint|restatement): …` lines and re-sent in full, so the model sees its own earlier questions and doesn't repeat them.
+- **Conversation, not just answers:** every turn about the Approach is kept as `Student: …` / `Nischay (question|hint|restatement|clarify): …` lines and re-sent in full, so the model sees its own earlier questions and doesn't repeat them.
 - **Stuck → Hint:** the model chooses `question`, `hint` or `restate`. "Pata nahi", "hint do" (also a button) or a wrong repeat gets a **Hint**, followed straight by the Restatement.
 - **Hard cap:** the session allows at most `MAX_GAP_QUESTIONS` (2) Gap Questions per Approach. A third question from the model is shown and then the Restatement follows, so the loop can't continue whatever the model returns.
 
