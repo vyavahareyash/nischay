@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import type { Move, Understanding } from "@/lib/coach";
 import { getSessionsCollection, type SessionDoc } from "@/lib/db";
+import type { AlternativeApproach } from "@/lib/helperPrompts";
 import { isLanguage, isScript } from "@/lib/languages";
 import { normalizeProblemKey } from "@/lib/problem";
 import { limited } from "@/lib/rateLimit";
@@ -8,7 +9,7 @@ import type { Card, Phase, Problem } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-const PHASES = new Set<Phase>(["explain", "gap", "confirm", "repeat", "done"]);
+const PHASES = new Set<string>(["explain", "gap", "confirm", "repeat", "code", "done"]);
 const CARD_WHOS = new Set<Card["who"]>(["nischay", "you", "error"]);
 const MOVES = new Set<Move>(["question", "hint", "restate", "confirmed", "rejected", "share_problem"]);
 
@@ -17,6 +18,7 @@ const MAX_KEY_LEN = 200;
 const MAX_CARDS = 200;
 const MAX_TURNS = 200;
 const MAX_STEPS = 20;
+const MAX_APPROACHES = 5;
 
 const installIdOf = (req: Request) => {
   const id = req.headers.get("x-nischay-install")?.trim() ?? "";
@@ -53,6 +55,35 @@ function sanitizeCard(raw: unknown): Card | null {
     if (!Array.isArray(c.steps) || c.steps.length > MAX_STEPS || !c.steps.every((s) => typeof s === "string" && s.length <= 500)) return null;
     out.steps = c.steps;
   }
+  if (c.speakable !== undefined) {
+    if (typeof c.speakable !== "boolean") return null;
+    out.speakable = c.speakable;
+  }
+  if (c.approaches !== undefined) {
+    if (!Array.isArray(c.approaches) || c.approaches.length > MAX_APPROACHES) return null;
+    const approaches: AlternativeApproach[] = [];
+    for (const item of c.approaches) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+      const a = item as Record<string, unknown>;
+      if (
+        typeof a.name !== "string" || !a.name.trim() || a.name.length > 200 ||
+        typeof a.intuition !== "string" || !a.intuition.trim() || a.intuition.length > 1000 ||
+        typeof a.timeComplexity !== "string" || a.timeComplexity.length > 200 ||
+        typeof a.spaceComplexity !== "string" || a.spaceComplexity.length > 200 ||
+        typeof a.tradeoff !== "string" || a.tradeoff.length > 1000
+      ) {
+        return null;
+      }
+      approaches.push({
+        name: a.name,
+        intuition: a.intuition,
+        timeComplexity: a.timeComplexity,
+        spaceComplexity: a.spaceComplexity,
+        tradeoff: a.tradeoff,
+      });
+    }
+    out.approaches = approaches;
+  }
   return out;
 }
 
@@ -85,12 +116,18 @@ function sanitizeUnderstood(raw: unknown): Understanding | null | undefined {
   return out;
 }
 
-function parsePutBody(body: unknown): { problemKey: string; update: Omit<SessionDoc, "installId" | "problemKey" | "createdAt"> } | null {
+type SessionUpdate = Omit<SessionDoc, "installId" | "problemKey" | "createdAt"> & {
+  codeTurns?: string[];
+  acceptedPrompted?: boolean;
+};
+
+function parsePutBody(body: unknown): { problemKey: string; update: SessionUpdate } | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
   const rawKey = typeof b.problemKey === "string" ? b.problemKey.trim() : "";
   if (!rawKey || rawKey.length > MAX_KEY_LEN) return null;
-  if (!PHASES.has(b.phase as Phase) || !isLanguage(b.language) || !isScript(b.script)) return null;
+  if (!PHASES.has(b.phase as string) || !isLanguage(b.language) || !isScript(b.script)) return null;
+  const phase: Phase = b.phase === "done" ? "code" : (b.phase as Phase);
   if (!Array.isArray(b.cards) || b.cards.length > MAX_CARDS) return null;
   const cards: Card[] = [];
   for (const item of b.cards) {
@@ -100,6 +137,14 @@ function parsePutBody(body: unknown): { problemKey: string; update: Omit<Session
   }
   const turnsRaw = b.turns ?? [];
   if (!Array.isArray(turnsRaw) || turnsRaw.length > MAX_TURNS || !turnsRaw.every((t) => typeof t === "string" && t.length <= 4000)) return null;
+  const codeTurnsRaw = b.codeTurns;
+  if (codeTurnsRaw !== undefined) {
+    if (!Array.isArray(codeTurnsRaw) || codeTurnsRaw.length > MAX_TURNS || !codeTurnsRaw.every((t) => typeof t === "string" && t.length <= 4000)) {
+      return null;
+    }
+  }
+  const acceptedPrompted = b.acceptedPrompted;
+  if (acceptedPrompted !== undefined && typeof acceptedPrompted !== "boolean") return null;
   const questionsAsked = b.questionsAsked ?? 0;
   const hintsGiven = b.hintsGiven ?? 0;
   const attempts = b.attempts ?? 0;
@@ -113,7 +158,7 @@ function parsePutBody(body: unknown): { problemKey: string; update: Omit<Session
     problemKey: problemKeyOf(rawKey),
     update: {
       cards,
-      phase: b.phase as Phase,
+      phase,
       language: b.language,
       script: b.script,
       turns: turnsRaw,
@@ -121,6 +166,8 @@ function parsePutBody(body: unknown): { problemKey: string; update: Omit<Session
       hintsGiven,
       attempts,
       understood,
+      ...(codeTurnsRaw !== undefined && { codeTurns: codeTurnsRaw }),
+      ...(acceptedPrompted !== undefined && { acceptedPrompted }),
       ...(problem && { problem }),
       updatedAt: new Date(),
     },
@@ -144,6 +191,7 @@ export async function GET(req: NextRequest) {
       { installId, problemKey },
       { projection: { _id: 0, installId: 0, problemKey: 0, createdAt: 0, updatedAt: 0 } },
     );
+    if (doc && (doc as { phase?: string }).phase === "done") (doc as { phase: Phase }).phase = "code";
     return Response.json({ session: doc ?? null, persisted: true });
   } catch (e) {
     console.warn("Session GET failed:", e);
@@ -167,7 +215,7 @@ export async function PUT(req: NextRequest) {
     const { problemKey, update } = parsed;
     await col.updateOne(
       { installId, problemKey },
-      { $set: update, $setOnInsert: { installId, problemKey, createdAt: update.updatedAt } },
+      { $set: update as Partial<SessionDoc>, $setOnInsert: { installId, problemKey, createdAt: update.updatedAt } },
       { upsert: true },
     );
     return Response.json({ ok: true, persisted: true });

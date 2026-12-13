@@ -61,7 +61,11 @@
     script: "Script",
     tryAgain: "Let's try that again.",
     gapFallback: "Almost there. One important step is still missing. Can you walk me through the whole approach again?",
-    shareProblem: "What problem are you encountering? Please share the problem statement first so I can help."
+    shareProblem: "What problem are you encountering? Please share the problem statement first so I can help.",
+    skipToCode: "Skip to coding",
+    otherApproaches: "Other approaches",
+    alternativesTitle: "Other approaches",
+    codeHintFailed: "Couldn't add the hint to the code editor, so it's only shown here."
   };
   var UI_HINGLISH_ROMAN = {
     greeting: "Problem samajh aaya? Apna approach bolo, jaise dost ko samjhate ho. Hindi, English, mix, sab chalega.",
@@ -97,7 +101,11 @@
     script: "Script",
     tryAgain: "Theek hai, phir se try karte hain.",
     gapFallback: "Lagbhag ho gaya. Ek zaroori step abhi baaki hai. Poora approach ek baar phir samjhaoge?",
-    shareProblem: "Tum kaunsa problem solve kar rahe ho? Pehle problem statement batao, phir main help karunga."
+    shareProblem: "Tum kaunsa problem solve kar rahe ho? Pehle problem statement batao, phir main help karunga.",
+    skipToCode: "Coding shuru karo",
+    otherApproaches: "Doosre approaches",
+    alternativesTitle: "Doosre approaches",
+    codeHintFailed: "Code editor mein hint nahi jud paaya, isliye yahin dikha raha hoon."
   };
   var UI_HINGLISH = {
     greeting: "Problem \u0938\u092E\u091D \u0906\u092F\u093E? \u0905\u092A\u0928\u093E approach \u092C\u094B\u0932\u094B, \u091C\u0948\u0938\u0947 \u0926\u094B\u0938\u094D\u0924 \u0915\u094B \u0938\u092E\u091D\u093E\u0924\u0947 \u0939\u094B. Hindi, English, mix, \u0938\u092C \u091A\u0932\u0947\u0917\u093E.",
@@ -133,7 +141,11 @@
     tryAgain: "\u0920\u0940\u0915 \u0939\u0948, \u092B\u093F\u0930 \u0938\u0947 try \u0915\u0930\u0924\u0947 \u0939\u0948\u0902.",
     script: "Script",
     native: "\u0939\u093F\u0902\u0926\u0940",
-    roman: "Roman"
+    roman: "Roman",
+    skipToCode: "Coding \u0936\u0941\u0930\u0942 \u0915\u0930\u094B",
+    otherApproaches: "\u0926\u0942\u0938\u0930\u0947 approaches",
+    alternativesTitle: "\u0926\u0942\u0938\u0930\u0947 approaches",
+    codeHintFailed: "Code editor \u092E\u0947\u0902 hint \u0928\u0939\u0940\u0902 \u091C\u0941\u0921\u093C \u092A\u093E\u092F\u093E, \u0907\u0938\u0932\u093F\u090F \u092F\u0939\u0940\u0902 \u0926\u093F\u0916\u093E \u0930\u0939\u093E \u0939\u0942\u0901."
   };
   var UI_MARATHI = {
     greeting: "Problem \u0938\u092E\u091C\u0932\u093E? \u0924\u0941\u092E\u091A\u093E approach \u0938\u093E\u0902\u0917\u093E, \u091C\u0938\u0902 \u092E\u093F\u0924\u094D\u0930\u093E\u0932\u093E \u0938\u093E\u0902\u0917\u0924\u093E. Marathi, English, mix - \u0938\u0917\u0933\u0902 \u091A\u093E\u0932\u0947\u0932.",
@@ -169,7 +181,11 @@
     script: "Script",
     tryAgain: "\u0920\u0940\u0915 \u0906\u0939\u0947, \u092A\u0941\u0928\u094D\u0939\u093E try \u0915\u0930\u0942\u092F\u093E.",
     gapFallback: "\u091C\u0935\u0933\u092A\u093E\u0938 \u091D\u093E\u0932\u0902. \u090F\u0915 \u092E\u0939\u0924\u094D\u0924\u094D\u0935\u093E\u091A\u093E step \u0905\u091C\u0942\u0928 \u0930\u093E\u0939\u093F\u0932\u093E \u0906\u0939\u0947. \u092A\u0942\u0930\u094D\u0923 approach \u092A\u0941\u0928\u094D\u0939\u093E \u090F\u0915\u0926\u093E \u0938\u093E\u0902\u0917\u093E\u0932 \u0915\u093E?",
-    shareProblem: "\u0924\u0941\u092E\u094D\u0939\u0940 \u0915\u094B\u0923\u0924\u093E problem \u0938\u094B\u0921\u0935\u0924 \u0906\u0939\u093E\u0924? \u0906\u0927\u0940 problem statement \u0938\u093E\u0902\u0917\u093E, \u092E\u0917 \u092E\u0940 \u092E\u0926\u0924 \u0915\u0930\u0924\u094B."
+    shareProblem: "\u0924\u0941\u092E\u094D\u0939\u0940 \u0915\u094B\u0923\u0924\u093E problem \u0938\u094B\u0921\u0935\u0924 \u0906\u0939\u093E\u0924? \u0906\u0927\u0940 problem statement \u0938\u093E\u0902\u0917\u093E, \u092E\u0917 \u092E\u0940 \u092E\u0926\u0924 \u0915\u0930\u0924\u094B.",
+    skipToCode: "Coding \u0938\u0941\u0930\u0942 \u0915\u0930\u093E",
+    otherApproaches: "\u0907\u0924\u0930 approaches",
+    alternativesTitle: "\u0907\u0924\u0930 approaches",
+    codeHintFailed: "Code editor \u092E\u0927\u094D\u092F\u0947 hint \u091C\u094B\u0921\u0924\u093E \u0906\u0932\u093E \u0928\u093E\u0939\u0940, \u092E\u094D\u0939\u0923\u0942\u0928 \u0907\u0925\u0947\u091A \u0926\u093E\u0916\u0935\u0924 \u0906\u0939\u0947."
   };
   var UI_TAMIL = {
     greeting: "Problem \u0BAA\u0BC1\u0BB0\u0BBF\u0BA8\u0BCD\u0BA4\u0BA4\u0BBE? \u0B89\u0B99\u0BCD\u0B95\u0BB3\u0BCD approach \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD, \u0BA8\u0BA3\u0BCD\u0BAA\u0BA9\u0BBF\u0B9F\u0BAE\u0BCD \u0B9A\u0BCA\u0BB2\u0BCD\u0BB5\u0BA4\u0BC1 \u0BAA\u0BCB\u0BB2\u0BCD. Tamil, English, mix - \u0B8E\u0BB2\u0BCD\u0BB2\u0BBE\u0BAE\u0BCD \u0B9A\u0BB0\u0BBF\u0BA4\u0BBE\u0BA9\u0BCD.",
@@ -205,7 +221,11 @@
     script: "Script",
     tryAgain: "\u0B9A\u0BB0\u0BBF, \u0BAE\u0BB1\u0BC1\u0BAA\u0B9F\u0BBF try \u0BAA\u0BA3\u0BCD\u0BA3\u0BB2\u0BBE\u0BAE\u0BCD.",
     gapFallback: "\u0B95\u0BBF\u0B9F\u0BCD\u0B9F\u0BA4\u0BCD\u0BA4\u0B9F\u0BCD\u0B9F \u0BB5\u0BA8\u0BCD\u0BA4\u0BC1\u0B9F\u0BCD\u0B9F\u0BC0\u0B99\u0BCD\u0B95. \u0B92\u0BB0\u0BC1 \u0BAE\u0BC1\u0B95\u0BCD\u0B95\u0BBF\u0BAF\u0BAE\u0BBE\u0BA9 step \u0B87\u0BA9\u0BCD\u0BA9\u0BC1\u0BAE\u0BCD \u0BB5\u0BBF\u0B9F\u0BC1\u0BAA\u0B9F\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95\u0BC1. \u0BAE\u0BC1\u0BB4\u0BC1 approach-\u0B90 \u0BAE\u0BB1\u0BC1\u0BAA\u0B9F\u0BBF \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2 \u0BAE\u0BC1\u0B9F\u0BBF\u0BAF\u0BC1\u0BAE\u0BBE?",
-    shareProblem: "\u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u0B8E\u0BA8\u0BCD\u0BA4 problem solve \u0BAA\u0BA3\u0BCD\u0BB1\u0BC0\u0B99\u0BCD\u0B95? \u0BAE\u0BC1\u0BA4\u0BB2\u0BCD\u0BB2 problem statement \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD, \u0B85\u0BAA\u0BCD\u0BAA\u0BC1\u0BB1\u0BAE\u0BCD \u0BA8\u0BBE\u0BA9\u0BCD \u0B89\u0BA4\u0BB5\u0BBF \u0BAA\u0BA3\u0BCD\u0BB1\u0BC7\u0BA9\u0BCD."
+    shareProblem: "\u0BA8\u0BC0\u0B99\u0BCD\u0B95\u0BB3\u0BCD \u0B8E\u0BA8\u0BCD\u0BA4 problem solve \u0BAA\u0BA3\u0BCD\u0BB1\u0BC0\u0B99\u0BCD\u0B95? \u0BAE\u0BC1\u0BA4\u0BB2\u0BCD\u0BB2 problem statement \u0B9A\u0BCA\u0BB2\u0BCD\u0BB2\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD, \u0B85\u0BAA\u0BCD\u0BAA\u0BC1\u0BB1\u0BAE\u0BCD \u0BA8\u0BBE\u0BA9\u0BCD \u0B89\u0BA4\u0BB5\u0BBF \u0BAA\u0BA3\u0BCD\u0BB1\u0BC7\u0BA9\u0BCD.",
+    skipToCode: "Coding \u0BA4\u0BCA\u0B9F\u0B99\u0BCD\u0B95\u0BC1\u0B99\u0BCD\u0B95\u0BB3\u0BCD",
+    otherApproaches: "\u0BAE\u0BB1\u0BCD\u0BB1 approaches",
+    alternativesTitle: "\u0BAE\u0BB1\u0BCD\u0BB1 approaches",
+    codeHintFailed: "Code editor-\u0BB2 hint \u0B9A\u0BC7\u0BB0\u0BCD\u0B95\u0BCD\u0B95 \u0BAE\u0BC1\u0B9F\u0BBF\u0BAF\u0BB2, \u0B85\u0BA4\u0BA9\u0BBE\u0BB2 \u0B87\u0B99\u0BCD\u0B95 \u0BAE\u0B9F\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD \u0B95\u0BBE\u0B9F\u0BCD\u0B9F\u0BC1\u0BB1\u0BC7\u0BA9\u0BCD."
   };
   var UI_TELUGU = {
     greeting: "Problem \u0C05\u0C30\u0C4D\u0C25\u0C2E\u0C48\u0C02\u0C26\u0C3E? \u0C2E\u0C40 approach \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F, \u0C38\u0C4D\u0C28\u0C47\u0C39\u0C3F\u0C24\u0C41\u0C21\u0C3F\u0C15\u0C3F \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C3F\u0C28\u0C1F\u0C4D\u0C1F\u0C41. Telugu, English, mix - \u0C05\u0C28\u0C4D\u0C28\u0C40 \u0C13\u0C15\u0C47.",
@@ -241,7 +261,11 @@
     script: "Script",
     tryAgain: "\u0C38\u0C30\u0C47, \u0C2E\u0C33\u0C4D\u0C33\u0C40 try \u0C1A\u0C47\u0C26\u0C4D\u0C26\u0C3E\u0C02.",
     gapFallback: "\u0C26\u0C3E\u0C26\u0C3E\u0C2A\u0C41 \u0C35\u0C1A\u0C4D\u0C1A\u0C47\u0C38\u0C3F\u0C02\u0C26\u0C3F. \u0C12\u0C15 \u0C2E\u0C41\u0C16\u0C4D\u0C2F\u0C2E\u0C48\u0C28 step \u0C07\u0C02\u0C15\u0C3E \u0C2E\u0C3F\u0C17\u0C3F\u0C32\u0C3F \u0C09\u0C02\u0C26\u0C3F. \u0C2E\u0C4A\u0C24\u0C4D\u0C24\u0C02 approach \u0C2E\u0C33\u0C4D\u0C33\u0C40 \u0C12\u0C15\u0C38\u0C3E\u0C30\u0C3F \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C17\u0C32\u0C30\u0C3E?",
-    shareProblem: "\u0C2E\u0C40\u0C30\u0C41 \u0C0F problem solve \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C30\u0C41? \u0C2E\u0C41\u0C02\u0C26\u0C41 problem statement \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F, \u0C24\u0C30\u0C4D\u0C35\u0C3E\u0C24 \u0C28\u0C47\u0C28\u0C41 \u0C38\u0C39\u0C3E\u0C2F\u0C02 \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C3E\u0C28\u0C41."
+    shareProblem: "\u0C2E\u0C40\u0C30\u0C41 \u0C0F problem solve \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C30\u0C41? \u0C2E\u0C41\u0C02\u0C26\u0C41 problem statement \u0C1A\u0C46\u0C2A\u0C4D\u0C2A\u0C02\u0C21\u0C3F, \u0C24\u0C30\u0C4D\u0C35\u0C3E\u0C24 \u0C28\u0C47\u0C28\u0C41 \u0C38\u0C39\u0C3E\u0C2F\u0C02 \u0C1A\u0C47\u0C38\u0C4D\u0C24\u0C3E\u0C28\u0C41.",
+    skipToCode: "Coding \u0C2E\u0C4A\u0C26\u0C32\u0C41\u0C2A\u0C46\u0C1F\u0C4D\u0C1F\u0C02\u0C21\u0C3F",
+    otherApproaches: "\u0C07\u0C24\u0C30 approaches",
+    alternativesTitle: "\u0C07\u0C24\u0C30 approaches",
+    codeHintFailed: "Code editor \u0C32\u0C4B hint \u0C1C\u0C4B\u0C21\u0C3F\u0C02\u0C1A\u0C32\u0C47\u0C15\u0C2A\u0C4B\u0C2F\u0C3E\u0C28\u0C41, \u0C05\u0C02\u0C26\u0C41\u0C15\u0C47 \u0C07\u0C15\u0C4D\u0C15\u0C21 \u0C2E\u0C3E\u0C24\u0C4D\u0C30\u0C2E\u0C47 \u0C1A\u0C42\u0C2A\u0C3F\u0C38\u0C4D\u0C24\u0C41\u0C28\u0C4D\u0C28\u0C3E\u0C28\u0C41."
   };
   var UI_KANNADA = {
     greeting: "Problem \u0C85\u0CB0\u0CCD\u0CA5\u0CB5\u0CBE\u0CAF\u0CBF\u0CA4\u0CBE? \u0CA8\u0CBF\u0CAE\u0CCD\u0CAE approach \u0CB9\u0CC7\u0CB3\u0CBF, \u0CB8\u0CCD\u0CA8\u0CC7\u0CB9\u0CBF\u0CA4\u0CA8\u0CBF\u0C97\u0CC6 \u0CB9\u0CC7\u0CB3\u0CC1\u0CB5\u0C82\u0CA4\u0CC6. Kannada, English, mix - \u0C8E\u0CB2\u0CCD\u0CB2\u0CBE \u0C86\u0C97\u0CC1\u0CA4\u0CCD\u0CA4\u0CC6.",
@@ -277,7 +301,11 @@
     script: "Script",
     tryAgain: "\u0CB8\u0CB0\u0CBF, \u0CAE\u0CA4\u0CCD\u0CA4\u0CC6 try \u0CAE\u0CBE\u0CA1\u0CCB\u0CA3.",
     gapFallback: "\u0CAC\u0CB9\u0CC1\u0CA4\u0CC7\u0C95 \u0C86\u0CAF\u0CCD\u0CA4\u0CC1. \u0C92\u0C82\u0CA6\u0CC1 \u0CAE\u0CC1\u0C96\u0CCD\u0CAF step \u0C87\u0CA8\u0CCD\u0CA8\u0CC2 \u0CAC\u0CBE\u0C95\u0CBF \u0C87\u0CA6\u0CC6. \u0CAA\u0CC2\u0CB0\u0CCD\u0CA4\u0CBF approach \u0CAE\u0CA4\u0CCD\u0CA4\u0CCA\u0CAE\u0CCD\u0CAE\u0CC6 \u0CB9\u0CC7\u0CB3\u0CCD\u0CA4\u0CC0\u0CB0\u0CBE?",
-    shareProblem: "\u0CA8\u0CC0\u0CB5\u0CC1 \u0CAF\u0CBE\u0CB5 problem solve \u0CAE\u0CBE\u0CA1\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC0\u0CB0\u0CBF? \u0CAE\u0CCA\u0CA6\u0CB2\u0CC1 problem statement \u0CB9\u0CC7\u0CB3\u0CBF, \u0C86\u0CAE\u0CC7\u0CB2\u0CC6 \u0CA8\u0CBE\u0CA8\u0CC1 \u0CB8\u0CB9\u0CBE\u0CAF \u0CAE\u0CBE\u0CA1\u0CCD\u0CA4\u0CC0\u0CA8\u0CBF."
+    shareProblem: "\u0CA8\u0CC0\u0CB5\u0CC1 \u0CAF\u0CBE\u0CB5 problem solve \u0CAE\u0CBE\u0CA1\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC0\u0CB0\u0CBF? \u0CAE\u0CCA\u0CA6\u0CB2\u0CC1 problem statement \u0CB9\u0CC7\u0CB3\u0CBF, \u0C86\u0CAE\u0CC7\u0CB2\u0CC6 \u0CA8\u0CBE\u0CA8\u0CC1 \u0CB8\u0CB9\u0CBE\u0CAF \u0CAE\u0CBE\u0CA1\u0CCD\u0CA4\u0CC0\u0CA8\u0CBF.",
+    skipToCode: "Coding \u0CB6\u0CC1\u0CB0\u0CC1 \u0CAE\u0CBE\u0CA1\u0CBF",
+    otherApproaches: "\u0CAC\u0CC7\u0CB0\u0CC6 approaches",
+    alternativesTitle: "\u0CAC\u0CC7\u0CB0\u0CC6 approaches",
+    codeHintFailed: "Code editor \u0CA8\u0CB2\u0CCD\u0CB2\u0CBF hint \u0CB8\u0CC7\u0CB0\u0CBF\u0CB8\u0CB2\u0CC1 \u0C86\u0C97\u0CB2\u0CBF\u0CB2\u0CCD\u0CB2, \u0C85\u0CA6\u0C95\u0CCD\u0C95\u0CC6 \u0C87\u0CB2\u0CCD\u0CB2\u0CBF \u0CAE\u0CBE\u0CA4\u0CCD\u0CB0 \u0CA4\u0CCB\u0CB0\u0CBF\u0CB8\u0CC1\u0CA4\u0CCD\u0CA4\u0CBF\u0CA6\u0CCD\u0CA6\u0CC7\u0CA8\u0CC6."
   };
   var UI_BENGALI = {
     greeting: "Problem \u09AC\u09C1\u099D\u09B2\u09C7? \u09A4\u09CB\u09AE\u09BE\u09B0 approach \u09AC\u09B2\u09CB, \u09AF\u09C7\u09AE\u09A8 \u09AC\u09A8\u09CD\u09A7\u09C1\u0995\u09C7 \u09AC\u09B2\u09A4\u09C7\u0964 Bengali, English, mix - \u09B8\u09AC \u099A\u09B2\u09AC\u09C7\u0964",
@@ -313,7 +341,11 @@
     script: "Script",
     tryAgain: "\u09A0\u09BF\u0995 \u0986\u099B\u09C7, \u0986\u09AC\u09BE\u09B0 try \u0995\u09B0\u09BF\u0964",
     gapFallback: "\u09AA\u09CD\u09B0\u09BE\u09AF\u09BC \u09B9\u09AF\u09BC\u09C7 \u0997\u09C7\u099B\u09C7\u0964 \u098F\u0995\u099F\u09BE \u099C\u09B0\u09C1\u09B0\u09BF step \u098F\u0996\u09A8\u0993 \u09AC\u09BE\u0995\u09BF \u0986\u099B\u09C7\u0964 \u09AA\u09C1\u09B0\u09CB approach \u0986\u09B0\u09C7\u0995\u09AC\u09BE\u09B0 \u09AC\u09B2\u09AC\u09C7?",
-    shareProblem: "\u09A4\u09C1\u09AE\u09BF \u0995\u09CB\u09A8 problem solve \u0995\u09B0\u099B? \u0986\u0997\u09C7 problem statement \u09AC\u09B2\u09CB, \u09A4\u09BE\u09B0\u09AA\u09B0 \u0986\u09AE\u09BF \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF \u0995\u09B0\u09AC\u0964"
+    shareProblem: "\u09A4\u09C1\u09AE\u09BF \u0995\u09CB\u09A8 problem solve \u0995\u09B0\u099B? \u0986\u0997\u09C7 problem statement \u09AC\u09B2\u09CB, \u09A4\u09BE\u09B0\u09AA\u09B0 \u0986\u09AE\u09BF \u09B8\u09BE\u09B9\u09BE\u09AF\u09CD\u09AF \u0995\u09B0\u09AC\u0964",
+    skipToCode: "Coding \u09B6\u09C1\u09B0\u09C1 \u0995\u09B0\u09CB",
+    otherApproaches: "\u0985\u09A8\u09CD\u09AF approaches",
+    alternativesTitle: "\u0985\u09A8\u09CD\u09AF approaches",
+    codeHintFailed: "Code editor-\u098F hint \u09AF\u09CB\u0997 \u0995\u09B0\u09BE \u09AF\u09BE\u09AF\u09BC\u09A8\u09BF, \u09A4\u09BE\u0987 \u09B6\u09C1\u09A7\u09C1 \u098F\u0996\u09BE\u09A8\u09C7\u0987 \u09A6\u09C7\u0996\u09BE\u099A\u09CD\u099B\u09BF\u0964"
   };
   var DEFAULT_SCRIPT = "native";
   var isScript = (x) => x === "native" || x === "roman";
@@ -361,7 +393,11 @@
       script: "Script",
       tryAgain: "Theek aahe, punha try karuya.",
       gapFallback: "Javalpas jhala. Ek mahattvacha step ajun rahila aahe. Purn approach punha ekda sangal ka?",
-      shareProblem: "Tumhi konta problem sodvat aahat? Aadhi problem statement sanga, mag mi madat karto."
+      shareProblem: "Tumhi konta problem sodvat aahat? Aadhi problem statement sanga, mag mi madat karto.",
+      skipToCode: "Coding suru kara",
+      otherApproaches: "Itar approaches",
+      alternativesTitle: "Itar approaches",
+      codeHintFailed: "Code editor madhye hint jodta aala nahi, mhanun ithech dakhvat aahe."
     },
     tamil: {
       greeting: "Problem purindhatha? Ungal approach sollungal, nanbanidam solvadhu pola. Tamil, English, mix - ellam sari thaan.",
@@ -397,7 +433,11 @@
       script: "Script",
       tryAgain: "Sari, marubadi try pannalaam.",
       gapFallback: "Kittathatta vandhuteenga. Oru mukkiyamaana step innum vidupattirukku. Muzhu approach-ai marubadi solla mudiyuma?",
-      shareProblem: "Neengal endha problem solve panreenga? Mudhalla problem statement sollungal, apuram naan udhavi panren."
+      shareProblem: "Neengal endha problem solve panreenga? Mudhalla problem statement sollungal, apuram naan udhavi panren.",
+      skipToCode: "Coding thodangungal",
+      otherApproaches: "Matra approaches",
+      alternativesTitle: "Matra approaches",
+      codeHintFailed: "Code editor-la hint serkka mudiyala, adhanaala inga mattum kaatturen."
     },
     telugu: {
       greeting: "Problem artham aindaa? Mee approach cheppandi, snehithudiki cheppinattu. Telugu, English, mix - anni okay.",
@@ -433,7 +473,11 @@
       script: "Script",
       tryAgain: "Sare, malli try cheddaam.",
       gapFallback: "Daadaapu vachchesindi. Oka mukhyamaina step inka migili undi. Mottam approach malli okasaari cheppagalaraa?",
-      shareProblem: "Meeru ye problem solve chestunnaaru? Mundu problem statement cheppandi, tarvata nenu sahaayam chestaanu."
+      shareProblem: "Meeru ye problem solve chestunnaaru? Mundu problem statement cheppandi, tarvata nenu sahaayam chestaanu.",
+      skipToCode: "Coding modalupettandi",
+      otherApproaches: "Itara approaches",
+      alternativesTitle: "Itara approaches",
+      codeHintFailed: "Code editor lo hint jodincha lekapoyanu, anduke ikkada matrame chupistunnanu."
     },
     kannada: {
       greeting: "Problem artha aayitaa? Nimma approach heli, snehitanige helodante. Kannada, English, mix - ellaa aagutte.",
@@ -469,7 +513,11 @@
       script: "Script",
       tryAgain: "Sari, matte try maadona.",
       gapFallback: "Bahuteka aayitu. Ondu mukhya step innu baaki ide. Purti approach mattomme helteeraa?",
-      shareProblem: "Neevu yaava problem solve maadtiddeeri? Modalu problem statement heli, aamele naanu sahaaya maadteeni."
+      shareProblem: "Neevu yaava problem solve maadtiddeeri? Modalu problem statement heli, aamele naanu sahaaya maadteeni.",
+      skipToCode: "Coding shuru maadi",
+      otherApproaches: "Bere approaches",
+      alternativesTitle: "Bere approaches",
+      codeHintFailed: "Code editor nalli hint serisalu aagalilla, adakke illi maatra torisuttiddene."
     },
     bengali: {
       greeting: "Problem bujhle? Tomar approach bolo, jemon bondhuke bolte. Bengali, English, mix - sob cholbe.",
@@ -505,7 +553,11 @@
       script: "Script",
       tryAgain: "Thik ache, abar try kori.",
       gapFallback: "Prai hoye geche. Ekta joruri step ekhono baki ache. Puro approach arekbar bolbe?",
-      shareProblem: "Tumi kon problem solve korchho? Age problem statement bolo, tarpor ami sahajyo korbo."
+      shareProblem: "Tumi kon problem solve korchho? Age problem statement bolo, tarpor ami sahajyo korbo.",
+      skipToCode: "Coding shuru koro",
+      otherApproaches: "Onno approaches",
+      alternativesTitle: "Onno approaches",
+      codeHintFailed: "Code editor-e hint jog kora jayni, tai shudhu ekhanei dekhaachhi."
     }
   };
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
@@ -515,7 +567,7 @@
   var problemKeyOf = (problem) => normalizeProblemKey(problem?.title);
 
   // lib/session.ts
-  var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
+  var stageOf = (p) => p === "repeat" ? 1 : p === "code" ? 2 : 0;
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
@@ -523,7 +575,10 @@
   var actionsOf = (s) => s.busy ? [] : s.phase === "confirm" ? [
     { label: s.ui.confirmYes, run: "accept" },
     { label: s.ui.confirmNo, run: "reject" }
-  ] : s.phase === "gap" ? [{ label: s.ui.askHint, run: "askHint" }] : [];
+  ] : s.phase === "gap" ? [{ label: s.ui.askHint, run: "askHint" }] : s.phase === "repeat" ? [{ label: s.ui.skipToCode, run: "skipToCode" }] : s.phase === "code" ? [
+    { label: s.ui.askHint, run: "askCodeHint" },
+    { label: s.ui.otherApproaches, run: "askAlternatives" }
+  ] : [];
   var micLabel = (s) => s.listening ? s.ui.listening : s.speaking ? s.handsFree ? s.ui.interrupt : s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
   var freshState = (language, problem, handsFree = true, script = DEFAULT_SCRIPT) => ({
     cards: [greetingCard(uiFor(language, script), problem)],
@@ -633,6 +688,8 @@
     let hintsGiven = 0;
     let attempts = 0;
     let understood = null;
+    let codeTurns = [];
+    let acceptedPrompted = false;
     let mic = null;
     let epoch = 0;
     let looping = false;
@@ -659,7 +716,7 @@
     const flat = (t) => t.replace(/\s+/g, " ").trim();
     const add = (c) => {
       set({ cards: [...state.cards, c] });
-      if (!(state.handsFree && looping && c.who === "nischay")) return;
+      if (!(state.handsFree && (looping || c.speakable) && c.who === "nischay")) return;
       if (silenced) {
         silenced = false;
         early = [];
@@ -707,6 +764,8 @@
       }
       if (turns.length === 0 && state.phase === "explain") {
         epoch++;
+        codeTurns = [];
+        acceptedPrompted = false;
         set({ cards: [greetingCard(state.ui, problem)] });
       } else {
         reset(state.language, false, p);
@@ -721,6 +780,7 @@
       set({ handsFree: on2 });
       if (on2) {
         unlock();
+        if (state.phase === "code") return;
         emptyRounds = 0;
         loop(true);
         resume();
@@ -742,7 +802,7 @@
     }
     function resume() {
       if (disposed || !looping || !state.handsFree || state.busy || state.speaking) return;
-      if (state.phase === "done" || state.cards.at(-1)?.who === "error") return loop(false);
+      if (state.phase === "code" || state.cards.at(-1)?.who === "error") return loop(false);
       record(true);
     }
     const voices = /* @__PURE__ */ new Map();
@@ -822,13 +882,13 @@
       if (canStream) inFlight.set(key, p);
       return p;
     }
-    async function coach(body) {
+    async function coach(body, speakable = false) {
       set({ busy: true });
       early = [];
       silenced = false;
       try {
         const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
-          if (!text || silenced || !(state.handsFree && looping)) return;
+          if (!text || silenced || !(state.handsFree && (looping || speakable))) return;
           early.push(text);
           enqueue(text, state.language);
         });
@@ -866,7 +926,9 @@
         questionsAsked,
         hintsGiven,
         attempts,
-        understood
+        understood,
+        codeTurns: [...codeTurns],
+        acceptedPrompted
       };
       pendingSaves.add(key);
       persistQueue = persistQueue.catch(() => {
@@ -910,10 +972,13 @@
           problem = saved2.problem;
         }
         turns = Array.isArray(saved2.turns) ? saved2.turns : [];
+        codeTurns = Array.isArray(saved2.codeTurns) ? saved2.codeTurns : [];
+        acceptedPrompted = Boolean(saved2.acceptedPrompted);
         questionsAsked = saved2.questionsAsked ?? 0;
         hintsGiven = saved2.hintsGiven ?? 0;
         attempts = saved2.attempts ?? 0;
         understood = saved2.understood ?? null;
+        const phase = saved2.phase === "done" ? "code" : saved2.phase;
         const language = isLanguage(saved2.language) ? saved2.language : state.language;
         script = isScript(saved2.script) ? saved2.script : script;
         try {
@@ -922,8 +987,8 @@
         } catch {
         }
         const ui = uiFor(language, script);
-        set({ cards: saved2.cards, phase: saved2.phase, language, script, ui });
-        if ((saved2.phase === "repeat" || saved2.phase === "done") && understood?.pseudocode?.length) {
+        set({ cards: saved2.cards, phase, language, script, ui });
+        if ((phase === "repeat" || phase === "code") && understood?.pseudocode?.length) {
           writePseudocode(understood.pseudocode, true);
         }
       }).catch(() => {
@@ -1017,9 +1082,11 @@
         turns.push(`Student (reply to restatement): ${text}`);
         return understand(text);
       }
-      if (state.phase === "done") {
-        add({ who: "nischay", ...line("done") });
-        return persist();
+      if (state.phase === "code") {
+        if (/\b(?:other|another|different|alternative|any\s+other|dusra|doosra|naya|aur\s+koi|koi\s+aur)\s+(?:approach|approaches|way|ways|method|methods)\b|\balternatives?\b/i.test(text)) {
+          return runAlternatives(text);
+        }
+        return runCodeHint(text);
       }
       const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
       if (!s) return;
@@ -1030,8 +1097,89 @@
       attempts++;
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
-      if (over) set({ phase: "done" });
+      if (over) {
+        set({ phase: "code" });
+        loop(false);
+      }
       persist();
+    }
+    async function runCodeHint(question) {
+      const myEpoch = epoch;
+      set({ busy: true });
+      try {
+        const ctx = await host.readCodeContext?.().catch(() => null) ?? { code: "", error: "" };
+        if (disposed || myEpoch !== epoch) return;
+        const data = await coach(
+          {
+            step: "code_hint",
+            transcript: turns.join("\n"),
+            heard: question,
+            code: ctx.code,
+            error: ctx.error,
+            pseudocode: understood?.pseudocode ?? [],
+            history: codeTurns.join("\n"),
+            question
+          },
+          true
+        );
+        if (!data || disposed || myEpoch !== epoch) return;
+        const message = typeof data.message === "string" ? data.message.trim() : "";
+        const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : void 0;
+        if (message) {
+          codeTurns.push(`Student: ${question}`, `Nischay (hint): ${message}`);
+          if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+          add({
+            who: "nischay",
+            title: state.ui.hintTitle,
+            text: display ?? message,
+            say: message,
+            speakable: true
+          });
+        }
+        if (typeof data.editorHint === "string" && data.editorHint.trim()) {
+          host.insertCodeHint?.(data.editorHint.trim(), data.targetLine ?? null);
+        }
+        persist();
+      } finally {
+        if (state.busy) set({ busy: false });
+      }
+    }
+    async function runAlternatives(heard) {
+      const myEpoch = epoch;
+      set({ busy: true });
+      try {
+        const ctx = await host.readCodeContext?.().catch(() => null) ?? { code: "", error: "" };
+        if (disposed || myEpoch !== epoch) return false;
+        const approach = understood?.pseudocode?.length ? understood.pseudocode.join("\n") : turns.join("\n");
+        const data = await coach(
+          {
+            step: "alternatives",
+            code: ctx.code,
+            approach,
+            ...heard && { heard }
+          },
+          true
+        );
+        if (!data || disposed || myEpoch !== epoch) return false;
+        const message = typeof data.message === "string" ? data.message.trim() : "";
+        const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : void 0;
+        const approaches = Array.isArray(data.approaches) ? data.approaches : [];
+        if (heard) codeTurns.push(`Student: ${heard}`);
+        if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
+        if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+        add({
+          who: "nischay",
+          title: state.ui.alternativesTitle,
+          text: display ?? message,
+          say: message,
+          approaches,
+          speakable: true
+        });
+        persist();
+        return true;
+      } finally {
+        if (state.busy) set({ busy: false });
+      }
     }
     let warnedFallback = false;
     const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script, problemKeyOf(problem));
@@ -1198,6 +1346,8 @@
       hintsGiven = 0;
       attempts = 0;
       understood = null;
+      codeTurns = [];
+      acceptedPrompted = false;
       problem = nextProblem !== void 0 ? nextProblem : host.problem?.();
       set(freshState(language, problem, state.handsFree, script));
     }
@@ -1206,6 +1356,38 @@
       dropClip();
       const e = epoch;
       hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume());
+    }
+    function skipToCode() {
+      if (state.phase !== "repeat" || state.busy) return;
+      stopLoop();
+      set({ phase: "code" });
+      persist();
+    }
+    async function askCodeHint(question) {
+      if (state.phase !== "code" || state.busy) return;
+      unlock();
+      dropClip();
+      const q = question?.trim();
+      if (q) {
+        add({ who: "you", text: q });
+        await runCodeHint(q);
+      } else {
+        add({ who: "you", text: state.ui.askHint });
+        await runCodeHint(native().askHint);
+      }
+    }
+    async function askAlternatives() {
+      if (state.phase !== "code" || state.busy) return;
+      unlock();
+      dropClip();
+      add({ who: "you", text: state.ui.otherApproaches });
+      await runAlternatives(native().otherApproaches);
+    }
+    async function notifyCodeOutcome(outcome) {
+      if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;
+      acceptedPrompted = true;
+      const ok = await runAlternatives();
+      if (!ok) persist();
     }
     if (host.autoHydrate !== false) hydrate(problem);
     return {
@@ -1217,6 +1399,11 @@
       // While listening or thinking a press does nothing: silence ends the turn, and pauseHandsFree stops the loop.
       micDown: () => {
         unlock();
+        if (state.phase === "code") {
+          if (mic || state.busy) return;
+          hush();
+          return record(false);
+        }
         if (state.handsFree) {
           if (!looping) {
             emptyRounds = 0;
@@ -1235,7 +1422,7 @@
       pauseHandsFree: pauseLoop,
       // the Pause button: a turn already sent is kept, its reply shown unspoken
       micUp: () => {
-        if (!state.handsFree) mic?.stop();
+        if (!state.handsFree || state.phase === "code") mic?.stop();
       },
       // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
       accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
@@ -1243,6 +1430,10 @@
       reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${native().confirmNo}`), reject()),
       say,
       askHint,
+      skipToCode,
+      askCodeHint,
+      askAlternatives,
+      notifyCodeOutcome,
       setLanguage,
       setScript,
       setHandsFree,

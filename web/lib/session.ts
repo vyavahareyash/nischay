@@ -2,6 +2,7 @@
 // Chrome extension share it. Each host supplies only an Api, where the Problem comes from, and how
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
 import type { Understanding } from "./coach";
+import type { AlternativeApproach } from "./helperPrompts";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, UI_EN, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { problemKeyOf } from "./problem";
 
@@ -16,10 +17,12 @@ export type Card = {
   english?: boolean;
   extra?: { text: string; english: true };
   steps?: string[]; // the restated Pseudocode, shown as numbered lines before the Student confirms it
+  approaches?: AlternativeApproach[];
+  speakable?: boolean;
 };
-export type Phase = "explain" | "gap" | "confirm" | "repeat" | "done";
+export type Phase = "explain" | "gap" | "confirm" | "repeat" | "code";
 // The Stage shown in the stepper, as an index into ui.stages: Approach, Interview English, Code.
-export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "done" ? 2 : 0);
+export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "code" ? 2 : 0);
 export type Problem = { title: string; statement: string };
 
 export type SavedSession = {
@@ -33,6 +36,8 @@ export type SavedSession = {
   hintsGiven: number;
   attempts: number;
   understood: Understanding | null;
+  codeTurns?: string[];
+  acceptedPrompted?: boolean;
 };
 
 export { problemKeyOf } from "./problem";
@@ -63,7 +68,7 @@ type Reply = { ok: boolean; status: number; data: any };
 
 // What both front ends show for a State, so the web demo and the extension panel can't drift apart.
 // run names the Session method the button calls.
-export type Action = { label: string; run: "accept" | "reject" | "askHint" };
+export type Action = { label: string; run: "accept" | "reject" | "askHint" | "askCodeHint" | "askAlternatives" | "skipToCode" };
 export const actionsOf = (s: State): Action[] =>
   s.busy
     ? []
@@ -74,7 +79,14 @@ export const actionsOf = (s: State): Action[] =>
         ]
       : s.phase === "gap"
         ? [{ label: s.ui.askHint, run: "askHint" }]
-        : [];
+        : s.phase === "repeat"
+          ? [{ label: s.ui.skipToCode, run: "skipToCode" }]
+          : s.phase === "code"
+            ? [
+                { label: s.ui.askHint, run: "askCodeHint" },
+                { label: s.ui.otherApproaches, run: "askAlternatives" },
+              ]
+            : [];
 export const micLabel = (s: State) =>
   s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
 
@@ -96,6 +108,8 @@ export type Host = {
   api: Api;
   problem(): Problem | undefined; // undefined: the server's demo Problem
   writePseudocode(steps: string[], title?: string, fromHydrate?: boolean): void;
+  readCodeContext?: () => Promise<{ code: string; error: string; accepted?: boolean }>;
+  insertCodeHint?: (hint: string, targetLine?: number | null) => void;
   onChange(state: State): void;
   autoHydrate?: boolean;
 };
@@ -321,6 +335,8 @@ export function createSession(host: Host) {
   let hintsGiven = 0; // for the whole Approach, like Gap Questions: the coach restates after MAX_HINTS
   let attempts = 0;
   let understood: Understanding | null = null;
+  let codeTurns: string[] = [];
+  let acceptedPrompted = false;
   let mic: { stop(): void } | null = null;
   // Bumped by Start over, a language change, a new Problem and Hands-free off: a clip recorded before is
   // dropped and the listening loop doesn't resume, so there's no ghost mic.
@@ -356,7 +372,7 @@ export function createSession(host: Host) {
   const add = (c: Card) => {
     set({ cards: [...state.cards, c] });
     // Hands-free: every Nischay reply is spoken, in order (LATENCY.md: SPEAK_ALL = true)
-    if (!(state.handsFree && looping && c.who === "nischay")) return;
+    if (!(state.handsFree && (looping || c.speakable) && c.who === "nischay")) return;
     if (silenced) {
       silenced = false;
       early = [];
@@ -407,6 +423,8 @@ export function createSession(host: Host) {
     }
     if (turns.length === 0 && state.phase === "explain") {
       epoch++;
+      codeTurns = [];
+      acceptedPrompted = false;
       set({ cards: [greetingCard(state.ui, problem)] });
     } else {
       reset(state.language, false, p); // mid-session: the conversation was about another Problem
@@ -421,6 +439,7 @@ export function createSession(host: Host) {
     set({ handsFree: on });
     if (on) {
       unlock(); // the toggle is a tap: later replies can play
+      if (state.phase === "code") return;
       emptyRounds = 0;
       loop(true);
       resume();
@@ -450,7 +469,7 @@ export function createSession(host: Host) {
   function resume() {
     if (disposed || !looping || !state.handsFree || state.busy || state.speaking) return;
     // over or failed: the loop stops, so the mic button offers play, not pause
-    if (state.phase === "done" || state.cards.at(-1)?.who === "error") return loop(false);
+    if (state.phase === "code" || state.cards.at(-1)?.who === "error") return loop(false);
     record(true);
   }
 
@@ -557,14 +576,14 @@ export function createSession(host: Host) {
   }
 
   // ---- coaching
-  async function coach(body: { step: "understand" | "score"; transcript: string; [k: string]: unknown }) {
+  async function coach(body: { step: "understand" | "score" | "code_hint" | "alternatives"; [k: string]: unknown }, speakable = false) {
     set({ busy: true });
     early = [];
     silenced = false;
     try {
       const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
         // also after Start over, a language change or an interrupt: the rest is dropped
-        if (!text || silenced || !(state.handsFree && looping)) return;
+        if (!text || silenced || !(state.handsFree && (looping || speakable))) return;
         early.push(text);
         enqueue(text, state.language);
       });
@@ -605,6 +624,8 @@ export function createSession(host: Host) {
       hintsGiven,
       attempts,
       understood,
+      codeTurns: [...codeTurns],
+      acceptedPrompted,
     };
     pendingSaves.add(key);
     persistQueue = persistQueue
@@ -653,10 +674,13 @@ export function createSession(host: Host) {
           problem = saved.problem;
         }
         turns = Array.isArray(saved.turns) ? saved.turns : [];
+        codeTurns = Array.isArray(saved.codeTurns) ? saved.codeTurns : [];
+        acceptedPrompted = Boolean(saved.acceptedPrompted);
         questionsAsked = saved.questionsAsked ?? 0;
         hintsGiven = saved.hintsGiven ?? 0;
         attempts = saved.attempts ?? 0;
         understood = saved.understood ?? null;
+        const phase: Phase = (saved.phase as string) === "done" ? "code" : saved.phase;
         const language = isLanguage(saved.language) ? saved.language : state.language;
         script = isScript(saved.script) ? saved.script : script;
         try {
@@ -664,8 +688,8 @@ export function createSession(host: Host) {
           localStorage.setItem(SCRIPT_KEY, script);
         } catch {}
         const ui = uiFor(language, script);
-        set({ cards: saved.cards, phase: saved.phase, language, script, ui });
-        if ((saved.phase === "repeat" || saved.phase === "done") && understood?.pseudocode?.length) {
+        set({ cards: saved.cards, phase, language, script, ui });
+        if ((phase === "repeat" || phase === "code") && understood?.pseudocode?.length) {
           writePseudocode(understood.pseudocode, true);
         }
       })
@@ -776,9 +800,11 @@ export function createSession(host: Host) {
       turns.push(`Student (reply to restatement): ${text}`);
       return understand(text);
     }
-    if (state.phase === "done") {
-      add({ who: "nischay", ...line("done") });
-      return persist();
+    if (state.phase === "code") {
+      if (/\b(?:other|another|different|alternative|any\s+other|dusra|doosra|naya|aur\s+koi|koi\s+aur)\s+(?:approach|approaches|way|ways|method|methods)\b|\balternatives?\b/i.test(text)) {
+        return runAlternatives(text);
+      }
+      return runCodeHint(text);
     }
     const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
     if (!s) return;
@@ -790,8 +816,91 @@ export function createSession(host: Host) {
     const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
     // one English reply: score, strength, what to add, then the wrap-up or "try again"
     add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
-    if (over) set({ phase: "done" });
+    if (over) {
+      set({ phase: "code" });
+      loop(false);
+    }
     persist();
+  }
+
+  async function runCodeHint(question: string) {
+    const myEpoch = epoch;
+    set({ busy: true });
+    try {
+      const ctx = (await host.readCodeContext?.().catch(() => null)) ?? { code: "", error: "" };
+      if (disposed || myEpoch !== epoch) return;
+      const data = await coach(
+        {
+          step: "code_hint",
+          transcript: turns.join("\n"),
+          heard: question,
+          code: ctx.code,
+          error: ctx.error,
+          pseudocode: understood?.pseudocode ?? [],
+          history: codeTurns.join("\n"),
+          question,
+        },
+        true,
+      );
+      if (!data || disposed || myEpoch !== epoch) return;
+      const message = typeof data.message === "string" ? data.message.trim() : "";
+      const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
+      if (message) {
+        codeTurns.push(`Student: ${question}`, `Nischay (hint): ${message}`);
+        if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+        add({
+          who: "nischay",
+          title: state.ui.hintTitle,
+          text: display ?? message,
+          say: message,
+          speakable: true,
+        });
+      }
+      if (typeof data.editorHint === "string" && data.editorHint.trim()) {
+        host.insertCodeHint?.(data.editorHint.trim(), data.targetLine ?? null);
+      }
+      persist();
+    } finally {
+      if (state.busy) set({ busy: false });
+    }
+  }
+
+  async function runAlternatives(heard?: string) {
+    const myEpoch = epoch;
+    set({ busy: true });
+    try {
+      const ctx = (await host.readCodeContext?.().catch(() => null)) ?? { code: "", error: "" };
+      if (disposed || myEpoch !== epoch) return false;
+      const approach = understood?.pseudocode?.length ? understood.pseudocode.join("\n") : turns.join("\n");
+      const data = await coach(
+        {
+          step: "alternatives",
+          code: ctx.code,
+          approach,
+          ...(heard && { heard }),
+        },
+        true,
+      );
+      if (!data || disposed || myEpoch !== epoch) return false;
+      const message = typeof data.message === "string" ? data.message.trim() : "";
+      const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
+      const approaches = Array.isArray(data.approaches) ? data.approaches : [];
+      if (heard) codeTurns.push(`Student: ${heard}`);
+      if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
+      if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+      add({
+        who: "nischay",
+        title: state.ui.alternativesTitle,
+        text: display ?? message,
+        say: message,
+        approaches,
+        speakable: true,
+      });
+      persist();
+      return true;
+    } finally {
+      if (state.busy) set({ busy: false });
+    }
   }
 
   // Sarvam transcript (native), or null to fall back to the browser's (no key, or Sarvam failed).
@@ -989,6 +1098,8 @@ export function createSession(host: Host) {
     hintsGiven = 0;
     attempts = 0;
     understood = null;
+    codeTurns = [];
+    acceptedPrompted = false;
     problem = nextProblem !== undefined ? nextProblem : host.problem?.();
     set(freshState(language, problem, state.handsFree, script));
   }
@@ -1002,6 +1113,42 @@ export function createSession(host: Host) {
     hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
   }
 
+  function skipToCode() {
+    if (state.phase !== "repeat" || state.busy) return;
+    stopLoop();
+    set({ phase: "code" });
+    persist();
+  }
+
+  async function askCodeHint(question?: string) {
+    if (state.phase !== "code" || state.busy) return;
+    unlock();
+    dropClip();
+    const q = question?.trim();
+    if (q) {
+      add({ who: "you", text: q });
+      await runCodeHint(q);
+    } else {
+      add({ who: "you", text: state.ui.askHint });
+      await runCodeHint(native().askHint);
+    }
+  }
+
+  async function askAlternatives() {
+    if (state.phase !== "code" || state.busy) return;
+    unlock();
+    dropClip();
+    add({ who: "you", text: state.ui.otherApproaches });
+    await runAlternatives(native().otherApproaches);
+  }
+
+  async function notifyCodeOutcome(outcome: { accepted?: boolean }) {
+    if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;
+    acceptedPrompted = true;
+    const ok = await runAlternatives();
+    if (!ok) persist();
+  }
+
   if (host.autoHydrate !== false) hydrate(problem);
 
   return {
@@ -1013,6 +1160,11 @@ export function createSession(host: Host) {
     // While listening or thinking a press does nothing: silence ends the turn, and pauseHandsFree stops the loop.
     micDown: () => {
       unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
+      if (state.phase === "code") {
+        if (mic || state.busy) return;
+        hush();
+        return record(false);
+      }
       if (state.handsFree) {
         if (!looping) {
           emptyRounds = 0;
@@ -1030,7 +1182,7 @@ export function createSession(host: Host) {
     pause: stopLoop, // the panel was minimised: Hands-free waits for the next press
     pauseHandsFree: pauseLoop, // the Pause button: a turn already sent is kept, its reply shown unspoken
     micUp: () => {
-      if (!state.handsFree) mic?.stop();
+      if (!state.handsFree || state.phase === "code") mic?.stop();
     },
     // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
     accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
@@ -1038,6 +1190,10 @@ export function createSession(host: Host) {
     reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${native().confirmNo}`), reject()),
     say,
     askHint,
+    skipToCode,
+    askCodeHint,
+    askAlternatives,
+    notifyCodeOutcome,
     setLanguage,
     setScript,
     setHandsFree,
