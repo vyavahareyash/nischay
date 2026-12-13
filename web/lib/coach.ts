@@ -2,12 +2,13 @@ import type { Cost } from "./cost";
 import { DEFAULT_MODEL, generate, type Llm } from "./llm";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
-import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "./prompts";
+import { INTERVIEW_SCORE_SYSTEM, PITCH_STEPS, SCHEMAS, SCORE_SYSTEM, answerSchema, interviewerSystem, persona, pitchPersona, pitchSchema, prompts, understandSchema } from "./prompts";
+import { MAX_DRILL_QUESTIONS, MAX_FOLLOW_UPS, readInterview } from "./interview";
 
 // The understand reply (ADR 0015). message is the one spoken reply; pseudocode and interview are filled only on "restate".
 export type Step = { step: string; said: boolean };
 export type Move = "question" | "hint" | "restate" | "confirmed" | "rejected" | "share_problem";
-export type Understanding = { steps: Step[]; move: Move; message: string; pseudocode: string[]; interview: string; display?: string };
+export type Understanding = { steps: Step[]; move: Move; message: string; pseudocode: string[]; interview: string; display?: string; title?: string };
 export type Score = { attempt: boolean; score: number; strength: string; improve: string };
 
 // The code, not the model, decides when the Student leaves the stage: a Restatement needs every core step said,
@@ -127,7 +128,24 @@ export async function coach(
   const reference = typeof body?.reference === "string" ? body.reference.slice(0, 2000) : "";
   const language: Language = isLanguage(body?.language) ? body.language : DEFAULT_LANGUAGE;
   const script: Script = isScript(body?.script) ? body.script : DEFAULT_SCRIPT;
-  if ((step !== "understand" && step !== "score") || !transcript || (step === "score" && !reference))
+  const interview = body?.mode === "interview" ? readInterview(body) : null;
+  const isInterview = interview !== null;
+  // Depth step inputs (untrusted): the Pitch, earlier questions with their content scores, the open question, follow-ups so far
+  const pitch = typeof body?.pitch === "string" ? body.pitch.slice(0, 2000).trim() : "";
+  const drill = Array.isArray(body?.drill)
+    ? body.drill.slice(0, MAX_DRILL_QUESTIONS).map((d: any) => ({ question: String(d?.question ?? "").slice(0, 300), content: clamp(d?.content, 5) }))
+    : null;
+  const question = typeof body?.question === "string" ? body.question.slice(0, 300).trim() : "";
+  const followUps = clamp(body?.follow_ups, MAX_FOLLOW_UPS);
+  if (
+    (body?.mode !== undefined && body.mode !== "interview") ||
+    (body?.mode === "interview" && !interview) ||
+    !["understand", "score", ...(isInterview ? ["ask", "answer"] : [])].includes(step) ||
+    !transcript ||
+    (step === "score" && !reference) ||
+    (step === "ask" && !(pitch && drill)) ||
+    (step === "answer" && !question)
+  )
     return { status: 400, data: { error: "bad request" } };
 
   const problemObj = readProblem(body?.problem);
@@ -137,7 +155,7 @@ export async function coach(
   if (step === "understand") {
     const replyMove = classifyRestatementReply(transcript);
     if (replyMove) return { status: 200, data: { steps: [], move: replyMove, message: "", pseudocode: [], interview: "" } };
-    if (!problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
+    if (!isInterview && !problemObj.statement && !hasStudentStatedProblemOrApproach(transcript)) {
       const share: Understanding = { steps: [], move: "share_problem", message: ui.shareProblem, display: shown.shareProblem, pseudocode: [], interview: "" };
       return { status: 200, data: share };
     }
@@ -150,24 +168,38 @@ export async function coach(
     const r = await generate(
       llm,
       {
-        system: step === "understand" ? persona(problemObj, language) : SCORE_SYSTEM,
-        prompt: step === "understand" ? prompts.understand(transcript, asked, hints) : prompts.score(transcript, reference),
-        schema: step === "understand" ? understandSchema(asked, hints) : SCHEMAS.score,
+        ...(step === "ask"
+          ? { system: interviewerSystem(interview!.role, interview!.interviewer), prompt: prompts.ask(pitch, drill), schema: SCHEMAS.ask }
+          : step === "answer"
+            ? { system: pitchPersona(interview!.role, language), prompt: prompts.answer(question, transcript, followUps), schema: answerSchema(followUps) }
+            : step === "score"
+              ? { system: interview ? INTERVIEW_SCORE_SYSTEM : SCORE_SYSTEM, prompt: (interview ? prompts.interviewScore : prompts.score)(transcript, reference), schema: SCHEMAS.score }
+              : { system: interview ? pitchPersona(interview.role, language) : persona(problemObj, language), prompt: interview ? prompts.pitch(transcript, asked, hints) : prompts.understand(transcript, asked, hints), schema: interview ? pitchSchema(asked, hints) : understandSchema(asked, hints) }),
       },
       (text) => {
         if (quiet) return;
         const said = spokenSentences(text);
         if (said === undefined) return;
         // A Restatement with an unsaid core step is replaced by gate(): say nothing early, the Session speaks the reply
-        if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text)) quiet = true;
+        if (hints < MAX_HINTS && /"move"\s*:\s*"restate"/.test(text) && (isInterview || /"said"\s*:\s*false|"steps"\s*:\s*\[\s*\]/.test(text))) quiet = true; // interview: the checklist is fixed, so gate() decides, never the stream
         else for (; spoken < said.length; spoken++) onSpeak!(said[spoken]);
       },
     );
     cost = r.cost;
     const text = r.text;
     const parsed = JSON.parse(text);
+    if (step === "ask") return { status: 200, data: { question: String(parsed.question ?? "") }, cost };
+    if (step === "answer" && parsed.move === "follow_up" && followUps >= MAX_FOLLOW_UPS) return { status: 502, data: { error: "follow-up cap" }, cost };
+    if (step === "answer" && parsed.move === "follow_up" && !String(parsed.message ?? "").trim()) return { status: 502, data: { error: "empty follow-up" }, cost };
+    if (step === "answer") {
+      if (parsed.move !== "follow_up" && !(typeof parsed.interview === "string" && parsed.interview.trim())) return { status: 502, data: { error: "empty answer" }, cost };
+      const c = parsed.content ?? {};
+      parsed.content = { score: Math.min(5, Math.max(0, Math.round(Number(c.score)) || 0)), strength: typeof c.strength === "string" ? c.strength : "", improve: typeof c.improve === "string" ? c.improve : "" };
+      return { status: 200, data: parsed, cost };
+    }
     if (step === "score") return { status: 200, data: parsed as Score, cost };
     const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional
+    if (interview) u.steps = PITCH_STEPS.map((name) => ({ step: name, said: u.steps.some((s) => s.step === name && s.said) })); // the Pitch checklist is fixed: a missing item is unsaid
     return { status: 200, data: gate(u, asked, hints, ui, shown), cost };
   } catch (e) {
     return { status: 502, data: { error: e instanceof Error ? e.message : String(e) }, cost };

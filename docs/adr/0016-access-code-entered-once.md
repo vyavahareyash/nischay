@@ -23,3 +23,7 @@ Refines [ADR 0011](0011-hosted-backend-with-our-keys.md). The repository is publ
 - The spending caps in AI Studio and Sarvam (ADR 0011) stay the hard ceiling if a code leaks.
 - When subscriptions arrive, only the server's check changes: it looks the code up in a database or a payment provider instead of the setting. The extension and the header stay the same.
 - The code must stay in `chrome.storage.local`: the update handler in `background.ts` clears `chrome.storage.session`, so a code kept there would be asked for again after every update.
+
+## Update, 13 Dec 2026: the web pages ask for the code too
+
+The web app wasn't retired: the coding page and `/interview` are still served from the Lightsail container, and without a code every call got 401 and nothing showed. Both pages now behave like the extension's panel: they ask for the code when none is saved, check it with the server on Save, keep it in `localStorage` (`nischay.accessCode`), send it as `X-Nischay-Code`, ask again on a 401, and offer "Change Access Code" (Cancel keeps the old one). `GET /api/coach` returns `codeRequired` (true when `RATE_LIMIT=on`), so local runs and tests are never asked.

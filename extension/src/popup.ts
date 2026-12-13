@@ -2,6 +2,7 @@ import { PROBE_STATEMENT_SELECTORS, probeCodingPage } from "./site";
 import { isInjectableUrl, isProblemUrl } from "./urls";
 
 declare const chrome: any;
+declare const API_BASE: string; // set at build time (build:extension --define)
 
 export type PopupDeps = {
   queryActiveTab: () => Promise<{ id?: number; url?: string } | undefined>;
@@ -64,5 +65,6 @@ export async function runPopup(deps: PopupDeps = defaultDeps()): Promise<"toggle
 }
 
 if (typeof chrome !== "undefined" && chrome?.tabs && typeof document !== "undefined") {
+  document.getElementById("interview")?.setAttribute("href", `${API_BASE}/interview`); // the web app's interview page
   void runPopup();
 }

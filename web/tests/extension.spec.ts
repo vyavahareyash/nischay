@@ -238,6 +238,7 @@ test("extension settings change the Access Code, or cancel and keep the old one"
     await expect(panel.locator(".mic")).toBeVisible();
 
     await panel.getByRole("button", { name: "Settings" }).click();
+    await expect(panel.getByRole("link", { name: "Project interview" })).toHaveAttribute("href", `${API}/interview`);
     await panel.getByRole("button", { name: "Change Access Code" }).click();
     await expect(field).toBeVisible();
     await panel.getByRole("button", { name: "Cancel" }).click();
@@ -691,6 +692,7 @@ test("clicking extension on non-coding pages opens quick-links popup; coding pag
       "https://www.hackerrank.com/domains/algorithms",
     );
     await expect(popup.getByRole("link", { name: /CodeChef/i }).first()).toHaveAttribute("href", "https://www.codechef.com/practice");
+    await expect(popup.getByRole("link", { name: /Project interview/i })).toHaveAttribute("href", `${API}/interview`);
     await popup.close();
 
     const leetcode = await ctx.newPage();
@@ -820,7 +822,7 @@ test("readerFor: reads HackerRank and third-party coding sites without hardcodin
 
 test("main-world inserts into real Monaco even when window.monaco is hidden (HackerRank-style bundled Monaco)", async ({ page }) => {
   const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
-  await page.goto("/");
+  await page.goto("/coding");
   await expect(page.locator(".monaco-editor")).toBeVisible();
   await page.evaluate(() => {
     delete (window as any).monaco;

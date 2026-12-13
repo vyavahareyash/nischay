@@ -1,6 +1,6 @@
 import { DSA_TERMS } from "./problem";
 import { DEFAULT_LANGUAGE, LANGUAGES, isLanguage, type Language } from "./languages";
-import { NATIVE, SPOKEN_STYLE, languageRules } from "./prompts";
+import { NATIVE, languageRules } from "./prompts";
 
 export type Domain = "engineering";
 export type ProblemComplexity = "easy" | "medium" | "hard";
@@ -98,7 +98,6 @@ export function helperPersona(opts: {
     ? opts.interviewComplexity
     : DEFAULT_INTERVIEW_COMPLEXITY;
 
-  const { tone, you, script } = languageRules(language);
   const problemSection = opts.problem.statement
     ? `Problem:\n${opts.problem.title ? `Title: ${opts.problem.title}\n` : ""}${opts.problem.statement}`
     : "Problem: NONE PROVIDED.";
@@ -107,9 +106,8 @@ export function helperPersona(opts: {
 ${DOMAIN_GUIDANCE[domain]}
 ${PROBLEM_COMPLEXITY_GUIDANCE[problemComplexity]}
 ${INTERVIEW_COMPLEXITY_GUIDANCE[interviewComplexity]}
-${script}${tone}
-Use simple, clear words and speak to the student with respect. ${you} Never call them by a term of endearment or a family word, like "beta", "beti", "bhai", "didi", "dear", "buddy" or "champ". Never assume the student's gender.
-${SPOKEN_STYLE}
+${languageRules(language)}
+Never assume the student's gender.
 Never write runnable code, syntax snippets, or full implementations anywhere in your reply.
 
 ${problemSection}

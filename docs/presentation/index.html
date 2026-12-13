@@ -524,7 +524,7 @@
 
       <div class="slide-footer">
         <span style="color:#D9531E; font-weight:600;">निश्चय · நிச்சயம் · నిశ్చయం · ನಿಶ್ಚಯ · নিশ্চয়</span>
-        <span>Open-Core Chrome Extension · Hosted Vercel Backend · Slide 1 / 12</span>
+        <span>Open-Core Chrome Extension · Hosted AWS Lightsail Backend · Slide 1 / 12</span>
       </div>
     </section>
 
@@ -656,7 +656,7 @@
       </div>
 
       <div class="slide-body">
-        <div class="grid-4" style="margin-bottom:18px;">
+        <div class="grid-4" style="margin-bottom:10px;">
           <div class="card sand">
             <h3><span class="step-badge">1</span>Speak</h3>
             <p>Student explains raw logic in Hinglish, Tamil, Telugu, Marathi, Kannada, or Bengali—hands-free (<code>1.2s</code> silence gate) or hold-to-talk.</p>
@@ -675,9 +675,13 @@
           </div>
         </div>
 
-        <div class="card" style="padding:16px 20px;">
-          <h3 style="margin-bottom:10px;">Resilient Architecture &amp; 3-Tier Graceful Fallback</h3>
-          <svg viewBox="0 0 1120 135" width="100%" height="126" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Nischay 3-Tier Architecture">
+        <div class="card featured" style="padding:10px 20px; margin-bottom:10px;">
+          <p style="margin:0;"><strong>Also live · Project interview (web, <code>/interview</code>):</strong> the same loop for “walk me through your project”. <strong>Story</strong> (spoken pitch, gap-checked) → <strong>Language</strong> (interview-English pitch, scored 0–5) → <strong>Depth</strong> (4 questions from a Friendly HR, Technical lead or Tough interviewer; answers strengthened only from the student’s own words). Ends in a Story · Language · Depth report.</p>
+        </div>
+
+        <div class="card" style="padding:12px 20px;">
+          <h3 style="margin-bottom:6px;">Resilient Architecture &amp; 3-Tier Graceful Fallback</h3>
+          <svg viewBox="0 0 1120 135" width="100%" height="108" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Nischay 3-Tier Architecture">
             <defs>
               <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9531E"/>
@@ -691,7 +695,7 @@
             <line x1="214" y1="66" x2="262" y2="66" stroke="#D9531E" stroke-width="2.5" marker-end="url(#arrow)"/>
 
             <rect x="266" y="18" width="225" height="96" rx="10" fill="#EAE5DA" stroke="#DCD6CA"/>
-            <text x="378" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#181816">Hosted Vercel API</text>
+            <text x="378" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#181816">Hosted Lightsail API</text>
             <text x="378" y="68" text-anchor="middle" font-size="11.5" fill="#5C5952">/transcribe · /coach · /speak</text>
             <text x="378" y="86" text-anchor="middle" font-size="11.5" fill="#5C5952">WAF Rate Limit + Cost Logs</text>
 
@@ -925,7 +929,7 @@
         <div class="grid-2" style="margin-bottom:16px;">
           <div class="card">
             <h3>Baseline Cost per Hands-Free Problem (Dec 2026)</h3>
-            <p>Measured from <code>web/lib/cost.ts</code>: ~2 min student audio, ~1,500 TTS chars, ~10 <code>gemini-3.5-flash-lite</code> calls.</p>
+            <p>Priced by <code>web/lib/cost.ts</code>: ~2 min student audio, ~1,500 TTS chars, ~10 <code>gemini-3.5-flash-lite</code> calls. <strong>Project interview round: ₹8.89 measured</strong> (~7 min, 13 Dec), ~₹5 optimized.</p>
             <div class="bar-track" aria-label="Cost breakdown bar">
               <div style="width:72%; background:#D9531E;" title="TTS ₹3.00"></div>
               <div style="width:23%; background:#181816;" title="STT ₹1.00"></div>
@@ -975,8 +979,8 @@
             <line x1="545" y1="82" x2="600" y2="54" stroke="#5C5952" stroke-width="2" marker-end="url(#arrow2)"/>
 
             <rect x="604" y="18" width="510" height="72" rx="8" fill="#181816"/>
-            <text x="859" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="#FF8759">Pro Unit Economics (30 problems/mo @ ₹133/mo Semester ARPU)</text>
-            <text x="859" y="68" text-anchor="middle" font-size="12" fill="#F5F2EB">Optimized COGS: ~₹45–60/mo  →  55%–66% Gross Margin (75%+ at volume)</text>
+            <text x="859" y="45" text-anchor="middle" font-size="13" font-weight="700" fill="#FF8759">Pro Unit Economics (30 problems + 4 interviews/mo @ ₹133 ARPU)</text>
+            <text x="859" y="68" text-anchor="middle" font-size="12" fill="#F5F2EB">Optimized COGS: ~₹65–80/mo  →  40%–51% Gross Margin (rising at volume)</text>
           </svg>
         </div>
       </div>
@@ -1015,12 +1019,12 @@
             <tr>
               <td><strong>2. Graduation Churn Cliff</strong></td>
               <td>Students subscribe only for 2–4 months of placement prep and churn immediately once hired.</td>
-              <td>Expand into System Design, Behavioral/HR prep, and an Early-Career Daily Standup &amp; PR Walkthrough co-pilot.</td>
+              <td><strong>Started:</strong> Project interview practice is live. Next: System Design, Behavioral/HR prep, and an Early-Career Standup &amp; PR Walkthrough co-pilot.</td>
             </tr>
             <tr>
               <td><strong>3. Script Memorization</strong></td>
               <td>Students memorize the Model Explanation verbatim, failing dynamic follow-up probes in interviews.</td>
-              <td>Zero code output; track <strong>retry improvement</strong> &amp; <strong>shortlist lift</strong>; randomize model phrasing &amp; add follow-up Qs in Pro.</td>
+              <td>Zero code output; track <strong>retry improvement</strong> &amp; <strong>shortlist lift</strong>; randomize model phrasing; interviewer follow-up Qs already live in Project interview.</td>
             </tr>
             <tr>
               <td><strong>4. Hostel Noise &amp; Accents</strong></td>
@@ -1062,7 +1066,7 @@
               <h3>Horizon 1 (Months 1–6) — Pilot &amp; Cost Proof</h3>
               <ul>
                 <li>1,000 students across 5 Tier-2 colleges; 10,000+ Chrome installs</li>
-                <li>Cut COGS from ₹4.50 → ₹1.50–2.00 via static cache &amp; key-line TTS</li>
+                <li>Cut COGS: ₹4.50 → ₹1.50–2 a problem, ₹8.89 → ~₹5 an interview</li>
                 <li>Add GeeksforGeeks + Striver / NeetCode sheet support</li>
               </ul>
             </div>
@@ -1071,7 +1075,7 @@
               <ul>
                 <li>100,000+ MAU · 5,000+ Pro · 25–50 Campus contracts (₹50L–1.5Cr ARR)</li>
                 <li>Launch Top-300 DSA Explanation SEO Hub + Creator Affiliates</li>
-                <li>Ship TPO Readiness Dashboard, System Design &amp; HR mock modes</li>
+                <li>Ship TPO Readiness Dashboard; extend Project interview into System Design &amp; HR rounds</li>
               </ul>
             </div>
             <div class="card featured">
@@ -1159,7 +1163,7 @@
           <div class="bmc-bottom">
             <div class="bmc-cell">
               <h4>Cost Structure</h4>
-              <p><strong>Variable COGS:</strong> Sarvam STT/TTS + Gemini tokens (~₹4.50 baseline → ~₹1.20–2.00 optimized). <strong>Fixed:</strong> Vercel hosting, engineering, affiliate bounties, campus GTM.</p>
+              <p><strong>Variable COGS:</strong> Sarvam STT/TTS + Gemini tokens (~₹4.50/problem → ~₹1.20–2.00; ₹8.89/interview round → ~₹5). <strong>Fixed:</strong> AWS Lightsail hosting (≈ $10/mo), engineering, affiliate bounties, campus GTM.</p>
             </div>
             <div class="bmc-cell">
               <h4>Revenue Streams</h4>

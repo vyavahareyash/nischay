@@ -552,7 +552,8 @@
     script,
     ui: uiFor(language, script),
     handsFree,
-    active: false
+    active: false,
+    report: null
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var fetchApi = (base = "", headers = {}) => ({

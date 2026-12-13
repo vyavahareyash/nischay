@@ -562,12 +562,27 @@
   };
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
+  // lib/interview.ts
+  var INTERVIEWERS = { friendly: "Friendly HR", lead: "Technical lead", tough: "Tough" };
+  var MAX_DRILL_QUESTIONS = 4;
+  var storyScore = (gaps, hints) => Math.max(1, 5 - gaps - hints);
+  var mean = (n) => n.length ? n.reduce((a, b) => a + b, 0) / n.length : 0;
+  var round1 = (n) => Math.round(n * 10) / 10;
+  function buildReport(i) {
+    const story = round1(i.storyScore);
+    const language = round1(mean([i.pitchScore, ...i.questions.map((q) => q.sayBack)]));
+    const depth = round1(mean(i.questions.map((q) => q.content)));
+    const areas = [["Story", story], ["Language", language], ["Depth", depth]];
+    const workOn = areas.reduce((lo, a) => a[1] < lo[1] ? a : lo)[0];
+    return { date: i.date ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), role: i.role, interviewer: i.interviewer, pitch: i.pitch, pitchScore: i.pitchScore, questions: i.questions, story, language, depth, overall: round1(mean([story, language, depth])), workOn };
+  }
+
   // lib/problem.ts
   var normalizeProblemKey = (raw) => raw?.trim().normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 200).replace(/-+$/g, "") || "default";
   var problemKeyOf = (problem) => normalizeProblemKey(problem?.title);
 
   // lib/session.ts
-  var stageOf = (p) => p === "repeat" ? 1 : p === "code" ? 2 : 0;
+  var stageOf = (p) => p === "repeat" ? 1 : p === "code" || p === "drill" || p === "done" ? 2 : 0;
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
@@ -575,7 +590,7 @@
   var actionsOf = (s) => s.busy ? [] : s.phase === "confirm" ? [
     { label: s.ui.confirmYes, run: "accept" },
     { label: s.ui.confirmNo, run: "reject" }
-  ] : s.phase === "gap" ? [{ label: s.ui.askHint, run: "askHint" }] : s.phase === "repeat" ? [{ label: s.ui.skipToCode, run: "skipToCode" }] : s.phase === "code" ? [
+  ] : s.phase === "gap" ? [{ label: s.ui.askHint, run: "askHint" }] : s.phase === "repeat" && !s.interview ? [{ label: s.ui.skipToCode, run: "skipToCode" }] : s.phase === "code" ? [
     { label: s.ui.askHint, run: "askCodeHint" },
     { label: s.ui.otherApproaches, run: "askAlternatives" }
   ] : [];
@@ -592,7 +607,8 @@
     script,
     ui: uiFor(language, script),
     handsFree,
-    active: false
+    active: false,
+    report: null
   });
   var initialState = freshState(DEFAULT_LANGUAGE);
   var LANGUAGE_KEY = "nischay.language";
@@ -690,6 +706,26 @@
     let understood = null;
     let codeTurns = [];
     let acceptedPrompted = false;
+    let storyVal = 0;
+    let pitchScore = 0;
+    let results = [];
+    let question = "";
+    let answers = [];
+    let followUps = 0;
+    let sayBack = null;
+    const seed = (s) => {
+      const sv = host.interview?.saved;
+      if (!sv) {
+        if (!host.interview) return s;
+        s = { ...s, interview: true };
+        return { ...s, cards: [{ who: "nischay", text: "Tell me about a project you built: the problem, what you built, your part, and the result. Any language mix works.", english: true }] };
+      }
+      understood = { steps: [], move: "restate", message: "", pseudocode: [], interview: sv.pitch };
+      storyVal = sv.storyScore;
+      const card = { who: "nischay", title: s.ui.interviewTitle, text: s.ui.nowYou, say: uiFor(s.language, "native").nowYou, extra: { text: sv.pitch, english: true } };
+      return { ...s, interview: true, phase: "repeat", cards: [card] };
+    };
+    state = seed(state);
     let mic = null;
     let epoch = 0;
     let looping = false;
@@ -887,8 +923,9 @@
       set({ busy: true });
       early = [];
       silenced = false;
+      const mode = host.interview && { mode: "interview", role: host.interview.role, interviewer: host.interview.interviewer };
       try {
-        const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
+        const r = await host.api.coach({ ...body, ...mode, problem, language: state.language, script: state.script }, (text) => {
           if (!text || silenced || disposed || myEpoch !== epoch || !(state.handsFree && (looping || speakable))) return;
           early.push(text);
           enqueue(text, state.language);
@@ -915,7 +952,7 @@
       }
     }
     const persist = () => {
-      if (!host.api.saveSession) return;
+      if (!host.api.saveSession || host.interview) return;
       const key = problemKeyOf(problem);
       const seq = saveSeq.get(key) ?? 0;
       const snapshot = {
@@ -1046,7 +1083,11 @@
     }
     function accept() {
       if (!understood) return;
-      writePseudocode(understood.pseudocode);
+      if (host.interview) {
+        storyVal = storyScore(questionsAsked, hintsGiven);
+        const description = turns.filter((t) => t.startsWith("Student")).map((t) => t.replace(/^Student[^:]*: /, "")).join("\n");
+        host.onPitch?.({ title: understood.title || "My project", description, pitch: understood.interview, storyScore: storyVal });
+      } else writePseudocode(understood.pseudocode);
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
@@ -1084,6 +1125,11 @@
         turns.push(`Student (reply to restatement): ${text}`);
         return understand(text);
       }
+      if (state.phase === "done") {
+        if (host.interview) return add({ who: "nischay", text: "Interview finished. See your report below.", english: true });
+        add({ who: "nischay", ...line("done") });
+        return persist();
+      }
       if (state.phase === "code") {
         if (/(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
           text
@@ -1092,22 +1138,35 @@
         }
         return runCodeHint(text);
       }
+      if (state.phase === "drill") return drill(text);
+      const e = epoch;
       const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
       if (!s) return;
+      if (host.interview && e !== epoch) return;
       if (!s.attempt) {
         add({ who: "nischay", ...line("nowYou") });
         return persist();
       }
       attempts++;
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
-      add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
+      const parts = [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain];
+      if (host.interview) parts.splice(0, 2, ...parts.slice(0, 2).filter(Boolean));
+      if (host.interview && over) parts.pop();
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: parts.join("\n\n"), english: true });
+      if (host.interview) {
+        if (!over) return;
+        pitchScore = s.score;
+        set({ phase: "drill" });
+        question = "";
+        return ask();
+      }
       if (over) {
         set({ phase: "code" });
         loop(false);
       }
       persist();
     }
-    async function runCodeHint(question) {
+    async function runCodeHint(question2) {
       const myEpoch = epoch;
       set({ busy: true });
       try {
@@ -1117,12 +1176,12 @@
           {
             step: "code_hint",
             transcript: turns.join("\n"),
-            heard: question,
+            heard: question2,
             code: ctx.code,
             error: ctx.error,
             pseudocode: understood?.pseudocode ?? [],
             history: codeTurns.join("\n"),
-            question
+            question: question2
           },
           true,
           true
@@ -1131,7 +1190,7 @@
         const message = typeof data.message === "string" ? data.message.trim() : "";
         const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : void 0;
         if (message) {
-          codeTurns.push(`Student: ${question}`, `Nischay (hint): ${message}`);
+          codeTurns.push(`Student: ${question2}`, `Nischay (hint): ${message}`);
           if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
           add({
             who: "nischay",
@@ -1187,6 +1246,47 @@
       } finally {
         if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
       }
+    }
+    async function ask() {
+      const e = epoch;
+      const pitch = understood?.interview ?? "";
+      const r = await coach({ step: "ask", pitch, drill: results.map(({ question: question2, content }) => ({ question: question2, content })), transcript: pitch });
+      if (!r || e !== epoch) return;
+      if (typeof r.question !== "string" || !r.question.trim()) return add({ who: "error", text: "Coach unavailable: empty question" });
+      question = r.question;
+      answers = [];
+      followUps = 0;
+      sayBack = null;
+      add({ who: "nischay", title: INTERVIEWERS[host.interview.interviewer], text: question, english: true });
+      set({ phase: "drill" });
+    }
+    async function drill(text) {
+      const e = epoch;
+      if (!question) return ask();
+      if (!sayBack) {
+        const a = await coach({ step: "answer", question, transcript: [...answers, `Student: ${text}`].join("\n"), follow_ups: followUps, heard: text });
+        if (!a || e !== epoch) return;
+        answers.push(`Student: ${text}`);
+        if (a.move === "follow_up") {
+          followUps++;
+          answers.push(`Nischay (follow-up): ${a.message}`);
+          return add({ who: "nischay", text: a.display ?? a.message, say: a.message });
+        }
+        sayBack = { content: a.content, english: a.interview };
+        return add({ who: "nischay", title: "Say it like this", ...line("nowYou"), extra: { text: a.interview, english: true } });
+      }
+      const s = await coach({ step: "score", transcript: text, heard: text, reference: sayBack.english });
+      if (!s || e !== epoch) return;
+      if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
+      const { content } = sayBack;
+      results.push({ question, content: content.score, strength: content.strength, improve: content.improve, sayBack: s.score });
+      sayBack = null;
+      question = "";
+      add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve].filter(Boolean).join("\n\n"), english: true });
+      if (results.length < MAX_DRILL_QUESTIONS) return ask();
+      const report = buildReport({ role: host.interview.role, interviewer: host.interview.interviewer, pitch: understood?.interview ?? "", pitchScore, questions: results, storyScore: storyVal });
+      set({ phase: "done", report });
+      host.onReport?.(report);
     }
     let warnedFallback = false;
     const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script, problemKeyOf(problem));
@@ -1335,7 +1435,7 @@
     function reset(language, clearSaved = false, nextProblem) {
       stopLoop();
       const prevKey = problemKeyOf(problem);
-      if (clearSaved) {
+      if (clearSaved && !host.interview) {
         saveSeq.set(prevKey, (saveSeq.get(prevKey) ?? 0) + 1);
         pendingSaves.delete(prevKey);
         if (host.api.deleteSession) {
@@ -1355,8 +1455,13 @@
       understood = null;
       codeTurns = [];
       acceptedPrompted = false;
+      storyVal = pitchScore = followUps = 0;
+      results = [];
+      answers = [];
+      question = "";
+      sayBack = null;
       problem = nextProblem !== void 0 ? nextProblem : host.problem?.();
-      set(freshState(language, problem, state.handsFree, script));
+      set(seed(freshState(language, problem, state.handsFree, script)));
     }
     function askHint() {
       if (state.phase !== "gap" || state.busy) return;
@@ -1365,16 +1470,16 @@
       hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume());
     }
     function skipToCode() {
-      if (state.phase !== "repeat" || state.busy) return;
+      if (state.phase !== "repeat" || state.busy || host.interview) return;
       stopLoop();
       set({ phase: "code" });
       persist();
     }
-    async function askCodeHint(question) {
+    async function askCodeHint(question2) {
       if (state.phase !== "code" || state.busy) return;
       unlock();
       dropClip();
-      const q = question?.trim();
+      const q = question2?.trim();
       if (q) {
         add({ who: "you", text: q });
         await runCodeHint(q);
@@ -1397,7 +1502,7 @@
       const ok = await runAlternatives();
       if (!ok && !disposed && myEpoch === epoch) persist();
     }
-    if (host.autoHydrate !== false) hydrate(problem);
+    if (host.autoHydrate !== false && !host.interview) hydrate(problem);
     return {
       get state() {
         return state;
@@ -1900,6 +2005,7 @@
   .gate .cancel { border: 1px solid var(--line2); background: transparent; color: var(--t1); font-weight: 400; }
   .gate .gate-error { padding: 8px 12px; border-radius: 8px; background: var(--err); color: var(--t1); }
   .link { margin-left: auto; border: 0; background: none; padding: 0; color: var(--t2); font-size: 13px; text-decoration: underline; }
+  .link + .link { margin-left: 0; }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuemin="320" aria-valuemax="720" tabindex="0"></div>
@@ -1913,7 +2019,7 @@
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label><button type="button" class="link" id="change-code">Change Access Code</button></div>
+  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label><a class="link" href="${"https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com"}/interview" target="_blank" rel="noreferrer">Project interview</a><button type="button" class="link" id="change-code">Change Access Code</button></div>
   <form class="gate" hidden><label for="code">Access Code</label><p>Enter the Access Code you were given to start practising.</p>
     <span><input id="code" autocomplete="off" spellcheck="false"><button>Save</button><button type="button" class="cancel" hidden>Cancel</button></span>
     <p class="gate-error" role="alert" hidden></p></form>

@@ -7,89 +7,9 @@ import { MAX_EMPTY_ROUNDS, MAX_GAP_QUESTIONS, MAX_HINTS, actionsOf, createSessio
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { fakeMic, setupPage, speak, wav, VOICE_WAV } from "./helpers";
 
-// Every test chooses its Language Mix, so changing the default never breaks them. Only if unset, so a choice survives reload.
-// Hold-to-talk too, unless a test turns Hands-free on (openHandsFree).
-// Every spoken line gets a short fake voice unless a test mocks /api/speak itself (its route wins): the server has no
-// key in tests, and the browser-voice fallback's timing in headless Chrome made Hands-free tests flaky.
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.getItem("nischay.language") ?? localStorage.setItem("nischay.language", "hinglish");
-    localStorage.getItem("nischay.handsFree") ?? localStorage.setItem("nischay.handsFree", "false");
-    localStorage.getItem("nischay.script") ?? localStorage.setItem("nischay.script", "roman");
-  });
-  await page.route("**/api/speak", (route) => route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" }));
-});
-
-// Replaces browser speech recognition: each Space hold "hears" the next queued utterance.
-// Audio recording is off unless `record` is set, so most tests exercise the browser-transcript fallback.
-// "tone" is a loud stream (counts as speech), "silence" a silent one; both feed the real MediaRecorder.
-// "burst" (600 ms tone) or a list of ms (tone, silence, tone, …, then silence) plays on the first mic open
-// only, so Hands-free listening again afterwards hears silence; "noise" plays the burst on every open. It starts when
-// the page starts listening (connects its loudness meter), not when it asks for the mic: on a slow CI machine that
-// gap ate most of the burst.
-async function fakeMic(page: Page, record: false | "tone" | "silence" | "burst" | "noise" | number[] = false) {
-  await page.addInitScript((record) => {
-    const w = window as unknown as Record<string, unknown> & { __said: string[]; __played?: boolean };
-    w.__said = [];
-    const pattern = record === "burst" || record === "noise" ? [600] : Array.isArray(record) ? record : null;
-    const plays = new WeakMap<MediaStream, () => void>();
-    const connect = AudioContext.prototype.createMediaStreamSource;
-    AudioContext.prototype.createMediaStreamSource = function (stream) {
-      plays.get(stream)?.();
-      plays.delete(stream);
-      return connect.call(this, stream);
-    };
-    navigator.mediaDevices.getUserMedia = record
-      ? async () => {
-          const ctx = new AudioContext();
-          await ctx.resume();
-          const dest = ctx.createMediaStreamDestination();
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.connect(gain).connect(dest);
-          gain.gain.value = record === "tone" ? 1 : 0; // "noise": silent until its burst
-          if (pattern && (record === "noise" || !w.__played)) {
-            w.__played = true;
-            plays.set(dest.stream, () => {
-              let t = ctx.currentTime;
-              pattern.forEach((ms, i) => {
-                gain.gain.setValueAtTime(i % 2 ? 0 : 1, t);
-                t += ms / 1000;
-              });
-              gain.gain.setValueAtTime(0, t);
-            });
-          }
-          osc.start();
-          return dest.stream;
-        }
-      : () => Promise.reject(new DOMException("denied", "NotAllowedError"));
-    class FakeRecognition {
-      onresult?: (e: unknown) => void;
-      onend?: () => void;
-      stopped = false;
-      start() {
-        // a rough interim guess while listening, as Chrome gives; the panel must never show it
-        const t = w.__said[0];
-        if (t) setTimeout(() => this.stopped || this.onresult?.({ results: [[{ transcript: `${t}…` }]] }), 0);
-      }
-      stop() {
-        this.stopped = true;
-        const t = w.__said.shift();
-        if (t) this.onresult?.({ results: [[{ transcript: t }]] });
-        setTimeout(() => this.onend?.(), 0);
-      }
-    }
-    w.SpeechRecognition = FakeRecognition;
-    w.webkitSpeechRecognition = FakeRecognition;
-  }, record);
-}
-
-async function speak(page: Page, text: string) {
-  await page.evaluate((t) => (window as unknown as { __said: string[] }).__said.push(t), text);
-  await page.keyboard.down("Space");
-  await page.keyboard.up("Space");
-}
+test.beforeEach(({ page }) => setupPage(page));
 
 // A Restatement: message is the spoken Restatement, already ending with the confirmation question
 const UNDERSTOOD = {
@@ -119,7 +39,7 @@ async function mockCoach(page: Page, understandReplies: object[]) {
 }
 
 test("main screen works without an API key", async ({ page, request }) => {
-  await page.goto("/");
+  await page.goto("/coding");
   await expect(page.getByRole("heading", { name: "Two Sum", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /Hold to speak/ })).toBeVisible();
   await expect(page.getByText("GEMINI_API_KEY not set")).toBeVisible();
@@ -131,7 +51,7 @@ test("main screen works without an API key", async ({ page, request }) => {
 test("coach column: Script (labelled) and Hands-free behind Settings; the Student's bubble carries the language mark; the Restatement lists its Pseudocode", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [UNDERSTOOD]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   const settings = page.getByRole("button", { name: "Settings" });
   const script = page.getByRole("combobox", { name: "Script" });
@@ -154,7 +74,7 @@ test("coach column: Script (labelled) and Hands-free behind Settings; the Studen
 test("full flow: Approach → Restatement → Confirmation → Pseudocode → Attempt → Explanation Score", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "main ek hash map banaunga aur complement check karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
@@ -177,7 +97,7 @@ const HINT = { ...QUESTION, move: "hint", message: "Pehle complement check karo,
 test("Gap Question: the coach gets the whole conversation, including its own question", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [QUESTION]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "do loops lagaunga");
   await expect(page.getByText("Agar same number do baar aaye toh?")).toBeVisible();
@@ -193,7 +113,7 @@ test("Gap Question: the coach gets the whole conversation, including its own que
 test("Stuck: 'pata nahi' gets only a Hint; the Student says the step back before any Restatement", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [QUESTION, HINT]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map banaunga");
   await expect(page.getByText(QUESTION.message)).toBeVisible();
@@ -209,7 +129,7 @@ test("Stuck: 'pata nahi' gets only a Hint; the Student says the step back before
 test(`Question cap: after ${MAX_GAP_QUESTIONS} Gap Questions the count reaches the coach and its Hint is shown`, async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [QUESTION, { ...QUESTION, message: "Q2?" }, { ...HINT, message: "Q3 hint." }]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map banaunga");
   await expect(page.getByText(QUESTION.message)).toBeVisible();
@@ -224,7 +144,7 @@ test(`Question cap: after ${MAX_GAP_QUESTIONS} Gap Questions the count reaches t
 test("one card per Nischay turn, all the way to the score", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [QUESTION, HINT, UNDERSTOOD, CONFIRMED]);
-  await page.goto("/");
+  await page.goto("/coding");
   const nischay = page.locator(".card.nischay");
   const turn = async (said: string, total: number) => {
     await speak(page, said);
@@ -249,7 +169,7 @@ test("a failing score says to try again in the same card, and the Student stays 
       ? route.fulfill({ json: { attempt: true, score: 2, strength: "Clear start.", improve: "Name the complexity." } })
       : route.fallback(),
   );
-  await page.goto("/");
+  await page.goto("/coding");
   await speak(page, "hash map");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await speak(page, "haan");
@@ -263,7 +183,7 @@ test("a failing score says to try again in the same card, and the Student stays 
 test("a Hint writes no Pseudocode; only Confirmation does", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [{ ...HINT, pseudocode: ["Hint step"] }, UNDERSTOOD, CONFIRMED]);
-  await page.goto("/");
+  await page.goto("/coding");
   const code = page.locator(".monaco-editor .view-lines");
   await expect(code).toBeVisible({ timeout: 20_000 }); // Monaco loads from a CDN
 
@@ -281,7 +201,7 @@ test("a Hint writes no Pseudocode; only Confirmation does", async ({ page }) => 
 test("hints are counted and sent; after 2 the next reply may restate", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [HINT, { ...HINT, message: "Hint 2." }, UNDERSTOOD]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "pata nahi");
   await expect(page.getByText(HINT.message)).toBeVisible();
@@ -295,7 +215,7 @@ test("hints are counted and sent; after 2 the next reply may restate", async ({ 
 test("Hint do button asks for a Hint while a Gap Question is open", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [QUESTION, HINT]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map banaunga");
   await page.getByRole("button", { name: "Hint do" }).click();
@@ -314,7 +234,7 @@ test("Sarvam transcript replaces the browser's rough preview", async ({ page }) 
     audioBytes = route.request().postDataBuffer()?.length ?? 0;
     await route.fulfill({ json: { transcript: "main ek hash map banaunga", language: "hi-IN" } });
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("mane ek has map"));
   await page.keyboard.down("Space");
@@ -349,7 +269,7 @@ test("silent hold: no Sarvam call, one friendly line, no error", async ({ page }
   await fakeMic(page, "silence");
   await mockCoach(page, []);
   const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await holdSilently(page, 600);
 
@@ -362,7 +282,7 @@ test("quick tap: no Sarvam call, tells the Student to hold the mic", async ({ pa
   await fakeMic(page, "tone");
   await mockCoach(page, []);
   const calls = await countTranscribeCalls(page, { status: 200, json: { transcript: "" } });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await expect(page.locator(".mic")).toBeEnabled();
   // Down and up in the same instant: two separate key presses from the test can land over 300 ms apart on a busy machine
@@ -378,7 +298,7 @@ test("Sarvam failure: browser transcript used, one soft note per session, no err
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, [QUESTION]);
   await countTranscribeCalls(page, { status: 502, json: { error: "Failed to read the file" } });
-  await page.goto("/");
+  await page.goto("/coding");
 
   for (const said of ["hash map banaunga", "index alag rakhunga"]) {
     await page.evaluate((t) => (window as unknown as { __said: string[] }).__said.push(t), said);
@@ -395,7 +315,7 @@ test("Access Code refused (401): the turn ends there, the browser transcript is 
   await fakeMic(page, "tone");
   const sent = await mockCoach(page, [QUESTION]);
   const calls = await countTranscribeCalls(page, { status: 401, json: { error: "access code" } });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("hash map banaunga"));
   await holdSilently(page, 500);
@@ -413,7 +333,7 @@ test("Model Explanation is spoken only on request, fetched once, replays reuse i
     spoken.push(route.request().postDataJSON().text);
     await route.fulfill({ body: Buffer.from("fake mp3"), contentType: "audio/mpeg" });
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map use karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
@@ -475,7 +395,7 @@ async function streamSpeak(page: Page) {
 }
 
 async function toModelExplanation(page: Page) {
-  await page.goto("/");
+  await page.goto("/coding");
   await speak(page, "hash map use karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await speak(page, "haan");
@@ -513,7 +433,7 @@ test("streamed voice: Listen again while the line is still streaming fetches it 
 test("Correction: rejecting a Restatement re-sends the Approach with the fix", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, []);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map use karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
@@ -535,7 +455,7 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
 test("a 'haan' after rejecting a Restatement never confirms it (#101)", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]); // even if the model called "haan" a yes
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map use karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
@@ -555,7 +475,7 @@ test("a 'haan' after rejecting a Restatement never confirms it (#101)", async ({
 test("a spoken 'nahi' to a Restatement leaves confirming too, and a 'haan' then asks again (#101)", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [UNDERSTOOD, REJECTED, REJECTED]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map use karunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
@@ -596,7 +516,7 @@ test("Language: picking Tamil coaches, transcribes and shows its UI in it, and i
     transcribeLanguages.push(/name="language"\r\n\r\n(\w+)/.exec(route.request().postDataBuffer()?.toString("latin1") ?? "")?.[1] ?? "");
     await route.fulfill({ json: { transcript: said, language: "ta-IN" } });
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await page.getByRole("combobox", { name: "Language" }).selectOption("tamil");
   await expect(page.getByText(tamilUi.greeting)).toBeVisible();
@@ -623,7 +543,7 @@ test("Language: picking Tamil coaches, transcribes and shows its UI in it, and i
 test("Gap Question is counted and shows the Hint button", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [QUESTION, { ...QUESTION, message: "Q2?" }, HINT]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "do loops lagaunga");
   await expect(page.getByText(QUESTION.message)).toBeVisible();
@@ -638,7 +558,7 @@ test("the 'share the problem' reply is not a Gap Question: not counted, no Hint 
   await fakeMic(page);
   const share = { ...CONFIRMED, steps: [], move: "share_problem", message: "Pehle problem batao, phir approach." };
   const sent = await mockCoach(page, [share]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map");
   await expect(page.getByText(share.message)).toBeVisible();
@@ -651,7 +571,7 @@ test("the 'share the problem' reply is not a Gap Question: not counted, no Hint 
 test("an empty Restatement never shows a blank card: the Student stays in the Approach step", async ({ page }) => {
   await fakeMic(page);
   const sent = await mockCoach(page, [{ ...UNDERSTOOD, message: "" }, CONFIRMED]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "main ek hash map banaunga");
   await expect.poll(() => sent.length).toBe(1);
@@ -669,7 +589,7 @@ test("an empty Restatement never shows a blank card: the Student stays in the Ap
 test("a Pseudocode step with a line break stays one comment line in the editor", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [{ ...UNDERSTOOD, pseudocode: ["Create an empty hash map", "Loop through\nnums\r\n  once", "Return the indices"] }, CONFIRMED]);
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "main ek hash map banaunga");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
@@ -708,7 +628,7 @@ test("rate limited: one friendly card, no crash", async ({ page }) => {
       ? route.fulfill({ json: { keySet: true } })
       : route.fulfill({ status: 429, json: { error: "rate limited" } }),
   );
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "hash map");
 
@@ -725,7 +645,7 @@ test("busy line in English (the Ui type makes every language set carry one)", ()
 
 // Loads with Hands-free on, then taps the mic once: the loop never opens the mic on page load.
 async function openHandsFree(page: Page) {
-  await page.goto("/");
+  await page.goto("/coding");
   await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
   await page.reload();
   await page.locator(".mic").click();
@@ -831,7 +751,7 @@ test("Hands-free toggle off returns to hold-to-talk and is remembered across rel
 
 test("Hands-free: the mic waits for a tap, not the page load", { tag: "@timing" }, async ({ page }) => {
   await fakeMic(page, "tone");
-  await page.goto("/");
+  await page.goto("/coding");
   await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
   await page.reload();
   await page.waitForTimeout(800);
@@ -933,29 +853,6 @@ test("Hands-free label in every UI language set", () => {
 
 // ---- Hands-free (#25): every reply spoken, no listening while Nischay speaks
 
-// A 0.2 s soft tone as a WAV, so the browser really plays the reply and its end resumes listening.
-// Not silence: Chrome lets silent media autoplay, which would hide the autoplay limit.
-// A 440 Hz tone of `samples` at 16 kHz.
-const wav = (samples: number) => {
-  const pcm = Buffer.alloc(samples * 2);
-  for (let i = 0; i < samples; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 16000) * 3000), i * 2);
-  const h = Buffer.alloc(44);
-  h.write("RIFF", 0);
-  h.writeUInt32LE(36 + pcm.length, 4);
-  h.write("WAVEfmt ", 8);
-  h.writeUInt32LE(16, 16);
-  h.writeUInt16LE(1, 20);
-  h.writeUInt16LE(1, 22);
-  h.writeUInt32LE(16000, 24);
-  h.writeUInt32LE(32000, 28);
-  h.writeUInt16LE(2, 32);
-  h.writeUInt16LE(16, 34);
-  h.write("data", 36);
-  h.writeUInt32LE(pcm.length, 40);
-  return Buffer.concat([h, pcm]);
-};
-const VOICE_WAV = wav(3200);
-
 // Records each speak request; `holdMs` delays the reply, as a slow voice would.
 async function recordSpeaks(page: Page, holdMs = 0) {
   const spoken: { text: string; language: string }[] = [];
@@ -1029,7 +926,7 @@ test("Hands-free: the Pause button while Nischay speaks pauses, and the mic butt
   await mockCoach(page, [QUESTION]);
   const clips = await recordTranscribes(page);
   await recordSpeaks(page, 3000);
-  await page.goto("/");
+  await page.goto("/coding");
   await page.evaluate(() => localStorage.setItem("nischay.handsFree", "true"));
   await page.reload();
   await expect(pauseButton(page)).toHaveCount(0); // not running yet: nothing to pause
@@ -1173,7 +1070,7 @@ test("hold-to-talk: noise Sarvam hears no words in still gets the 'speak louder'
   await fakeMic(page, "tone");
   await mockCoach(page, []);
   await recordTranscribes(page, "");
-  await page.goto("/");
+  await page.goto("/coding");
 
   await page.keyboard.down("Space");
   await page.waitForTimeout(600);
@@ -1467,7 +1364,7 @@ test("Hands-free: started from the toggle, with the browser's autoplay limit, a 
     await mockCoach(page, [QUESTION]);
     await recordTranscribes(page);
     await recordSpeaks(page, 6000);
-    await page.goto("/");
+    await page.goto("/coding");
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("switch", { name: "Hands-free" }).check(); // the last tap: the late reply comes long after it
 
@@ -1507,7 +1404,7 @@ test("typing indicators: dots while the Student speaks and while Nischay replies
     await route.fulfill({ json: QUESTION });
   });
   await recordTranscribes(page, "main ek hash map banaunga");
-  await page.goto("/");
+  await page.goto("/coding");
   const ui = uiFor("hinglish", "roman");
 
   await page.evaluate(() => (window as unknown as { __said: string[] }).__said.push("mane ek has map"));
@@ -1531,7 +1428,7 @@ test("typing indicators: dots while the Student speaks and while Nischay replies
 test("typing indicators: the dots hold still for reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await fakeMic(page, "tone");
-  await page.goto("/");
+  await page.goto("/coding");
   await page.keyboard.down("Space");
   const dot = page.locator(".card.you.typing i").first();
   expect(await dot.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
@@ -1586,7 +1483,7 @@ test("needsDisplay: only Roman, non-English, non-empty text of sane length", () 
 test("Roman script: a reply without display text shows the native message, no error", async ({ page }) => {
   await fakeMic(page);
   await mockCoach(page, [{ steps: [{ step: "a", said: false }], move: "question", message: "நீங்கள் map-ல் எப்போது சேர்ப்பீர்கள்?", pseudocode: [], interview: "" }]);
-  await page.goto("/");
+  await page.goto("/coding");
   await page.getByLabel("Language").selectOption("tamil");
   await speak(page, "hash map use pannuven");
   await expect(page.getByText("நீங்கள் map-ல் எப்போது சேர்ப்பீர்கள்?")).toBeVisible();
@@ -1668,7 +1565,7 @@ test("greetingCard: shows only the Problem name once, without the statement", as
   });
   expect(greetingCard(ui)).toEqual({ who: "nischay", text: ui.greeting });
 
-  await page.goto("/");
+  await page.goto("/coding");
   const card = page.locator(".feed .card.nischay").first();
   await expect(card.locator("h3")).toHaveText("Problem: Two Sum");
   await expect(card.locator("p")).toHaveText(ui.greeting);
@@ -1758,7 +1655,7 @@ test("confirming by voice after hints inserts pseudocode into the editor without
     const r = await coach(body, noKey);
     return route.fulfill({ status: r.status, json: r.data });
   });
-  await page.goto("/");
+  await page.goto("/coding");
 
   await speak(page, "pata nahi");
   await expect(page.locator(".card.nischay")).toHaveCount(2);
@@ -1795,7 +1692,7 @@ test("persists session across page reload and deletes on Start over", async ({ p
     return route.fulfill({ json: UNDERSTOOD });
   });
 
-  await page.goto("/");
+  await page.goto("/coding");
   await speak(page, "hash map use karenge");
   await expect(page.getByText("Maine yeh samjha")).toBeVisible();
   await page.getByRole("button", { name: "Haan, sahi hai" }).click();
