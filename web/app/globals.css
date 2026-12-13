@@ -148,3 +148,10 @@ button.link { border: 0; background: none; padding: 0; color: var(--acc-text); f
 .report .questions { list-style: none; display: flex; flex-direction: column; gap: 12px; }
 .report .questions li { display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-size: 14px; }
 .report .total { color: var(--t1); font-weight: 500; }
+
+/* / landing: the two practice pathways */
+.paths { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.path { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--t1); text-decoration: none; }
+.path:hover, .path:focus-visible { border-color: var(--acc); }
+.path span { color: var(--t2); font-size: 13px; line-height: 20px; }
+@media (max-width: 600px) { .paths { grid-template-columns: 1fr; } }

@@ -174,7 +174,7 @@ export default function InterviewPage() {
           )}
           {access.change}
           <p>
-            <Link href="/">Back to the coding practice</Link>
+            <Link href="/">Back to home</Link>
           </p>
         </section>
       </main>

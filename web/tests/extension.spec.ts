@@ -821,7 +821,7 @@ test("readerFor: reads HackerRank and third-party coding sites without hardcodin
 
 test("main-world inserts into real Monaco even when window.monaco is hidden (HackerRank-style bundled Monaco)", async ({ page }) => {
   const mainWorld = readFileSync(path.resolve(__dirname, "../../extension/main-world.js"), "utf8");
-  await page.goto("/");
+  await page.goto("/coding");
   await expect(page.locator(".monaco-editor")).toBeVisible();
   await page.evaluate(() => {
     delete (window as any).monaco;
