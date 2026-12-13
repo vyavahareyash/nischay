@@ -2190,3 +2190,221 @@ test("code_hint: streams early TTS sentence while handsFree is true without star
     ses.dispose();
   });
 });
+
+test("notifyCodeOutcome: restart() or updateProblem() while alternatives is pending does not persist reset greeting state", async () => {
+  await withSessionGlobals(async () => {
+    let releaseRead!: (v: { code: string; error: string; accepted?: boolean }) => void;
+    const ops: string[] = [];
+    let prob = { title: "Two Sum", statement: "Given nums..." };
+    const ses = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: { message: "Alt", approaches: [] } }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+        saveSession: async (key) => {
+          ops.push(`save:${key}`);
+          return { ok: true, status: 200 };
+        },
+        deleteSession: async (key) => {
+          ops.push(`delete:${key}`);
+          return { ok: true, status: 200 };
+        },
+      },
+      problem: () => prob,
+      writePseudocode: () => {},
+      readCodeContext: () => new Promise((r) => (releaseRead = r)),
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    const pending = ses.notifyCodeOutcome({ accepted: true });
+    await new Promise((r) => setTimeout(r, 5));
+    ses.restart();
+    releaseRead({ code: "return []", error: "", accepted: true });
+    await pending;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ops).toEqual(["delete:two-sum"]);
+
+    // Also verify updateProblem() mid-flight does not persist the switched problem's blank greeting
+    ops.length = 0;
+    let releaseHydrate!: (v: any) => void;
+    let resolveSecondRead!: (v: { code: string; error: string }) => void;
+    let firstRead = true;
+    const ses2 = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: { message: "Alt", approaches: [] } }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: () =>
+          firstRead
+            ? ((firstRead = false),
+              Promise.resolve({
+                ok: true,
+                status: 200,
+                session: {
+                  cards: [{ who: "nischay", text: "hi" }],
+                  phase: "code",
+                  language: "english",
+                  script: "native",
+                  turns: [],
+                  questionsAsked: 0,
+                  hintsGiven: 0,
+                  attempts: 0,
+                  understood: null,
+                } as SavedSession,
+              }))
+            : new Promise((r) => (releaseHydrate = r)),
+        saveSession: async (key) => {
+          ops.push(`save:${key}`);
+          return { ok: true, status: 200 };
+        },
+      },
+      problem: () => prob,
+      writePseudocode: () => {},
+      readCodeContext: () => new Promise((r) => (resolveSecondRead = r)),
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    const pending2 = ses2.notifyCodeOutcome({ accepted: true });
+    await new Promise((r) => setTimeout(r, 5));
+    prob = { title: "3Sum", statement: "Find triplets" };
+    ses2.updateProblem(prob);
+    resolveSecondRead({ code: "return []", error: "" });
+    await pending2;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ops).toEqual([]);
+    releaseHydrate?.({ ok: true, status: 200, session: null });
+    ses.dispose();
+    ses2.dispose();
+  });
+});
+
+test("runCodeHint: keeps busy true until insertCodeHint finishes and old epoch never clears new epoch busy", async () => {
+  await withSessionGlobals(async () => {
+    let busyInsideInsert = false;
+    let releaseRead!: (v: { code: string; error: string }) => void;
+    let readCount = 0;
+    const ses = createSession({
+      api: {
+        coach: async () => ({
+          ok: true,
+          status: 200,
+          data: { message: "Check bounds.", editorHint: "Check bounds", targetLine: 1 },
+        }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums..." }),
+      writePseudocode: () => {},
+      readCodeContext: () => {
+        readCount++;
+        if (readCount === 1) return Promise.resolve({ code: "pass", error: "" });
+        return new Promise((r) => (releaseRead = r));
+      },
+      insertCodeHint: () => {
+        busyInsideInsert = ses.state.busy;
+      },
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+
+    await ses.askCodeHint();
+    expect(busyInsideInsert).toBe(true);
+    expect(ses.state.busy).toBe(false);
+
+    // Cross-epoch: start second askCodeHint (blocks on readCodeContext), restart, hydrate into code, start third askCodeHint
+    const staleHint = ses.askCodeHint();
+    await new Promise((r) => setTimeout(r, 5));
+    const staleRead = releaseRead;
+    ses.restart();
+    ses.hydrate();
+    await new Promise((r) => setTimeout(r, 10));
+
+    const activeHint = ses.askCodeHint();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(ses.state.busy).toBe(true);
+
+    // Resolve stale read from old epoch -> must NOT clear new epoch's busy
+    staleRead({ code: "stale", error: "" });
+    await staleHint;
+    expect(ses.state.busy).toBe(true);
+
+    releaseRead({ code: "fresh", error: "" });
+    await activeHint;
+    expect(ses.state.busy).toBe(false);
+    await new Promise((r) => setTimeout(r, 10));
+    ses.dispose();
+  });
+});
+
+test("runAlternatives: blank message and empty approaches skips adding an empty card", async () => {
+  await withSessionGlobals(async () => {
+    const ses = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: { message: "   ", approaches: [] } }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: async () => ({
+          ok: true,
+          status: 200,
+          session: {
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "code",
+            language: "english",
+            script: "native",
+            turns: [],
+            questionsAsked: 0,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          } as SavedSession,
+        }),
+      },
+      problem: () => ({ title: "Two Sum", statement: "Given nums..." }),
+      writePseudocode: () => {},
+      onChange: () => {},
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ses.state.cards).toHaveLength(1);
+
+    await ses.notifyCodeOutcome({ accepted: true });
+    expect(ses.state.cards).toHaveLength(1);
+
+    await ses.askAlternatives();
+    // Only the "you" card for clicking Other approaches was added, no blank Nischay card
+    expect(ses.state.cards).toHaveLength(2);
+    expect(ses.state.cards[1].who).toBe("you");
+    ses.dispose();
+  });
+});

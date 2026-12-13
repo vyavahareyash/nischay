@@ -882,16 +882,18 @@
       if (canStream) inFlight.set(key, p);
       return p;
     }
-    async function coach(body, speakable = false) {
+    async function coach(body, speakable = false, keepBusy = false) {
+      const myEpoch = epoch;
       set({ busy: true });
       early = [];
       silenced = false;
       try {
         const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
-          if (!text || silenced || !(state.handsFree && (looping || speakable))) return;
+          if (!text || silenced || disposed || myEpoch !== epoch || !(state.handsFree && (looping || speakable))) return;
           early.push(text);
           enqueue(text, state.language);
         });
+        if (disposed || myEpoch !== epoch) return null;
         if (r.status === 429) {
           add({ who: "nischay", ...line("busy") });
           return null;
@@ -906,10 +908,10 @@
       } catch (e) {
         if (early.length) hush();
         early = [];
-        add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
+        if (!disposed && myEpoch === epoch) add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
         return null;
       } finally {
-        set({ busy: false });
+        if (!keepBusy && !disposed && myEpoch === epoch) set({ busy: false });
       }
     }
     const persist = () => {
@@ -1120,6 +1122,7 @@
             history: codeTurns.join("\n"),
             question
           },
+          true,
           true
         );
         if (!data || disposed || myEpoch !== epoch) return;
@@ -1141,7 +1144,7 @@
         }
         persist();
       } finally {
-        if (state.busy) set({ busy: false });
+        if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
       }
     }
     async function runAlternatives(heard) {
@@ -1158,12 +1161,14 @@
             approach,
             ...heard && { heard }
           },
+          true,
           true
         );
         if (!data || disposed || myEpoch !== epoch) return false;
         const message = typeof data.message === "string" ? data.message.trim() : "";
         const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : void 0;
         const approaches = Array.isArray(data.approaches) ? data.approaches : [];
+        if (!message && approaches.length === 0) return false;
         if (heard) codeTurns.push(`Student: ${heard}`);
         if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
         if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
@@ -1178,7 +1183,7 @@
         persist();
         return true;
       } finally {
-        if (state.busy) set({ busy: false });
+        if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
       }
     }
     let warnedFallback = false;
@@ -1385,9 +1390,10 @@
     }
     async function notifyCodeOutcome(outcome) {
       if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;
+      const myEpoch = epoch;
       acceptedPrompted = true;
       const ok = await runAlternatives();
-      if (!ok) persist();
+      if (!ok && !disposed && myEpoch === epoch) persist();
     }
     if (host.autoHydrate !== false) hydrate(problem);
     return {

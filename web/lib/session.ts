@@ -576,17 +576,19 @@ export function createSession(host: Host) {
   }
 
   // ---- coaching
-  async function coach(body: { step: "understand" | "score" | "code_hint" | "alternatives"; [k: string]: unknown }, speakable = false) {
+  async function coach(body: { step: "understand" | "score" | "code_hint" | "alternatives"; [k: string]: unknown }, speakable = false, keepBusy = false) {
+    const myEpoch = epoch;
     set({ busy: true });
     early = [];
     silenced = false;
     try {
       const r = await host.api.coach({ ...body, problem, language: state.language, script: state.script }, (text) => {
         // also after Start over, a language change or an interrupt: the rest is dropped
-        if (!text || silenced || !(state.handsFree && (looping || speakable))) return;
+        if (!text || silenced || disposed || myEpoch !== epoch || !(state.handsFree && (looping || speakable))) return;
         early.push(text);
         enqueue(text, state.language);
       });
+      if (disposed || myEpoch !== epoch) return null;
       if (r.status === 429) {
         add({ who: "nischay", ...line("busy") }); // our API is rate limited: a friendly line, not an error
         return null;
@@ -602,10 +604,10 @@ export function createSession(host: Host) {
     } catch (e) {
       if (early.length) hush(); // the coach never logged what the early voice says: the Student mustn't answer it
       early = [];
-      add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
+      if (!disposed && myEpoch === epoch) add({ who: "error", text: `Coach unavailable: ${e instanceof Error ? e.message : e}` });
       return null;
     } finally {
-      set({ busy: false });
+      if (!keepBusy && !disposed && myEpoch === epoch) set({ busy: false });
     }
   }
 
@@ -841,6 +843,7 @@ export function createSession(host: Host) {
           question,
         },
         true,
+        true,
       );
       if (!data || disposed || myEpoch !== epoch) return;
       const message = typeof data.message === "string" ? data.message.trim() : "";
@@ -861,7 +864,7 @@ export function createSession(host: Host) {
       }
       persist();
     } finally {
-      if (state.busy) set({ busy: false });
+      if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
     }
   }
 
@@ -880,11 +883,13 @@ export function createSession(host: Host) {
           ...(heard && { heard }),
         },
         true,
+        true,
       );
       if (!data || disposed || myEpoch !== epoch) return false;
       const message = typeof data.message === "string" ? data.message.trim() : "";
       const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
       const approaches = Array.isArray(data.approaches) ? data.approaches : [];
+      if (!message && approaches.length === 0) return false;
       if (heard) codeTurns.push(`Student: ${heard}`);
       if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
       if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
@@ -899,7 +904,7 @@ export function createSession(host: Host) {
       persist();
       return true;
     } finally {
-      if (state.busy) set({ busy: false });
+      if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
     }
   }
 
@@ -1144,9 +1149,10 @@ export function createSession(host: Host) {
 
   async function notifyCodeOutcome(outcome: { accepted?: boolean }) {
     if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;
+    const myEpoch = epoch;
     acceptedPrompted = true;
     const ok = await runAlternatives();
-    if (!ok) persist();
+    if (!ok && !disposed && myEpoch === epoch) persist();
   }
 
   if (host.autoHydrate !== false) hydrate(problem);
