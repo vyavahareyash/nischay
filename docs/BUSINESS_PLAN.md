@@ -1,6 +1,6 @@
 # Nischay — Comprehensive Business Plan
 
-> **Think in your language. Interview in English.**  
+> **From I think to I'm sure.** Think in your language. Interview in English.  
 > *An ambient, voice-first technical communication and interview co-pilot built directly inside coding platforms.*
 
 ![Nischay — Voice Coach for Coding Interviews](assets/business-plan/hero-bridge.jpg)

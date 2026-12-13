@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bricolage_Grotesque } from "next/font/google";
 
 // The README banner's wordmark face (.github/banner.svg)
-const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["600", "700"] });
+const display = Bricolage_Grotesque({ subsets: ["latin"], weight: ["600", "700", "800"] });
 
 export default function Landing() {
   return (
@@ -10,11 +10,10 @@ export default function Landing() {
       <header className="hero">
         <div className="wrap">
           <h1 className={display.className}>Nischay</h1>
-          <p className="tagline">
-            Think in your language.
-            <br />
-            Interview in English.
+          <p className={`tagline ${display.className}`}>
+            From I think to <strong>I&apos;m sure</strong>.
           </p>
+          <p className="sub">Think in your language. Interview in English.</p>
           <p className="word">निश्चय · நிச்சயம் · నిశ్చయం · ನಿಶ್ಚಯ · নিশ্চয় · nischay</p>
           <p className="meaning">
             Explain your approach out loud in Hinglish, Tanglish or any mix. Nischay restates what it heard, then shows you how to
