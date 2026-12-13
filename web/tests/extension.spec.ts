@@ -1545,6 +1545,26 @@ test("main-world code-hint inserts indented single-line comments above targetLin
   await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "First line", targetLine: 50 }, "*"));
   await expect(page.locator("#code")).toHaveValue("# Hint: First line\ndef f():\n    x = 1\n    # Hint: Double check return\n    return x");
 
+  // 4b. Sanitizes markdown code fences, leading comment markers + Hint: prefix, and caps hint at 160 chars
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def f():\n    return 0</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  const longBody = "Check bounds " + "x".repeat(200);
+  await page.evaluate(
+    (h) => window.postMessage({ nischay: "code-hint", hint: h, targetLine: 2 }, "*"),
+    "```python\n// Hint: " + longBody + "\n```",
+  );
+  const expectedSanitized = longBody.slice(0, 160);
+  await expect(page.locator("#code")).toHaveValue(`def f():\n    # Hint: ${expectedSanitized}\n    return 0`);
+
+  // Strips # / -- / Hint: prefixes too, and ignores fence-only empty hints
+  await page.goto("about:blank");
+  await page.setContent(`<textarea id="code" style="width:400px;height:300px">def f():\n    return 0</textarea>`);
+  await page.addScriptTag({ content: mainWorld });
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "```\n```", targetLine: 1 }, "*"));
+  await page.evaluate(() => window.postMessage({ nischay: "code-hint", hint: "# Hint: Use a set", targetLine: 1 }, "*"));
+  await expect(page.locator("#code")).toHaveValue("# Hint: Use a set\ndef f():\n    return 0");
+
   // 5. No editor found -> posts code-hint-failed
   await page.goto("about:blank");
   await page.setContent(`<p>No editor here</p>`);
@@ -1628,6 +1648,17 @@ test("readerFor('leetcode.com', doc).status() handles Run vs Submit Accepted and
   const huge = await getStatus(`<div data-e2e-locator="submission-result">Runtime Error\n${"x".repeat(4500)}</div>`);
   expect(huge.accepted).toBe(false);
   expect(huge.error.length).toBe(3000);
+
+  // Hidden ancestor (inline display:none, CSS class display:none, visibility:hidden) does not block Submit Accepted
+  expect(
+    await getStatus(`
+      <style>.inactive-tab { display: none; } .vis-hidden { visibility: hidden; }</style>
+      <div style="display: none"><div data-e2e-locator="console-result">Compile Error\nStale error</div></div>
+      <div class="inactive-tab"><div data-e2e-locator="console-result">Runtime Error\nStale tab</div></div>
+      <div class="vis-hidden"><pre>Runtime Error: hidden alert</pre></div>
+      <div data-e2e-locator="submission-result">Accepted\nRuntime: 4 ms</div>
+    `),
+  ).toEqual({ accepted: true, error: "" });
 
   // Non-LeetCode sites expose status() safely
   expect(await getStatus(`<div class="problem-statement">Find sum.</div>`, "hackerrank.com")).toEqual({

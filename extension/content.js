@@ -1502,7 +1502,20 @@
   var ERROR_SIGNAL = /\b(?:compile\s*error|compilation\s*error|runtime\s*error|wrong\s*answer|time\s*limit\s*exceeded|memory\s*limit\s*exceeded|output\s*limit\s*exceeded|presentation\s*error|internal\s*error|syntax\s*error|type\s*error|reference\s*error|name\s*error|index\s*error|key\s*error|value\s*error|segmentation\s*fault|stack\s*overflow|traceback|exception)\b/i;
   var isAcceptedText = (text) => /\bAccepted\b/i.test(text) && !/\bnot\s+accepted\b/i.test(text) && !ERROR_SIGNAL.test(text);
   var isErrorText = (text) => ERROR_SIGNAL.test(text) || /\b(?:error|failed)\b/i.test(text);
-  var isHiddenEl = (el) => Boolean(el.closest("[hidden]") || el instanceof HTMLElement && el.style.display === "none");
+  var isHiddenEl = (el, doc) => {
+    if (el.closest("[hidden]")) return true;
+    const view = doc.defaultView;
+    for (let cur = el; cur; cur = cur.parentElement) {
+      if (cur instanceof HTMLElement && (cur.style.display === "none" || cur.style.visibility === "hidden" || cur.style.visibility === "collapse")) {
+        return true;
+      }
+      if (view?.getComputedStyle) {
+        const cs = view.getComputedStyle(cur);
+        if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") return true;
+      }
+    }
+    return false;
+  };
   function collectAlertErrors(doc, into) {
     const pushUnique = (text) => {
       if (!text) return;
@@ -1510,7 +1523,7 @@
       into.push(text);
     };
     for (const el of doc.querySelectorAll('[role="alert"], pre, [class*="compile-error" i], [class*="runtime-error" i]')) {
-      if (isHiddenEl(el) || el.closest(STATUS_EXCLUDE)) continue;
+      if (isHiddenEl(el, doc) || el.closest(STATUS_EXCLUDE)) continue;
       const text = cleanText(el.textContent);
       if (!text) continue;
       if (el.matches("pre") ? ERROR_SIGNAL.test(text) : isErrorText(text)) pushUnique(text);
@@ -1519,8 +1532,8 @@
   function leetcodeStatus(doc) {
     const subEl = doc.querySelector('[data-e2e-locator="submission-result"]');
     const conEl = doc.querySelector('[data-e2e-locator="console-result"]');
-    const subText = subEl && !isHiddenEl(subEl) ? cleanText(subEl.textContent) : "";
-    const conText = conEl && !isHiddenEl(conEl) ? cleanText(conEl.textContent) : "";
+    const subText = subEl && !isHiddenEl(subEl, doc) ? cleanText(subEl.textContent) : "";
+    const conText = conEl && !isHiddenEl(conEl, doc) ? cleanText(conEl.textContent) : "";
     const errorParts = [];
     if (subText && !isAcceptedText(subText) && isErrorText(subText)) errorParts.push(subText);
     if (conText && !isAcceptedText(conText) && isErrorText(conText) && !errorParts.some((e) => e.includes(conText))) {

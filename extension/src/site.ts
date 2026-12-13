@@ -87,7 +87,20 @@ const isAcceptedText = (text: string) =>
 
 const isErrorText = (text: string) => ERROR_SIGNAL.test(text) || /\b(?:error|failed)\b/i.test(text);
 
-const isHiddenEl = (el: Element) => Boolean(el.closest("[hidden]") || (el instanceof HTMLElement && el.style.display === "none"));
+const isHiddenEl = (el: Element, doc: Document): boolean => {
+  if (el.closest("[hidden]")) return true;
+  const view = doc.defaultView;
+  for (let cur: Element | null = el; cur; cur = cur.parentElement) {
+    if (cur instanceof HTMLElement && (cur.style.display === "none" || cur.style.visibility === "hidden" || cur.style.visibility === "collapse")) {
+      return true;
+    }
+    if (view?.getComputedStyle) {
+      const cs = view.getComputedStyle(cur);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.visibility === "collapse") return true;
+    }
+  }
+  return false;
+};
 
 function collectAlertErrors(doc: Document, into: string[]) {
   const pushUnique = (text: string) => {
@@ -96,7 +109,7 @@ function collectAlertErrors(doc: Document, into: string[]) {
     into.push(text);
   };
   for (const el of doc.querySelectorAll('[role="alert"], pre, [class*="compile-error" i], [class*="runtime-error" i]')) {
-    if (isHiddenEl(el) || el.closest(STATUS_EXCLUDE)) continue;
+    if (isHiddenEl(el, doc) || el.closest(STATUS_EXCLUDE)) continue;
     const text = cleanText(el.textContent);
     if (!text) continue;
     if (el.matches("pre") ? ERROR_SIGNAL.test(text) : isErrorText(text)) pushUnique(text);
@@ -106,8 +119,8 @@ function collectAlertErrors(doc: Document, into: string[]) {
 function leetcodeStatus(doc: Document): { error: string; accepted: boolean } {
   const subEl = doc.querySelector('[data-e2e-locator="submission-result"]');
   const conEl = doc.querySelector('[data-e2e-locator="console-result"]');
-  const subText = subEl && !isHiddenEl(subEl) ? cleanText(subEl.textContent) : "";
-  const conText = conEl && !isHiddenEl(conEl) ? cleanText(conEl.textContent) : "";
+  const subText = subEl && !isHiddenEl(subEl, doc) ? cleanText(subEl.textContent) : "";
+  const conText = conEl && !isHiddenEl(conEl, doc) ? cleanText(conEl.textContent) : "";
 
   const errorParts: string[] = [];
   if (subText && !isAcceptedText(subText) && isErrorText(subText)) errorParts.push(subText);

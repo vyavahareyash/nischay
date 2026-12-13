@@ -598,8 +598,23 @@ if (!window.__nischayMainWorld) {
     window.postMessage({ nischay: "code-read", id, code: "", lang: "" }, "*");
   };
 
+  const sanitizeHint = (hint) => {
+    let clean = String(hint ?? "")
+      .replace(/```[a-zA-Z0-9_+-]*(?=\s*[\r\n])/g, "")
+      .replace(/```/g, "")
+      .replace(/[\r\n]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    clean = clean
+      .replace(/^(?:(?:\/\/+|--+|#+)\s*)+/, "")
+      .replace(/^hint\s*:\s*/i, "")
+      .replace(/^(?:(?:\/\/+|--+|#+)\s*)+/, "")
+      .trim();
+    return clean.slice(0, 160).trim();
+  };
+
   const handleCodeHint = (hint, targetLine) => {
-    const cleanHint = String(hint ?? "").replace(/[\r\n]+/g, " ").trim();
+    const cleanHint = sanitizeHint(hint);
     if (!cleanHint) return;
     for (const ed of discoverEditors(contexts())) {
       if (!ed.insertAt) continue;
