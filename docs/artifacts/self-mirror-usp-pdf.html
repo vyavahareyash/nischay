@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nischay — Self-Mirror as a USP Solution</title>
+  <style>
+    @page { size: 13.333in 7.5in; margin: 0; }
+    :root {
+      --cream: #F5F2EB;
+      --sand: #EAE5DA;
+      --card: #FFFFFF;
+      --dark: #181816;
+      --dark-card: #232320;
+      --ink: #181816;
+      --muted: #5C5952;
+      --light: #F5F2EB;
+      --light-muted: #B6B1A7;
+      --accent: #D9531E;
+      --accent-soft: #FBE9E1;
+      --green: #1F7A4C;
+      --green-soft: #E5F4EC;
+      --border: #DCD6CA;
+      --border-dark: #33322E;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--sans); background: #10100E; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .slide {
+      width: 13.333in;
+      height: 7.5in;
+      padding: 0.55in 0.65in;
+      background: var(--cream);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      overflow: hidden;
+    }
+    .slide.dark { background: var(--dark); color: var(--light); }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    h1 { font-size: 46px; line-height: 1.08; font-weight: 800; letter-spacing: -0.025em; }
+    h2 { font-size: 31px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .sub { font-size: 16px; line-height: 1.45; color: var(--muted); max-width: 920px; }
+    .slide.dark .sub { color: var(--light-muted); }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .g12 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: center; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+    .slide.dark .card { background: var(--dark-card); border-color: var(--border-dark); }
+    .accent-l { border-left: 4px solid var(--accent); }
+    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .card p, .card li { font-size: 13px; line-height: 1.48; color: var(--muted); }
+    .slide.dark .card p, .slide.dark .card li { color: var(--light-muted); }
+    .card strong { color: var(--ink); }
+    .slide.dark .card strong { color: var(--light); }
+    .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-bottom: 7px; }
+    .pill-g { background: var(--green-soft); color: var(--green); }
+    .pill-d { background: #2C2B27; color: var(--light-muted); }
+    .code { font-family: var(--mono); font-size: 11.5px; background: var(--sand); padding: 2px 5px; border-radius: 4px; color: var(--ink); }
+    .slide.dark .code { background: #2E2D29; color: var(--light); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--muted); line-height: 1.4; }
+    td strong { color: var(--ink); }
+    .footer { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+    .slide.dark .footer { border-top-color: var(--border-dark); color: var(--light-muted); }
+    .img-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 8px; overflow: hidden; }
+    .img-box img { width: 100%; max-height: 360px; object-fit: cover; border-radius: 10px; display: block; }
+    .svg-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .slide.dark .svg-box { background: var(--dark-card); border-color: var(--border-dark); }
+    .bar-bg { width: 100%; height: 8px; background: var(--sand); border-radius: 999px; overflow: hidden; margin-top: 5px; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+    .kpi { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; margin: 4px 0; }
+  </style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">Nischay · Core Product Differentiator</div>
+    <h1 style="margin-top: 16px; max-width: 980px;">Self-Mirror: Our Defensible USP Over Market Competitors</h1>
+    <p class="sub" style="margin-top: 16px;">A 100% private, dual-axis <strong style="color:var(--light)">Strong &amp; Weak Points Engine</strong> built from real coding sessions, student questions, and spoken English scores—at near-zero marginal cost.</p>
+  </div>
+  <div class="g3">
+    <div class="card"><span class="pill">What It Is</span><h3>Private Skill &amp; Mistake Mirror</h3><p>Diagnoses both DSA patterns and communication/logic gaps, strictly visible only to the student.</p></div>
+    <div class="card"><span class="pill">Why It Wins</span><h3>Proprietary Data Moat</h3><p>Generic voice AIs forget every chat; Nischay builds a longitudinal mastery graph per student.</p></div>
+    <div class="card"><span class="pill pill-g">Zero-Cost Edge</span><h3>Piggybacked Architecture</h3><p>Emits tags inside existing Gemini calls (~₹0.00 extra LLM cost) and runs on SQLite.</p></div>
+  </div>
+  <div class="footer"><span>Nischay · Private Self-Mirror USP Deck</span><span>1 / 9</span></div>
+</section>
+
+<!-- SLIDE 2 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">1 · What Is the Self-Mirror?</div>
+    <h2>An Honest, Private Mirror of Strong &amp; Weak Points</h2>
+    <p class="sub">Students practice hundreds of problems without knowing <em>why</em> they freeze. Self-Mirror turns every voice session into clear diagnostic feedback.</p>
+  </div>
+  <div class="g12">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card accent-l"><span class="pill">User-Only · Never Public</span><h3>Zero Social Pressure</h3><p>No public streaks, no leaderboards, no peer comparison—protecting shy Tier-2/3 students while giving them complete clarity.</p></div>
+      <div class="card accent-l"><span class="pill">Dual-Axis Diagnosis</span><h3>Pattern + Communication</h3><p>Separates <strong>what</strong> topic is weak (e.g., <em>Sliding Window</em>) from <strong>why</strong> they struggled (e.g., <em>missed edge cases</em> or <em>time complexity phrasing</em>).</p></div>
+      <div class="card accent-l"><span class="pill">Guided Practice</span><h3>Actionable Next Steps</h3><p>Replaces random LeetCode grinding with targeted recommendations based on the student's lowest-scoring tags.</p></div>
+    </div>
+    <div class="img-box"><img src="mirror_illustration_1797098884803.jpg" alt="Nischay Self-Mirror Illustration"/></div>
+  </div>
+  <div class="footer"><span>Directly answers Dhruv Jain's Round 2 Jury moat question</span><span>2 / 9</span></div>
+</section>
+
+<!-- SLIDE 3 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">2 · Competitive Advantage</div>
+    <h2>Pros of Self-Mirror Over Market Competitors</h2>
+    <p class="sub">None of the 4 existing competitor categories combine ambient IDE coaching, vernacular thinking, and a longitudinal skill mirror.</p>
+  </div>
+  <div class="card" style="padding:12px 16px">
+    <table>
+      <thead><tr><th>Competitor Category</th><th>Their Strength</th><th>Their Blind Spot</th><th>Nischay Self-Mirror USP</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Spoken English Apps</strong><br><em>(SpeakX, Stimuler, ELSA)</em></td><td>1-tap mobile apps, phoneme/filler-word tracking</td><td>Zero DSA/coding context; generic small talk</td><td>Measures <strong>technical articulation + algorithmic patterns</strong> inside LeetCode</td></tr>
+        <tr><td><strong>Live AI Copilots</strong><br><em>(Final Round AI, Cluely)</em></td><td>Live screen/call overlays, dumps full answers</td><td>Cheating risk (banned by TPOs), English-only, \$40–\$150/mo</td><td><strong>Zero-cheating Socratic coach</strong> that builds real interview independence</td></tr>
+        <tr><td><strong>Human / Peer Mocks</strong><br><em>(Interviewing.io, Pramp)</em></td><td>Human FAANG signal, System Design tracks</td><td>\$170–\$300/session, scheduling friction, high anxiety</td><td><strong>Private, 24/7, ₹249/mo</strong> vernacular-to-English rehearsal</td></tr>
+        <tr><td><strong>General Voice AI</strong><br><em>(ChatGPT Voice, Gemini)</em></td><td>Low-latency multimodal voice chat</td><td>Stateless; dumps code; no IDE integration or skill graph</td><td><strong>Persistent Mistake &amp; Mastery Graph</strong> + Monaco pseudocode injection</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer"><span>Nischay owns the uncontested intersection of coding workflow + vernacular voice + skill mirror</span><span>3 / 9</span></div>
+</section>
+
+<!-- SLIDE 4 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">3 · Workflow Diagram</div>
+    <h2>How Self-Mirror Works: Zero-Extra-Call Tagging Workflow</h2>
+    <p class="sub">Every coaching session already runs <span class="code">understand</span> and <span class="code">score</span> Gemini calls—we piggyback dual-axis tags onto those exact JSON responses.</p>
+  </div>
+  <div class="svg-box">
+    <svg viewBox="0 0 1120 260" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#D9531E"/></marker></defs>
+      <rect x="12" y="45" width="230" height="170" rx="12" fill="#F5F2EB" stroke="#DCD6CA" stroke-width="1.5"/>
+      <text x="28" y="72" fill="#D9531E" font-size="11" font-weight="700">1. LIVE SESSION SIGNALS</text>
+      <text x="28" y="98" fill="#181816" font-size="14" font-weight="700">Student + Coach Loop</text>
+      <text x="28" y="122" fill="#5C5952" font-size="12">• Gap Qs &amp; Hints triggered</text>
+      <text x="28" y="142" fill="#5C5952" font-size="12">• Student doubts asked</text>
+      <text x="28" y="162" fill="#5C5952" font-size="12">• Steps missed initially</text>
+      <text x="28" y="182" fill="#5C5952" font-size="12">• Final 0–5 English Score</text>
+
+      <line x1="242" y1="130" x2="282" y2="130" stroke="#D9531E" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="288" y="35" width="250" height="190" rx="12" fill="#181816"/>
+      <text x="306" y="64" fill="#D9531E" font-size="11" font-weight="700">2. GEMINI STRUCTURED JSON</text>
+      <text x="306" y="88" fill="#F5F2EB" font-size="14" font-weight="700">Piggybacked Tagging</text>
+      <rect x="306" y="106" width="214" height="40" rx="6" fill="#232320"/>
+      <text x="316" y="130" fill="#F5F2EB" font-size="11.5" font-family="monospace">pattern_tags: ["sliding_window"]</text>
+      <rect x="306" y="156" width="214" height="40" rx="6" fill="#232320"/>
+      <text x="316" y="180" fill="#F5F2EB" font-size="11.5" font-family="monospace">question_tags: ["edge_case_miss"]</text>
+
+      <line x1="538" y1="95" x2="588" y2="70" stroke="#D9531E" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="538" y1="165" x2="588" y2="190" stroke="#D9531E" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="594" y="20" width="250" height="100" rx="12" fill="#FBE9E1" stroke="#D9531E"/>
+      <text x="610" y="44" fill="#D9531E" font-size="11" font-weight="700">AXIS A · DSA PATTERNS</text>
+      <text x="610" y="68" fill="#181816" font-size="12.5" font-weight="700">hash_map · two_pointers</text>
+      <text x="610" y="88" fill="#5C5952" font-size="12">sliding_window · dp · trees</text>
+
+      <rect x="594" y="140" width="250" height="100" rx="12" fill="#E5F4EC" stroke="#1F7A4C"/>
+      <text x="610" y="164" fill="#1F7A4C" font-size="11" font-weight="700">AXIS B · SKILL &amp; DOUBT TAGS</text>
+      <text x="610" y="188" fill="#181816" font-size="12.5" font-weight="700">comprehension_gap · edge_case</text>
+      <text x="610" y="208" fill="#5C5952" font-size="12">complexity_doubt · english_phrasing</text>
+
+      <line x1="844" y1="70" x2="884" y2="115" stroke="#D9531E" stroke-width="2" marker-end="url(#arr)"/>
+      <line x1="844" y1="190" x2="884" y2="145" stroke="#D9531E" stroke-width="2" marker-end="url(#arr)"/>
+
+      <rect x="890" y="55" width="218" height="150" rx="12" fill="#FFFFFF" stroke="#181816" stroke-width="1.5"/>
+      <text x="906" y="82" fill="#D9531E" font-size="11" font-weight="700">3. POINTS ENGINE</text>
+      <text x="906" y="106" fill="#181816" font-size="14" font-weight="700">0–100 EMA Update</text>
+      <text x="906" y="130" fill="#5C5952" font-size="12">Updates user_skill_points</text>
+      <text x="906" y="150" fill="#5C5952" font-size="12">and refreshes Strong vs.</text>
+      <text x="906" y="170" fill="#5C5952" font-size="12">Needs Focus in My Mirror.</text>
+    </svg>
+  </div>
+  <div class="g2">
+    <div class="card"><h3>Normalized Tag Guardrails</h3><p>Tags are normalized to lowercase <span class="code">snake_case</span> (max 32 chars, max 3 per axis) so unexpected LLM strings never pollute the user's mirror.</p></div>
+    <div class="card"><h3>Student Questions Are First-Class Signals</h3><p>If a student asks <em>"Why O(n)?"</em> or <em>"I don't understand the prompt"</em>, Nischay logs it under Axis B to pinpoint comprehension vs. coding gaps.</p></div>
+  </div>
+  <div class="footer"><span>Zero extra latency · Zero extra LLM calls</span><span>4 / 9</span></div>
+</section>
+
+<!-- SLIDE 5 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">4 · Points &amp; Mastery Engine</div>
+    <h2>How Session Points Define Strong &amp; Weak Points</h2>
+    <p class="sub">Rewards independent reasoning and clean English delivery while diagnosing reliance on hints, gap questions, or clarifications.</p>
+  </div>
+  <div class="g3">
+    <div class="card accent-l">
+      <span class="pill">1 · Session Points (10–100)</span>
+      <h3>Formula</h3>
+      <p><span class="code">Base = final_score × 20</span></p>
+      <p style="margin-top:8px">• <span class="code">-10</span> per Hint used</p>
+      <p>• <span class="code">-5</span> per Gap Question</p>
+      <p>• <span class="code">-5</span> per Student Doubt Q</p>
+      <p style="margin-top:8px">Clamped to <strong>[10, 100]</strong> on completion.</p>
+    </div>
+    <div class="card accent-l">
+      <span class="pill">2 · Rolling EMA</span>
+      <h3>Exponential Moving Avg</h3>
+      <p><span class="code">new = 0.4 × session + 0.6 × prev</span></p>
+      <p style="margin-top:10px">Recent sessions carry 40% weight, so early struggles fade naturally as the student improves.</p>
+      <p style="margin-top:8px">Idempotent per <span class="code">attempt_id</span>.</p>
+    </div>
+    <div class="card accent-l">
+      <span class="pill">3 · Mirror Buckets</span>
+      <h3>Classification Rules</h3>
+      <p>• <strong>Strong:</strong> <span class="code">≥ 75 pts</span> (min 2 attempts)</p>
+      <p>• <strong>Developing:</strong> <span class="code">55 – 74 pts</span></p>
+      <p>• <strong>Needs Focus:</strong> <span class="code">&lt; 55 pts</span></p>
+      <p style="margin-top:8px">Cold-start guard avoids labeling 1 bad session as a permanent weakness.</p>
+    </div>
+  </div>
+  <div class="card" style="background:var(--sand)">
+    <p style="font-size:13.5px;color:var(--ink)"><strong>Worked Example:</strong> Student explains a <em>Sliding Window</em> problem, scores <strong>4/5</strong> (80 base), uses <strong>1 hint</strong> (-10) and asks <strong>2 doubt/gap Qs</strong> (-10) → <strong>60 Session Points</strong>. If previous mastery was 30 → <span class="code">0.4(60) + 0.6(30) = 42 pts</span> (<em>Needs Focus</em>, trending upward).</p>
+  </div>
+  <div class="footer"><span>Deterministic TypeScript scoring · Fully unit-tested</span><span>5 / 9</span></div>
+</section>
+
+<!-- SLIDE 6 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">5 · Architecture Diagram</div>
+    <h2>End-to-End Self-Mirror System Architecture</h2>
+    <p class="sub">Runs inside Nischay's existing Next.js Lightsail container using SQLite + Drizzle ORM on a persistent Docker volume.</p>
+  </div>
+  <div class="svg-box">
+    <svg viewBox="0 0 1120 295" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#D9531E"/></marker></defs>
+      <rect x="14" y="18" width="290" height="258" rx="14" fill="#181816" stroke="#33322E" stroke-width="1.5"/>
+      <text x="32" y="46" fill="#D9531E" font-size="12" font-weight="700">CHROME MV3 EXTENSION</text>
+      <rect x="32" y="64" width="254" height="54" rx="8" fill="#232320" stroke="#33322E"/>
+      <text x="46" y="87" fill="#F5F2EB" font-size="13" font-weight="700">Shadow-DOM Panel + My Mirror</text>
+      <text x="46" y="106" fill="#B6B1A7" font-size="11.5">Strong/Weak view + Opt-in Toggle</text>
+      <rect x="32" y="132" width="254" height="54" rx="8" fill="#232320" stroke="#33322E"/>
+      <text x="46" y="155" fill="#F5F2EB" font-size="13" font-weight="700">background.ts (Port Stream)</text>
+      <text x="46" y="174" fill="#B6B1A7" font-size="11.5">Streamed TTS + X-Nischay-Install</text>
+      <rect x="32" y="200" width="254" height="54" rx="8" fill="#232320" stroke="#33322E"/>
+      <text x="46" y="223" fill="#F5F2EB" font-size="13" font-weight="700">main-world.js</text>
+      <text x="46" y="242" fill="#B6B1A7" font-size="11.5">Monaco Pseudocode Comments</text>
+
+      <line x1="304" y1="91" x2="364" y2="91" stroke="#D9531E" stroke-width="2" marker-end="url(#ad)"/>
+      <line x1="304" y1="159" x2="364" y2="159" stroke="#D9531E" stroke-width="2" marker-end="url(#ad)"/>
+
+      <rect x="370" y="18" width="350" height="258" rx="14" fill="#181816" stroke="#D9531E" stroke-width="1.5"/>
+      <text x="388" y="46" fill="#D9531E" font-size="12" font-weight="700">NEXT.JS API (AWS LIGHTSAIL)</text>
+      <rect x="388" y="64" width="314" height="46" rx="8" fill="#232320" stroke="#33322E"/>
+      <text x="402" y="84" fill="#F5F2EB" font-size="12.5" font-weight="700">/api/coach · /api/transcribe</text>
+      <text x="402" y="100" fill="#B6B1A7" font-size="11">Quota guard + gate() + Dual-axis tag emission</text>
+      <rect x="388" y="122" width="314" height="46" rx="8" fill="#232320" stroke="#33322E"/>
+      <text x="402" y="142" fill="#F5F2EB" font-size="12.5" font-weight="700">/api/attempts (POST / PATCH)</text>
+      <text x="402" y="158" fill="#B6B1A7" font-size="11">Logs stages + computes Points &amp; EMA</text>
+      <rect x="388" y="180" width="314" height="46" rx="8" fill="#232320" stroke="#33322E"/>
+      <text x="402" y="200" fill="#F5F2EB" font-size="12.5" font-weight="700">/api/mirror · /api/user/data</text>
+      <text x="402" y="216" fill="#B6B1A7" font-size="11">Returns Strong/Weak summary · 1-click Delete</text>
+      <rect x="388" y="236" width="314" height="28" rx="6" fill="#2C2B27"/>
+      <text x="402" y="254" fill="#B6B1A7" font-size="11">Sarvam saaras:v4 / bulbul:v4 · Gemini Flash</text>
+
+      <line x1="720" y1="145" x2="780" y2="145" stroke="#D9531E" stroke-width="2" marker-end="url(#ad)"/>
+
+      <rect x="786" y="18" width="320" height="258" rx="14" fill="#181816" stroke="#1F7A4C" stroke-width="1.5"/>
+      <text x="804" y="46" fill="#4ADE80" font-size="12" font-weight="700">SQLITE + DRIZZLE (/data/nischay.db)</text>
+      <rect x="804" y="64" width="284" height="36" rx="6" fill="#232320" stroke="#33322E"/>
+      <text x="816" y="86" fill="#F5F2EB" font-size="12" font-weight="600">users (install_id_hash, opt_in)</text>
+      <rect x="804" y="108" width="284" height="36" rx="6" fill="#232320" stroke="#33322E"/>
+      <text x="816" y="130" fill="#F5F2EB" font-size="12" font-weight="600">problem_attempts + attempt_tags</text>
+      <rect x="804" y="152" width="284" height="36" rx="6" fill="#232320" stroke="#33322E"/>
+      <text x="816" y="174" fill="#F5F2EB" font-size="12" font-weight="600">user_skill_points (0–100 EMA)</text>
+      <rect x="804" y="196" width="284" height="36" rx="6" fill="#232320" stroke="#33322E"/>
+      <text x="816" y="218" fill="#F5F2EB" font-size="12" font-weight="600">transcripts (Opt-in · 30d TTL)</text>
+      <rect x="804" y="240" width="284" height="26" rx="6" fill="#232320" stroke="#33322E"/>
+      <text x="816" y="257" fill="#B6B1A7" font-size="11.5">daily_quotas (install + IP cap)</text>
+    </svg>
+  </div>
+  <div class="footer"><span>Persistent Docker Volume (/data) · Zero external DB network hops</span><span>6 / 9</span></div>
+</section>
+
+<!-- SLIDE 7 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">6 · Data Handling &amp; Privacy</div>
+    <h2>Privacy-First Data Handling (CWS Compliant)</h2>
+    <p class="sub">Strict separation between ephemeral voice audio, pseudonymous skill telemetry, and opt-in text transcripts.</p>
+  </div>
+  <div class="g12">
+    <div class="img-box"><img src="privacy_vault_illustration_1797098891695.jpg" alt="Privacy-first voice and data vault"/></div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card" style="border-left:4px solid #DC2626"><span class="pill" style="background:#FEE2E2;color:#B91C1C">Never Saved</span><h3>Raw Voice Audio</h3><p>Streamed to Sarvam/Gemini in memory for transcription and <strong>immediately discarded</strong>.</p></div>
+      <div class="card" style="border-left:4px solid var(--green)"><span class="pill pill-g">Saved Pseudonymously</span><h3>Skill Tags &amp; Stage Metrics</h3><p>Keyed by SHA-256 <span class="code">install_id_hash</span>—zero real names, emails, or public handles required.</p></div>
+      <div class="card" style="border-left:4px solid var(--accent)"><span class="pill">Opt-In · 30-Day TTL</span><h3>Text Transcripts &amp; 1-Click Purge</h3><p>Saved only when opted in; auto-purged after 30 days or instantly via <span class="code">DELETE /api/user/data</span>.</p></div>
+    </div>
+  </div>
+  <div class="footer"><span>Disclosed transparently on /privacy for Chrome Web Store review</span><span>7 / 9</span></div>
+</section>
+
+<!-- SLIDE 8 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">7 · Student Usage &amp; UX</div>
+    <h2>How Students Use "My Mirror" Inside Nischay</h2>
+    <p class="sub">Accessible from the Chrome extension drawer or web app—turning past sessions into a focused daily study plan.</p>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <span class="pill pill-g">Strong Points (≥ 75 pts)</span>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:12px">
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><strong>Hash Map &amp; Arrays</strong><span style="color:var(--green);font-weight:700">86 / 100 · 6 problems</span></div><div class="bar-bg"><div class="bar-fill" style="width:86%;background:var(--green)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><strong>Clean Logic Flow</strong><span style="color:var(--green);font-weight:700">81 / 100 · 8 problems</span></div><div class="bar-bg"><div class="bar-fill" style="width:81%;background:var(--green)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><strong>Two Pointers</strong><span style="color:var(--green);font-weight:700">77 / 100 · 4 problems</span></div><div class="bar-bg"><div class="bar-fill" style="width:77%;background:var(--green)"></div></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <span class="pill">Needs Focus (&lt; 55 pts)</span>
+      <div style="margin-top:8px;display:flex;flex-direction:column;gap:12px">
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><strong>Sliding Window</strong><span style="color:var(--accent);font-weight:700">42 / 100 · 3 problems</span></div><div class="bar-bg"><div class="bar-fill" style="width:42%;background:var(--accent)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><strong>Edge Cases &amp; Empty Inputs</strong><span style="color:var(--accent);font-weight:700">46 / 100 · 5 problems</span></div><div class="bar-bg"><div class="bar-fill" style="width:46%;background:var(--accent)"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font-size:13px"><strong>Time Complexity Phrasing</strong><span style="color:var(--accent);font-weight:700">51 / 100 · 4 problems</span></div><div class="bar-bg"><div class="bar-fill" style="width:51%;background:var(--accent)"></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="card accent-l">
+    <h3>Actionable Next Step Generated for the Student</h3>
+    <p>"Try <strong>2 Medium Sliding Window</strong> problems today, and state your <strong>empty-input edge case + O(n) complexity</strong> before confirming your pseudocode."</p>
+  </div>
+  <div class="footer"><span>Drives D14/D30 retention without gamified spam</span><span>8 / 9</span></div>
+</section>
+
+<!-- SLIDE 9 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">8 · Costing &amp; Business Impact</div>
+    <h2>Self-Mirror Adds ~₹0.00 Marginal Cost &amp; High Retention ROI</h2>
+    <p class="sub">Because tagging piggybacks on existing Gemini calls and SQLite runs on the existing Lightsail container, Self-Mirror is virtually free to operate.</p>
+  </div>
+  <div class="g3">
+    <div class="card">
+      <span class="pill pill-g">LLM Tagging Cost</span>
+      <div class="kpi" style="color:#4ADE80">~₹0.00</div>
+      <p>Adds ~40 output tokens per session to <span class="code">gemini-3.5-flash-lite</span> (~₹0.0008/problem—under 0.02% of session COGS).</p>
+    </div>
+    <div class="card">
+      <span class="pill pill-g">Database Cost</span>
+      <div class="kpi" style="color:#4ADE80">₹0 / mo</div>
+      <p>SQLite + Drizzle runs inside the existing Lightsail container on a mounted volume—no separate RDS/Supabase bill.</p>
+    </div>
+    <div class="card">
+      <span class="pill">Total Session COGS</span>
+      <div class="kpi">₹1.20 – ₹2.00</div>
+      <p>Optimized voice + Self-Mirror total per problem, supporting <strong>55%–75%+ Pro gross margin</strong> at ₹133/mo semester ARPU.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Why Self-Mirror Is Nischay's Strongest Long-Term Moat</h3>
+    <p>Frontier voice models will commoditize raw speech-to-speech, but they don't own a student's <strong>multi-week DSA mistake &amp; articulation graph</strong> inside LeetCode—making Self-Mirror both our retention engine and our institutional TPO dashboard foundation.</p>
+  </div>
+  <div class="footer"><span>Nischay · Self-Mirror USP Deck</span><span>9 / 9</span></div>
+</section>
+
+</body>
+</html>

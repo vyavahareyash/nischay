@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay — Expansion Strategy Deck</title>
+  <style>
+    :root {
+      --bg-cream: #F5F2EB;
+      --bg-sand: #EAE5DA;
+      --bg-card: #FFFFFF;
+      --bg-dark: #181816;
+      --bg-dark-card: #232320;
+      --ink: #181816;
+      --ink-muted: #5C5952;
+      --ink-light: #F5F2EB;
+      --ink-light-muted: #B6B1A7;
+      --accent: #D9531E;
+      --accent-soft: #FBE9E1;
+      --green: #1F7A4C;
+      --green-soft: #E5F4EC;
+      --border: #DCD6CA;
+      --border-dark: #33322E;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: #10100E;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 84px;
+    }
+
+    .deck {
+      width: 100%;
+      max-width: 1120px;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      min-height: 620px;
+      background: var(--bg-cream);
+      border-radius: 18px;
+      padding: 44px 52px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide.active { display: flex; }
+
+    .slide.dark {
+      background: var(--bg-dark);
+      color: var(--ink-light);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-size: 46px;
+      line-height: 1.1;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+    }
+
+    h2 {
+      font-size: 32px;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      font-size: 18px;
+      line-height: 1.5;
+      color: var(--ink-muted);
+      max-width: 780px;
+    }
+
+    .slide.dark .subtitle { color: var(--ink-light-muted); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .slide.dark .card {
+      background: var(--bg-dark-card);
+      border-color: var(--border-dark);
+    }
+
+    .card-accent {
+      border-left: 4px solid var(--accent);
+    }
+
+    .card h3 {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .card p, .card li {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--ink-muted);
+    }
+
+    .slide.dark .card p, .slide.dark .card li {
+      color: var(--ink-light-muted);
+    }
+
+    .card strong { color: var(--ink); }
+    .slide.dark .card strong { color: var(--ink-light); }
+
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .pill-green {
+      background: var(--green-soft);
+      color: var(--green);
+    }
+
+    .pill-dark {
+      background: #2C2B27;
+      color: var(--ink-light-muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--border);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      line-height: 1.45;
+      color: var(--ink-muted);
+    }
+
+    td strong { color: var(--ink); }
+
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 20px;
+    }
+
+    .slide.dark .slide-footer {
+      border-top-color: var(--border-dark);
+      color: var(--ink-light-muted);
+    }
+
+    .flow-arrow {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .code-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-sand);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--ink);
+    }
+
+    .slide.dark .code-tag {
+      background: #2E2D29;
+      color: var(--ink-light);
+    }
+
+    /* Viewer Bar */
+    .viewer-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(24, 24, 22, 0.94);
+      color: var(--ink-light);
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-dark);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+
+    .viewer-bar button {
+      background: #2C2B27;
+      color: var(--ink-light);
+      border: 1px solid var(--border-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .viewer-bar button:hover { background: var(--accent); border-color: var(--accent); }
+    .viewer-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    @media (max-width: 820px) {
+      .slide { padding: 28px 22px; min-height: auto; }
+      h1 { font-size: 32px; }
+      h2 { font-size: 24px; }
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #FFF; padding: 0; }
+      .viewer-bar { display: none; }
+      .slide {
+        display: flex !important;
+        box-shadow: none;
+        border-radius: 0;
+        page-break-after: always;
+        min-height: 100vh;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- SLIDE 1: TITLE -->
+    <section class="slide dark active">
+      <div>
+        <div class="eyebrow">Nischay · Strategic Expansion Plan</div>
+        <h1 style="margin-top: 18px; max-width: 860px;">
+          From Coding Wedge to Multi-Domain Cognitive Bridge
+        </h1>
+        <p class="subtitle" style="margin-top: 18px;">
+          A disciplined <strong style="color: var(--ink-light);">Wedge → Horizontal → Adjacent Exam → Vertical</strong> roadmap built from Round 2 Jury feedback and proven EdTech category playbooks.
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 32px;">
+        <div class="card">
+          <span class="pill">Phase 0 · Now</span>
+          <h3>Prove the DSA Wedge</h3>
+          <p>100+ retained coding students, Chrome Web Store install, &amp; measured Vercel COGS.</p>
+        </div>
+        <div class="card">
+          <span class="pill">Phase 1 · Horizontal</span>
+          <h3>Own the Full Tech Career</h3>
+          <p>System Design, HR/Behavioral (STAR), &amp; Workplace Standups for the same user.</p>
+        </div>
+        <div class="card">
+          <span class="pill">Phase 2 &amp; 3 · Bridge → Vertical</span>
+          <h3>JEE/MBA → Regulated Fields</h3>
+          <p>Decode VARC/Quant/DILR word problems first; unlock Medical/Ayurveda/CA last.</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay · Think in your language. Interview in English.</span>
+        <span>Slide 1 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: JURY REALITY CHECK -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">1 · Round 2 Evaluation Audit</div>
+        <h2>What the Jury Flagged — and How We Answer It</h2>
+        <p class="subtitle">
+          Nischay scored <strong>77 / 100 (Top-5 Technical Contender)</strong>, with two clear strategic deductions in Market Opportunity.
+        </p>
+      </div>
+
+      <div class="grid-2" style="margin-top: 24px;">
+        <div class="card card-accent">
+          <span class="pill">Deduction #1 · Focus Risk</span>
+          <h3>"Premature 9-Vertical Sprawl"</h3>
+          <p style="margin-bottom: 12px;">
+            Pitching MBBS, Ayurveda (BAMS), Agriculture, CA, and UPSC before proving retention with <strong>100 coding students</strong> makes investors worry the team is losing focus.
+          </p>
+          <p><strong>Strategic Fix:</strong> Gate every expansion behind usage milestones. Keep 9 verticals as a long-term Phase 3 vision; execute <strong>Horizontal Scaling</strong> first.</p>
+        </div>
+
+        <div class="card card-accent">
+          <span class="pill">Deduction #2 · Retention Risk</span>
+          <h3>"The Graduation Churn Cliff"</h3>
+          <p style="margin-bottom: 12px;">
+            The moment a student lands a campus offer, daily LeetCode practice ends. Today there is nothing built to keep them paying post-placement.
+          </p>
+          <p><strong>Strategic Fix:</strong> Expand horizontally into <strong>System Design, HR Interviews, and Workplace Standups</strong>—extending LTV with zero new CAC.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 18px; background: var(--bg-sand);">
+        <p style="font-size: 14px; color: var(--ink);">
+          <strong>Core Principle:</strong> Never enter a new customer persona until you have maximized retention and wallet share with the persona you already acquired.
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Source: docs/evaluation/evaluation-2-review/evaluation-round-2-review.md</span>
+        <span>Slide 2 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: STEP-BY-STEP EXPANSION DIAGRAM -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">2 · Step-by-Step Expansion Roadmap</div>
+        <h2>Four Gated Phases (Unlock N+1 Only After N Passes)</h2>
+        <p class="subtitle">Every phase expands either <strong>usage depth</strong> (horizontal) or <strong>domain breadth</strong> (adjacent/vertical) with explicit proof gates.</p>
+      </div>
+
+      <div class="grid-4" style="margin-top: 24px;">
+        <div class="card" style="border-top: 4px solid var(--accent);">
+          <span class="pill">Phase 0 · Months 1–3</span>
+          <h3>DSA Wedge</h3>
+          <p style="margin-bottom: 12px;">LeetCode voice coach in 7 Indian language mixes. Ship Web Store + streamed extension TTS + score persistence.</p>
+          <div style="border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px;">
+            <strong>Gate:</strong> 100+ retained students, COGS ≤ ₹2.50/prob
+          </div>
+        </div>
+
+        <div class="card" style="border-top: 4px solid var(--ink);">
+          <span class="pill pill-dark">Phase 1 · Months 4–8</span>
+          <h3>Horizontal Scaling</h3>
+          <p style="margin-bottom: 12px;">Same CS/Eng user across full career: <strong>System Design (HLD/LLD)</strong>, <strong>HR (STAR)</strong>, &amp; <strong>Workplace Standups</strong>.</p>
+          <div style="border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px;">
+            <strong>Gate:</strong> &gt;35% post-offer retention
+          </div>
+        </div>
+
+        <div class="card" style="border-top: 4px solid var(--ink);">
+          <span class="pill pill-dark">Phase 2 · Months 9–14</span>
+          <h3>JEE &amp; MBA Bridge</h3>
+          <p style="margin-bottom: 12px;">Nearest exam domain: solve the <strong>English-to-Logic gap</strong> in VARC, Quant word problems, &amp; 4–5 Q DILR sets.</p>
+          <div style="border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px;">
+            <strong>Gate:</strong> 10k+ MAU &amp; 2+ coaching pilots
+          </div>
+        </div>
+
+        <div class="card" style="border-top: 4px solid var(--green);">
+          <span class="pill pill-green">Phase 3 · Month 15+</span>
+          <h3>Vertical Scaling</h3>
+          <p style="margin-bottom: 12px;">High-stakes fields: <strong>MBBS, Ayurveda (BAMS), CA, Agri, UPSC</strong> with bidirectional translation &amp; safety rubrics.</p>
+          <div style="border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px;">
+            <strong>Gate:</strong> Clinical/statutory audit + B2B2C
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Discipline: Horizontal retention before adjacent exams; adjacent exams before regulated verticals</span>
+        <span>Slide 3 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: CASE STUDIES -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">3 · Market Case Studies</div>
+        <h2>How Category Leaders Expanded: Wedge → Horizontal → Vertical</h2>
+        <p class="subtitle">None of today's EdTech or communication giants launched 9 verticals on Day 1.</p>
+      </div>
+
+      <div class="card" style="margin-top: 18px; padding: 14px 18px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>1. The Wedge (0 → 1)</th>
+              <th>2. Horizontal Expansion</th>
+              <th>3. Vertical / Enterprise</th>
+              <th>Lesson for Nischay</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Grammarly</strong></td>
+              <td>Free browser extension for students (spelling &amp; grammar)</td>
+              <td>Docs, Word, Slack, Tone &amp; Clarity across all workplace writing</td>
+              <td>Grammarly Business + Education, Healthcare, Legal verticals</td>
+              <td>Ride the student into their first job; monetize the workplace transition.</td>
+            </tr>
+            <tr>
+              <td><strong>Scaler (InterviewBit)</strong></td>
+              <td>Free gamified DSA interview practice</td>
+              <td>System Design, Core CS, &amp; Mock Interviews for same devs</td>
+              <td>Scaler Academy, Data Science/ML, GCC Enterprise upskilling</td>
+              <td>Own DSA → System Design first before expanding into broader cohorts.</td>
+            </tr>
+            <tr>
+              <td><strong>Duolingo</strong></td>
+              <td>Free bite-sized gamified language lessons</td>
+              <td>Duolingo Math, Music, &amp; English Test (DET) credentialing</td>
+              <td>Super Duolingo &amp; Duolingo Max (AI roleplay)</td>
+              <td>Re-use the exact same core loop on new subjects only after scale.</td>
+            </tr>
+            <tr>
+              <td><strong>Pramp</strong></td>
+              <td>Free peer-to-peer DSA mock interviews</td>
+              <td>System Design, PM, Data Science, &amp; Behavioral rounds</td>
+              <td>Paid coaching &amp; recruiting talent marketplace</td>
+              <td>System Design &amp; HR are the natural horizontal tracks for coding users.</td>
+            </tr>
+            <tr>
+              <td><strong>ELSA / Speak</strong></td>
+              <td>AI phoneme &amp; conversational English coach</td>
+              <td>Workplace roleplays, interviews, &amp; presentation prep</td>
+              <td>B2B corporate, call-center, &amp; university licenses</td>
+              <td>Voice AI wins high-anxiety speaking; B2B follows proven B2C efficacy.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="slide-footer">
+        <span>Playbook synthesis across Grammarly, Scaler, Duolingo, Pramp, and ELSA Speak</span>
+        <span>Slide 4 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: HORIZONTAL SCALING -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">4 · Phase 1: Horizontal Scaling</div>
+        <h2>Staying With the Engineer: From LeetCode to Day-100 on the Job</h2>
+        <p class="subtitle">Zero new customer acquisition cost—just new high-anxiety speaking moments for the exact same user.</p>
+      </div>
+
+      <div class="grid-2" style="margin-top: 20px;">
+        <div class="card">
+          <span class="pill pill-green">Shipped Today</span>
+          <h3>1. DSA Coding Interviews</h3>
+          <p><strong>Where:</strong> LeetCode / CodeChef</p>
+          <p><strong>Artifact:</strong> Numbered pseudocode comments in Monaco</p>
+          <p><strong>Rubric:</strong> Algorithm clarity, edge cases, Time/Space complexity</p>
+        </div>
+
+        <div class="card">
+          <span class="pill">Horizontal #1 · Pre-Offer</span>
+          <h3>2. System Design (HLD / LLD)</h3>
+          <p><strong>Where:</strong> Excalidraw, Miro, or Google Docs</p>
+          <p><strong>Artifact:</strong> Structured Trade-off Spec (Scale → DB → Bottlenecks)</p>
+          <p><strong>Rubric:</strong> Latency/QPS math, CAP trade-offs, SPOF checks</p>
+        </div>
+
+        <div class="card">
+          <span class="pill">Horizontal #2 · Pre-Offer</span>
+          <h3>3. HR &amp; Behavioral Rounds</h3>
+          <p><strong>Where:</strong> Web Coach / Resume context</p>
+          <p><strong>Artifact:</strong> STAR Outline (Situation → Task → Action → Result)</p>
+          <p><strong>Rubric:</strong> Ownership ("I" vs "We"), quantified impact, conciseness</p>
+        </div>
+
+        <div class="card">
+          <span class="pill">Horizontal #3 · Post-Placement</span>
+          <h3>4. Workplace Engineering English</h3>
+          <p><strong>Where:</strong> GitHub PRs, Jira, Slack</p>
+          <p><strong>Artifact:</strong> Crisp Daily Standup or PR/RFC Walkthrough</p>
+          <p><strong>Rubric:</strong> Blocker clarity, executive brevity, zero filler</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Directly eliminates the post-placement churn cliff flagged by Nexus Ventures</span>
+        <span>Slide 5 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: ARCHITECTURE FOR HORIZONTAL SCALING -->
+    <section class="slide dark">
+      <div>
+        <div class="eyebrow">5 · Architectural Support</div>
+        <h2>How We Support Horizontal Scaling Without Rebuilding</h2>
+        <p class="subtitle">Nischay's core value isn't "coding"—it's the <strong>4-Step Cognitive Bridge</strong> with <strong>2 Swappable Cartridges</strong>.</p>
+      </div>
+
+      <div class="grid-4" style="margin-top: 26px;">
+        <div class="card">
+          <span class="pill pill-dark">Fixed · Step 1</span>
+          <h3>Vernacular Intuition</h3>
+          <p>Student explains raw thinking in Hinglish, Tanglish, Marathi+EN, etc. via Sarvam <span class="code-tag">saaras:v4</span>.</p>
+        </div>
+        <div class="card">
+          <span class="pill pill-dark">Fixed · Step 2</span>
+          <h3>Socratic Gate</h3>
+          <p>Code-owned <span class="code-tag">gate()</span> verifies required logical checkpoints and asks at most 2 gap questions.</p>
+        </div>
+        <div class="card" style="border: 2px solid var(--accent);">
+          <span class="pill">Swap #1 · Cartridge</span>
+          <h3>Structured Artifact</h3>
+          <p>Replaces DSA pseudocode with <strong>HLD Spec</strong>, <strong>STAR Outline</strong>, or <strong>Standup Summary</strong>.</p>
+        </div>
+        <div class="card" style="border: 2px solid var(--accent);">
+          <span class="pill">Swap #2 · Cartridge</span>
+          <h3>Delivery &amp; Rubric</h3>
+          <p>Models formal English via <span class="code-tag">bulbul:v4</span> and scores 0–5 on track-specific criteria.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 22px;">
+        <p style="font-size: 14px;">
+          <strong>Engineering Leverage:</strong> The Shadow-DOM extension, <span class="code-tag">session.ts</span> state machine, 3-tier STT/TTS fallback, and anti-cheating <span class="code-tag">gate()</span> remain <strong>100% shared</strong> across every horizontal track.
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>1 Cognitive Loop · 2 Swappable Cartridges (Artifact + Rubric)</span>
+        <span>Slide 6 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: PHASE 2 JEE & MBA -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">6 · Phase 2: Nearest Adjacent Domain</div>
+        <h2>JEE &amp; MBA (CAT / XAT / GMAT): Solving the Language Gap</h2>
+        <p class="subtitle">Millions of aspirants know the math, but lose marks on dense English wordings in VARC, Quant word problems, and DILR.</p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 20px;">
+        <div class="card">
+          <span class="pill">MBA · VARC</span>
+          <h3>Reading Comprehension</h3>
+          <p style="margin-bottom: 10px;"><strong>Pain:</strong> 500-word dense passages, subtle negatives (<em>"which does NOT weaken..."</em>).</p>
+          <p><strong>Nischay Flow:</strong> Student summarizes para in Hinglish → Nischay flags missed contrast cues (<em>"however / albeit"</em>) → eliminates 2 distractors together.</p>
+        </div>
+
+        <div class="card">
+          <span class="pill">JEE &amp; CAT · Quants</span>
+          <h3>Complex Word Problems</h3>
+          <p style="margin-bottom: 10px;"><strong>Pain:</strong> Translating nested English clauses (mixtures, rates, kinematics) into equations.</p>
+          <p><strong>Nischay Flow:</strong> Student states their equation setup → Nischay catches misread constraints → outputs a <strong>Concept Chain</strong> (<span class="code-tag">Given → Law → Formula</span>).</p>
+        </div>
+
+        <div class="card">
+          <span class="pill">MBA · DILR (4–5 Linked Qs)</span>
+          <h3>Shared-Context Sets</h3>
+          <p style="margin-bottom: 10px;"><strong>Pain:</strong> Misreading one rule in a 6-line puzzle ruins all 5 linked questions.</p>
+          <p><strong>Nischay Flow:</strong> <span class="code-tag">PageContextAdapter</span> captures the chart + Q1–Q5. Student asks <em>"Q3 ka hint do"</em> → validates Constraint Grid first.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px; background: var(--bg-sand);">
+        <p style="font-size: 13px; color: var(--ink);">
+          <strong>Anti-Cheating 3-Stage Protocol:</strong> Stage 1 gives concept cue + distractor elimination (never reveals A/B/C/D) → Stage 2 gives guided step → Stage 3 reveals full proof only after student attempt.
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Same browser-extension workflow on existing online mock-test portals</span>
+        <span>Slide 7 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: PHASE 3 VERTICAL SCALING -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">7 · Phase 3: Vertical Scaling (Month 15+)</div>
+        <h2>How We Scale to Medical, Ayurveda, CA &amp; Agriculture Safely</h2>
+        <p class="subtitle">Regulated verticals unlock <strong>only after</strong> Phase 1 &amp; 2 gates pass—using two specialized capabilities.</p>
+      </div>
+
+      <div class="grid-2" style="margin-top: 20px;">
+        <div class="card card-accent">
+          <span class="pill">Capability 1 · Bidirectional Voice</span>
+          <h3>Upward Viva + Downward Counseling</h3>
+          <p style="margin-bottom: 10px;"><strong>Upward:</strong> Vernacular intuition → formal technical English for OSCEs, ward rounds, and ICAR/CA boards.</p>
+          <p><strong>Downward:</strong> Formal clinical or agronomic jargon → clear, safe local-language guidance for patients and farmers.</p>
+        </div>
+
+        <div class="card card-accent">
+          <span class="pill">Capability 2 · Safety &amp; Statutory Rubrics</span>
+          <h3>Domain-Specific Guardrails</h3>
+          <p>• <strong>MBBS / Ayurveda (BAMS):</strong> SOAP Note + red-flag &amp; <em>Pathya-Apathya</em> contraindication checks.</p>
+          <p>• <strong>CA Students:</strong> Audit Memo + Ind AS / GST statutory citation checks.</p>
+          <p>• <strong>Agriculture:</strong> Agronomy Advisory Card + IPM dosage safety.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 18px;">
+        <h3>GTM Shift for Verticals: Institutional B2B2C</h3>
+        <p>Unlike self-serve coders on LeetCode, medical, CA, and agriculture students are concentrated in coaching ecosystems and universities. Phase 3 scales via <strong>institutional partnerships</strong> (e.g., Marrow, Allen, TIME, medical/agri universities) after domain advisory sign-off.</p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Verticals are earned milestones—never unvalidated Day-1 distractions</span>
+        <span>Slide 8 / 9</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 9: NEXT 90 DAYS -->
+    <section class="slide dark">
+      <div>
+        <div class="eyebrow">8 · Immediate Execution</div>
+        <h2>Next 90 Days: Win Phase 0 Before Expanding</h2>
+        <p class="subtitle">Credibility with investors and users comes from proving depth on the first 100 students.</p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 24px;">
+        <div class="card">
+          <span class="pill">1 · Remove Friction</span>
+          <h3>Chrome Web Store + Streaming</h3>
+          <p>Eliminate "Developer Mode unpacked" install drop-off and ship streamed TTS in <span class="code-tag">extension/</span> to match web demo latency.</p>
+        </div>
+        <div class="card">
+          <span class="pill">2 · Prove Retention</span>
+          <h3>100+ Real Students &amp; Persistence</h3>
+          <p>Persist 0–5 scores locally, test with real students in noisy hostels, and prove D14 retention before adding System Design.</p>
+        </div>
+        <div class="card">
+          <span class="pill">3 · Verify Unit Economics</span>
+          <h3>Measured Vercel COGS</h3>
+          <p>Replace estimated ₹4.00/problem with measured runtime logs, cache static UI audio, and cut speculative STT waste.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 24px; border-left: 4px solid var(--accent);">
+        <p style="font-size: 15px; color: var(--ink-light);">
+          <strong>Summary Pitch Line:</strong> "We start with LeetCode DSA to capture Tier-2/3 engineers, expand horizontally into System Design &amp; Workplace English to eliminate post-placement churn, bridge into JEE/MBA word problems, and unlock high-stakes verticals once retention is proven."
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay · Focused Wedge → Horizontal → Adjacent Bridge → Vertical</span>
+        <span>Slide 9 / 9</span>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Floating Navigation Bar -->
+  <div class="viewer-bar">
+    <button id="prevBtn" onclick="go(-1)">← Prev</button>
+    <span id="counter">1 / 9</span>
+    <button id="nextBtn" onclick="go(1)">Next →</button>
+    <button onclick="window.print()" title="Export to PDF">Print / PDF</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      document.getElementById('counter').textContent = `${current + 1} / ${slides.length}`;
+      document.getElementById('prevBtn').disabled = current === 0;
+      document.getElementById('nextBtn').disabled = current === slides.length - 1;
+    }
+
+    function go(delta) {
+      const next = current + delta;
+      if (next >= 0 && next < slides.length) {
+        current = next;
+        render();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

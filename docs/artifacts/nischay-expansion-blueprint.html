@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay — Strategic Expansion Blueprint</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tab-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-inactive {
+      background: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-inactive:hover {
+      color: var(--foreground);
+    }
+    .phase-card-active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6 m-0">
+  <div class="max-w-6xl mx-auto space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Nischay — Strategic Expansion Blueprint</h1>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">
+            Round 2 Jury Response
+          </span>
+        </div>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
+          From premature 9-vertical sprawl to disciplined <strong class="text-[var(--foreground)]">Wedge → Horizontal → Adjacent Bridge → Vertical</strong> scaling.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] bg-[var(--card)] border border-[var(--border)] rounded-lg px-3 py-2 shrink-0">
+        <span class="inline-block w-2 h-2 rounded-full bg-[var(--success)]"></span>
+        <span>Core Thesis: <strong class="text-[var(--foreground)]">1 Cognitive Loop · 2 Swappable Cartridges</strong></span>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-2 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+      <button onclick="switchTab('roadmap')" id="tab-roadmap" class="tab-active text-xs font-medium px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+        1. Step-by-Step Roadmap
+      </button>
+      <button onclick="switchTab('horizontal')" id="tab-horizontal" class="tab-inactive text-xs font-medium px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+        2. Horizontal Scaling Engine
+      </button>
+      <button onclick="switchTab('jeemba')" id="tab-jeemba" class="tab-inactive text-xs font-medium px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+        3. JEE &amp; MBA Language-Gap Bridge
+      </button>
+      <button onclick="switchTab('casestudies')" id="tab-casestudies" class="tab-inactive text-xs font-medium px-3.5 py-2 rounded-lg border transition-colors cursor-pointer">
+        4. Case Studies &amp; Vertical Playbook
+      </button>
+    </nav>
+
+    <!-- TAB 1: STEP-BY-STEP ROADMAP -->
+    <section id="panel-roadmap" class="space-y-5">
+      <!-- Visual Progression Diagram -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold">4-Phase Expansion Trajectory (Gated by Real Usage)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Click any phase below to inspect its unlock gate, product scope, and how it answers the Round 2 Jury.</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">
+            Rule: Never unlock Phase N+1 before Phase N gate passes
+          </span>
+        </div>
+
+        <!-- Interactive 4-Step Flow -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-stretch">
+          <button onclick="selectPhase(0)" id="phase-btn-0" class="phase-card-active text-left bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Phase 0 · Now</span>
+                <span class="text-xs text-[var(--muted-foreground)]">Months 1–3</span>
+              </div>
+              <h3 class="text-sm font-bold">Prove the DSA Wedge</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">LeetCode voice coaching in 7 Indian language mixes. Fix retention, COGS, &amp; hostel audio.</p>
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] text-xs">
+              <span class="text-[var(--muted-foreground)]">Gate:</span> <strong class="text-[var(--foreground)]">100+ retained students</strong>
+            </div>
+          </button>
+
+          <button onclick="selectPhase(1)" id="phase-btn-1" class="text-left bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Phase 1 · Horizontal</span>
+                <span class="text-xs text-[var(--muted-foreground)]">Months 4–8</span>
+              </div>
+              <h3 class="text-sm font-bold">Same User, Full Career</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">System Design (HLD/LLD), HR / Behavioral (STAR), &amp; Workplace Standups.</p>
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] text-xs">
+              <span class="text-[var(--muted-foreground)]">Gate:</span> <strong class="text-[var(--foreground)]">Post-offer retention &gt;35%</strong>
+            </div>
+          </button>
+
+          <button onclick="selectPhase(2)" id="phase-btn-2" class="text-left bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Phase 2 · Bridge</span>
+                <span class="text-xs text-[var(--muted-foreground)]">Months 9–14</span>
+              </div>
+              <h3 class="text-sm font-bold">JEE &amp; MBA Exam Prep</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">CAT/XAT/JEE word-problem decoding: VARC, Quants, &amp; 4–5 Q DILR sets.</p>
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] text-xs">
+              <span class="text-[var(--muted-foreground)]">Gate:</span> <strong class="text-[var(--foreground)]">10k+ MAU &amp; B2B pilots</strong>
+            </div>
+          </button>
+
+          <button onclick="selectPhase(3)" id="phase-btn-3" class="text-left bg-[var(--content)] border border-[var(--border)] rounded-xl p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-2">
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)]">Phase 3 · Vertical</span>
+                <span class="text-xs text-[var(--muted-foreground)]">Month 15+</span>
+              </div>
+              <h3 class="text-sm font-bold">High-Stakes Verticals</h3>
+              <p class="text-xs text-[var(--muted-foreground)]">CA, MBBS/BDS, Ayurveda (BAMS), Agriculture, UPSC with bidirectional translation.</p>
+            </div>
+            <div class="pt-2 border-t border-[var(--border)] text-xs">
+              <span class="text-[var(--muted-foreground)]">Gate:</span> <strong class="text-[var(--foreground)]">Domain partner + safety audit</strong>
+            </div>
+          </button>
+        </div>
+
+        <!-- Phase Detail Inspector -->
+        <div id="phase-detail" class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Why This Sequence Wins -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-semibold text-[var(--primary)]">1. Fixes the Churn Cliff First</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            In Round 2 feedback, Vaishak (Nexus) flagged that students quit LeetCode the day they get placed. Adding <strong class="text-[var(--foreground)]">System Design → HR → Workplace Standups</strong> keeps the exact same user paying across their career without new CAC.
+          </p>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-semibold text-[var(--primary)]">2. Zero-Replatforming Exam Bridge</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            JEE &amp; MBA aspirants already use browser-based mock portals. Their core bottleneck—decoding dense English wordings in <strong class="text-[var(--foreground)]">VARC, Quant word problems, and DILR</strong>—reuses Nischay's exact <code class="px-1 py-0.5 rounded bg-[var(--content)]">PageContextAdapter</code> + Socratic <code class="px-1 py-0.5 rounded bg-[var(--content)]">gate()</code>.
+          </p>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-1.5">
+          <div class="text-xs font-semibold text-[var(--primary)]">3. Earns the Right to Verticalize</div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Medical, Ayurveda, and Agriculture require clinical safety rubrics and university distribution. Entering them <strong class="text-[var(--foreground)]">after</strong> proving 100+ → 10,000+ retention turns "premature sprawl" into a credible multi-billion-dollar platform story.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: HORIZONTAL SCALING ENGINE -->
+    <section id="panel-horizontal" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold">Horizontal Scaling: How One Architecture Supports the Entire Tech Career</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Instead of building new apps, Nischay keeps the <strong class="text-[var(--foreground)]">4-Step Cognitive Loop</strong> constant and swaps only <strong class="text-[var(--foreground)]">2 Cartridges</strong> per interview/workplace format.
+          </p>
+        </div>
+
+        <!-- Core Loop SVG/Flow -->
+        <div class="w-full overflow-x-auto">
+          <div class="min-w-[640px] bg-[var(--content)] border border-[var(--border)] rounded-xl p-4">
+            <div class="grid grid-cols-4 gap-3 items-center text-xs">
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+                <div class="font-semibold text-[var(--primary)]">Step 1 · Fixed</div>
+                <div class="font-bold">Vernacular Intuition</div>
+                <div class="text-[var(--muted-foreground)]">Speak in Hinglish, Tanglish, Marathi+EN, etc. via Sarvam STT.</div>
+              </div>
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+                <div class="font-semibold text-[var(--primary)]">Step 2 · Fixed</div>
+                <div class="font-bold">Socratic Gate</div>
+                <div class="text-[var(--muted-foreground)]">Code-enforced <code class="px-1 rounded bg-[var(--background)]">gate()</code> checks missing steps &amp; asks max 2 gap Qs.</div>
+              </div>
+              <div class="bg-[var(--card)] border-2 border-[var(--primary)] rounded-lg p-3 space-y-1">
+                <div class="font-semibold text-[var(--warning)]">Step 3 · SWAP #1</div>
+                <div class="font-bold">Structured Artifact</div>
+                <div class="text-[var(--muted-foreground)]">Replaces DSA pseudocode with System Design / STAR / Standup notes.</div>
+              </div>
+              <div class="bg-[var(--card)] border-2 border-[var(--primary)] rounded-lg p-3 space-y-1">
+                <div class="font-semibold text-[var(--warning)]">Step 4 · SWAP #2</div>
+                <div class="font-bold">Delivery &amp; Rubric</div>
+                <div class="text-[var(--muted-foreground)]">Models formal English &amp; scores 0–5 on domain-specific criteria.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Horizontal Tracks Matrix -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">DSA Coding</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--success)]/15 text-[var(--success)] font-medium">Shipped</span>
+            </div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Surface:</strong> LeetCode / CodeChef</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact (Swap #1):</strong> Numbered Pseudocode Comments in Monaco</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Rubric (Swap #2):</strong> Algorithm clarity, edge cases, Time/Space complexity</div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">System Design</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-medium">Horizontal #1</span>
+            </div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Surface:</strong> Excalidraw / Miro / Docs</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact (Swap #1):</strong> HLD/LLD Trade-off Spec (Scale → DB → Bottlenecks)</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Rubric (Swap #2):</strong> Latency/throughput math, CAP trade-offs, SPOF checks</div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">HR &amp; Behavioral</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-medium">Horizontal #2</span>
+            </div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Surface:</strong> Web Coach / Resume / LinkedIn</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact (Swap #1):</strong> STAR Outline (Situation → Task → Action → Result)</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Rubric (Swap #2):</strong> Ownership ("I" vs "We"), quantified impact, conciseness</div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-sm">Workplace Eng</span>
+              <span class="px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-medium">Horizontal #3</span>
+            </div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Surface:</strong> GitHub PRs / Jira / Slack</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact (Swap #1):</strong> Crisp Standup Update or PR/RFC Summary</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Rubric (Swap #2):</strong> Blocker clarity, executive brevity, zero filler</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: JEE & MBA LANGUAGE-GAP BRIDGE -->
+    <section id="panel-jeemba" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold">Nearest Domain Expansion: JEE &amp; MBA (CAT / XAT / GMAT)</h2>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Solving the <strong class="text-[var(--foreground)]">English-to-Logic Comprehension Gap</strong> in VARC, Quant word problems, and 4–5 question DILR sets.
+            </p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-medium">
+            High Synergy · Same Browser Extension + Socratic Engine
+          </span>
+        </div>
+
+        <!-- Problem-to-Solution Flow -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <div class="font-semibold text-[var(--error)]">The Hidden Bottleneck</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Tier-2/3 students often know the math or logic, but freeze on <strong class="text-[var(--foreground)]">convoluted English phrasing</strong>: nested conditionals in DILR, subtle negatives in VARC ("which does NOT weaken..."), or multi-clause Quant word problems.
+            </p>
+          </div>
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <div class="font-semibold text-[var(--primary)]">How Nischay's Engine Adapts</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              <code class="px-1 rounded bg-[var(--background)]">PageContextAdapter</code> reads Q1–Q5 + shared passage/chart on the mock portal. The student explains what they <em>think</em> the question asks in Hinglish/regional mix. Nischay catches misread constraints before any math happens.
+            </p>
+          </div>
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <div class="font-semibold text-[var(--success)]">Anti-Cheating 3-Stage Protocol</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              <strong>Stage 1:</strong> Concept cue + distractor elimination (never reveals A/B/C/D).<br/>
+              <strong>Stage 2:</strong> Guided law/equation/constraint hint.<br/>
+              <strong>Stage 3:</strong> Full proof only after student attempt.
+            </p>
+          </div>
+        </div>
+
+        <!-- Exam Track Breakdown -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <h3 class="font-bold text-sm">CAT / XAT · VARC</h3>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Pain:</strong> Dense 500-word RC passages, inference vs. assumption traps.</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact:</strong> Author-Tone &amp; Paragraph-Map Summary</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Flow:</strong> Student summarizes para 2 in Hinglish → Nischay flags a missed contrast word (<em>"however / albeit"</em>) → eliminates 2 wrong options together.</div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <h3 class="font-bold text-sm">JEE &amp; CAT · Quants / Word Problems</h3>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Pain:</strong> Translating English wordings (mixtures, rates, kinematics constraints) into equations.</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact:</strong> Stepwise Concept Chain (Given → Law → Edge Case → Formula)</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Flow:</strong> Student states equation setup → Nischay catches sign/unit/wording trap → nudges faster ratio/alligation heuristic.</div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+            <h3 class="font-bold text-sm">MBA · DILR (4–5 Linked Qs)</h3>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Pain:</strong> Missing one constraint in a 6-line puzzle ruins all 5 linked questions.</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Artifact:</strong> Structured Constraint Grid / Venn Setup</div>
+            <div class="text-[var(--muted-foreground)]"><strong class="text-[var(--foreground)]">Flow:</strong> Captures shared chart + Q1–Q5. Student asks <em>"Q3 ka hint do"</em> → Nischay validates their grid first without spoiling the set.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CASE STUDIES & VERTICAL PLAYBOOK -->
+    <section id="panel-casestudies" class="hidden space-y-5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h2 class="text-sm font-semibold">Market Case Studies: How Category Leaders Expanded</h2>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Every durable EdTech/communication giant started with a <strong class="text-[var(--foreground)]">hyper-specific wedge</strong>, expanded <strong class="text-[var(--foreground)]">horizontally</strong> around the same user, and only then <strong class="text-[var(--foreground)]">verticalized</strong>.
+          </p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs min-w-[640px]">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2.5 pr-3 font-semibold">Company</th>
+                <th class="py-2.5 px-3 font-semibold">1. The Wedge (0 → 1)</th>
+                <th class="py-2.5 px-3 font-semibold">2. Horizontal Scaling</th>
+                <th class="py-2.5 px-3 font-semibold">3. Vertical / Enterprise</th>
+                <th class="py-2.5 pl-3 font-semibold">Lesson for Nischay</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border)]">
+              <tr>
+                <td class="py-3 pr-3 font-bold">Grammarly</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Free browser extension for students (spelling/grammar)</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Docs, Word, Slack, Tone &amp; Clarity across all workplace writing</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Grammarly Business + Verticals (Education, Healthcare, Legal)</td>
+                <td class="py-3 pl-3">Ride the student into their first job; don't sell top-down before bottom-up habit exists.</td>
+              </tr>
+              <tr>
+                <td class="py-3 pr-3 font-bold">Scaler (InterviewBit)</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Free gamified DSA interview practice platform</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">System Design, Core CS, Mock Interviews for same devs</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Scaler Academy, Data Science/ML, GCC Enterprise upskilling</td>
+                <td class="py-3 pl-3">Own DSA first, then expand horizontally into System Design &amp; career upskilling.</td>
+              </tr>
+              <tr>
+                <td class="py-3 pr-3 font-bold">Duolingo</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Free bite-sized gamified language lessons</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Duolingo Math, Music, &amp; English Test (DET) credentialing</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Super Duolingo &amp; Duolingo Max (AI video roleplay)</td>
+                <td class="py-3 pl-3">Re-use the exact same core pedagogical loop across adjacent subjects only after massive scale.</td>
+              </tr>
+              <tr>
+                <td class="py-3 pr-3 font-bold">Pramp</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Free peer-to-peer DSA mock interviews</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">System Design, PM, Data Science, Behavioral rounds</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Paid coaching &amp; recruiting talent marketplace</td>
+                <td class="py-3 pl-3">Horizontal interview formats (System Design, HR) are the natural next step for coding users.</td>
+              </tr>
+              <tr>
+                <td class="py-3 pr-3 font-bold">ELSA / Speak</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">AI phoneme &amp; conversational English speaking coach</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">Workplace roleplays, interview &amp; presentation prep</td>
+                <td class="py-3 px-3 text-[var(--muted-foreground)]">B2B call-center, corporate, &amp; university licenses</td>
+                <td class="py-3 pl-3">Voice AI wins high-anxiety speaking practice; B2B follows proven B2C efficacy.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Vertical Scaling Playbook -->
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--primary)]">Phase 3: How Vertical Scaling Works (Medical, Ayurveda, CA, Agri)</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">Unlocked ONLY after Phase 1 &amp; 2 gates pass</span>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+              <div class="font-bold">1. Bidirectional Translation</div>
+              <p class="text-[var(--muted-foreground)]">
+                <strong>Upward:</strong> Vernacular intuition → formal viva/OSCE English.<br/>
+                <strong>Downward:</strong> Clinical/agronomic jargon → safe local-language guidance for patients &amp; farmers.
+              </p>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+              <div class="font-bold">2. Domain Safety Cartridges</div>
+              <p class="text-[var(--muted-foreground)]">
+                <strong>MBBS/BAMS:</strong> SOAP Note + red-flag &amp; <em>Pathya-Apathya</em> contraindication checks.<br/>
+                <strong>CA:</strong> Audit Memo + statutory Ind AS / GST citations.<br/>
+                <strong>Agri:</strong> IPM dosage safety card.
+              </p>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3 space-y-1">
+              <div class="font-bold">3. B2B2C Institutional GTM</div>
+              <p class="text-[var(--muted-foreground)]">
+                Verticals require trust &amp; clinical validation. Partner with coaching institutes (Allen/TIME/Marrow) and universities rather than burning cash on cold B2C ads.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const phases = [
+      {
+        title: "Phase 0: Prove the DSA Wedge (Now · Months 1–3)",
+        scope: "Stay 100% focused on LeetCode/DSA voice coaching in 7 Indian language mixes. Ship Chrome Web Store listing (remove Developer Mode friction), fix extension streamed TTS, persist 0–5 score trends locally, and log measured Vercel COGS.",
+        gate: "100+ weekly active coding students, ≥40% D14 retention, measured unit cost ≤ ₹2.50/problem, and 10+ real hostel/dorm audio benchmarks.",
+        jury: "Directly answers Kaushik (measured COGS), Suhas (install friction), Gajendra (real student audio), and Amar (anti-rote proof)."
+      },
+      {
+        title: "Phase 1: Horizontal Scaling — Same User, Full Tech Career (Months 4–8)",
+        scope: "Expand horizontally for the exact same engineering user: (1) System Design HLD/LLD on Excalidraw/Docs, (2) HR & Behavioral rounds with STAR framework, (3) Post-placement Workplace English (daily standups, PR/RFC walkthroughs).",
+        gate: "35%+ of placed DSA users convert to System Design, HR, or Workplace English tracks; net dollar retention improves across placement season.",
+        jury: "Directly solves Vaishak's 'Graduation Churn Cliff' critique without needing a single new GTM channel or domain."
+      },
+      {
+        title: "Phase 2: Nearest Adjacent Domain — JEE & MBA Aspirants (Months 9–14)",
+        scope: "Target JEE & MBA (CAT/XAT/GMAT) students facing the English-to-logic comprehension gap in VARC, Quant word problems, and 4–5 Q DILR sets. Reuse PageContextAdapter + 3-stage anti-cheating Socratic engine.",
+        gate: "10,000+ MAU across coding + test-prep, 2+ regional coaching institute pilots, and verified strict-hint mode accuracy.",
+        jury: "Proves the 4-Step Cognitive Bridge generalizes beyond coding while keeping the exact same browser-extension distribution model."
+      },
+      {
+        title: "Phase 3: Vertical Scaling — Medical, Ayurveda, CA, Agri, UPSC (Month 15+)",
+        scope: "Launch domain-specific cartridges with Bidirectional Translation (viva English + patient/farmer local counseling) and safety rubrics (SOAP notes for MBBS/BAMS, Audit Memos for CA, IPM cards for Agriculture).",
+        gate: "Dedicated domain advisory partner, clinical/statutory accuracy audit, and institutional B2B2C distribution agreement per vertical.",
+        jury: "Eliminates the 'premature 9-vertical sprawl' objection—verticals are earned milestones, not unvalidated distractions."
+      }
+    ];
+
+    function switchTab(name) {
+      ['roadmap', 'horizontal', 'jeemba', 'casestudies'].forEach(t => {
+        document.getElementById('panel-' + t).classList.toggle('hidden', t !== name);
+        const btn = document.getElementById('tab-' + t);
+        btn.className = (t === name ? 'tab-active' : 'tab-inactive') + ' text-xs font-medium px-3.5 py-2 rounded-lg border transition-colors cursor-pointer';
+      });
+    }
+
+    function selectPhase(idx) {
+      for (let i = 0; i < 4; i++) {
+        const el = document.getElementById('phase-btn-' + i);
+        el.classList.toggle('phase-card-active', i === idx);
+      }
+      const p = phases[idx];
+      document.getElementById('phase-detail').innerHTML = `
+        <div class="space-y-1">
+          <div class="font-bold text-[var(--primary)]">${p.title}</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${p.scope}</p>
+        </div>
+        <div class="space-y-1">
+          <div class="font-bold text-[var(--success)]">Unlock Gate Criteria</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${p.gate}</p>
+        </div>
+        <div class="space-y-1">
+          <div class="font-bold text-[var(--foreground)]">Jury Concern Resolved</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">${p.jury}</p>
+        </div>
+      `;
+    }
+
+    selectPhase(0);
+  </script>
+</body>
+</html>

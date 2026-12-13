@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="py-2 space-y-3 min-w-0">
+
+    <!-- Single Compact Control Row -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+      <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap" role="tablist">
+        <button onclick="selectCo('grammarly')" id="btn-grammarly" class="text-xs font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer">Grammarly</button>
+        <button onclick="selectCo('scaler')" id="btn-scaler" class="text-xs font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer">Scaler (InterviewBit)</button>
+        <button onclick="selectCo('duolingo')" id="btn-duolingo" class="text-xs font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer">Duolingo</button>
+        <button onclick="selectCo('pramp')" id="btn-pramp" class="text-xs font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer">Pramp</button>
+        <button onclick="selectCo('elsa')" id="btn-elsa" class="text-xs font-medium px-2.5 py-1 rounded-md border transition-colors cursor-pointer">ELSA / Speak</button>
+      </div>
+      <span id="co-tag" class="text-xs text-[var(--muted-foreground)] font-medium"></span>
+    </div>
+
+    <!-- Visual 4-Stage Expansion Flow -->
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5" id="stages-grid">
+      <!-- Populated by JS -->
+    </div>
+
+    <!-- Bottom Insight Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[var(--card-border)] text-xs" id="insight-row">
+      <!-- Populated by JS -->
+    </div>
+
+  </div>
+
+  <script>
+    const data = {
+      grammarly: {
+        tag: "Writing & Communication · $13B+ Peak Valuation",
+        stages: [
+          { step: "1. The Wedge", title: "Student Browser Extension", desc: "Free grammar & spelling checks inside Chrome (rooted in MyDropbox university insight).", badge: "0 → 1 Habit" },
+          { step: "2. Horizontal", title: "Every Writing Surface", desc: "Expanded to Google Docs, Word, Slack, & mobile + Tone/Clarity for all professionals.", badge: "Same User" },
+          { step: "3. Bottom-Up B2B", title: "Grammarly Business", desc: "Graduated students brought it to work; IT formalized Shadow IT into team licenses.", badge: "Prosumer Bridge" },
+          { step: "4. Vertical", title: "Industry Tailoring", desc: "Grammarly for Education, Healthcare, Legal, & CX support teams.", badge: "Last Step" }
+        ],
+        why: "Solved a daily, high-anxiety micro-moment right inside the browser before building enterprise features.",
+        trigger: "Students graduated into the workforce and carried the extension into corporate Slack & email.",
+        nischay: "Mirror this: LeetCode Chrome extension → System Design / Workplace Slack & PRs → Campus/Corporate B2B."
+      },
+      scaler: {
+        tag: "Tech Upskilling · India EdTech Leader",
+        stages: [
+          { step: "1. The Wedge", title: "InterviewBit (Free DSA)", desc: "Gamified, free DSA coding practice for Indian engineers preparing for product companies.", badge: "0 → 1 Wedge" },
+          { step: "2. Horizontal", title: "System Design & Core CS", desc: "Added HLD/LLD, OS/DBMS, and mock interviews for the exact same engineering audience.", badge: "Same Persona" },
+          { step: "3. Monetization", title: "Scaler Academy", desc: "Converted free InterviewBit users into high-ticket structured cohorts & mentorship.", badge: "Deepen LTV" },
+          { step: "4. Vertical", title: "Data Science & GCCs", desc: "Expanded into Data Science/ML, AI, and enterprise GCC talent transformation.", badge: "Scale Out" }
+        ],
+        why: "Built massive organic trust with Indian coders on InterviewBit before asking for paid tuition.",
+        trigger: "Free DSA users needed System Design & structured guidance to clear senior/product rounds.",
+        nischay: "Own LeetCode DSA voice coaching first, then add System Design & HR before touching non-tech exams."
+      },
+      duolingo: {
+        tag: "Language & Learning · Public (DUOL)",
+        stages: [
+          { step: "1. The Wedge", title: "Free Language Bites", desc: "Gamified 5-minute daily language lessons with streaks and zero paywall friction.", badge: "Viral Loop" },
+          { step: "2. Horizontal", title: "Math, Music & DET", desc: "Reused the exact same gamified micro-engine for Duolingo Math, Music, & English Test.", badge: "Engine Reuse" },
+          { step: "3. Depth Tier", title: "Super & Duolingo Max", desc: "Added ad-free tiers and GPT-powered AI conversational roleplay for deeper fluency.", badge: "AI Upsell" },
+          { step: "4. Institutional", title: "Schools & Universities", desc: "DET accepted by 5,000+ universities as an official TOEFL/IELTS alternative.", badge: "Credential" }
+        ],
+        why: "Perfected one addictive pedagogical loop on languages before cloning the engine to new subjects.",
+        trigger: "Core engine retention (streaks/D30) proved that the UX—not just the subject—drove habit.",
+        nischay: "Prove your 4-Step Cognitive Loop retains 100+ coders before cloning it to JEE/MBA or Medical."
+      },
+      pramp: {
+        tag: "Mock Interviews · Acquired by Exponent",
+        stages: [
+          { step: "1. The Wedge", title: "Peer DSA Mocks", desc: "Free 1-on-1 peer-matched coding interviews with a shared code editor & prompts.", badge: "0 → 1 Wedge" },
+          { step: "2. Horizontal", title: "System Design, PM, DS", desc: "Expanded interview formats to System Design, Product Management, Data Science, & Behavioral.", badge: "Adjacent Roles" },
+          { step: "3. Ecosystem", title: "Exponent Integration", desc: "Bundled mock practice with structured courses, rubrics, and peer communities.", badge: "Bundle" },
+          { step: "4. Hiring", title: "Recruiting Pipeline", desc: "Connected top-performing mock interviewees with hiring partners.", badge: "Talent Loop" }
+        ],
+        why: "Recognized that a candidate preparing for DSA also needs System Design and Behavioral rounds in the same month.",
+        trigger: "Users completing 5+ DSA mocks immediately asked for System Design & HR practice.",
+        nischay: "System Design & HR/STAR are the lowest-friction horizontal additions for Nischay's active users."
+      },
+      elsa: {
+        tag: "Voice AI Speaking · Global B2C → B2B",
+        stages: [
+          { step: "1. The Wedge", title: "Phoneme Voice Coach", desc: "AI speech recognition pinpointing pronunciation errors for non-native English speakers.", badge: "Voice Wedge" },
+          { step: "2. Horizontal", title: "Job & Roleplay Tracks", desc: "Added open-ended AI roleplays for job interviews, meetings, & presentations.", badge: "Use-Case Breadth" },
+          { step: "3. Analytics", title: "Fluency Diagnostics", desc: "Tracked speaking score progression over time to prove measurable improvement.", badge: "Retention" },
+          { step: "4. Vertical B2B", title: "Corporate & Schools", desc: "Licensed to BPOs, global enterprises, and universities for workforce readiness.", badge: "Institutional" }
+        ],
+        why: "Voice AI removes human judgment anxiety, making non-native speakers practice 10x more often.",
+        trigger: "Persisted speaking scores proved ROI, unlocking B2B university and corporate training budgets.",
+        nischay: "Persist 0–5 scores locally (solving ADR 0003) so Nischay can prove shortlist-lift ROI to colleges."
+      }
+    };
+
+    function selectCo(key) {
+      const co = data[key];
+      Object.keys(data).forEach(k => {
+        const btn = document.getElementById('btn-' + k);
+        if (k === key) {
+          btn.className = "text-xs font-semibold px-2.5 py-1 rounded-md border bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] cursor-pointer";
+        } else {
+          btn.className = "text-xs font-medium px-2.5 py-1 rounded-md border bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--card-border)] hover:text-[var(--foreground)] cursor-pointer";
+        }
+      });
+
+      document.getElementById('co-tag').textContent = co.tag;
+
+      document.getElementById('stages-grid').innerHTML = co.stages.map((s, idx) => `
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-lg p-3 flex flex-col justify-between gap-2">
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-xs font-bold text-[var(--primary)]">${s.step}</span>
+              <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--content)] text-[var(--muted-foreground)]">${s.badge}</span>
+            </div>
+            <div class="text-xs font-bold text-[var(--foreground)]">${s.title}</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-snug">${s.desc}</p>
+          </div>
+          <div class="h-1 w-full rounded-full bg-[var(--content)] overflow-hidden">
+            <div class="h-full bg-[var(--primary)]" style="width: ${(idx + 1) * 25}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('insight-row').innerHTML = `
+        <div class="space-y-0.5">
+          <div class="font-semibold text-[var(--foreground)]">Why the Wedge Worked</div>
+          <p class="text-[var(--muted-foreground)] leading-snug">${co.why}</p>
+        </div>
+        <div class="space-y-0.5">
+          <div class="font-semibold text-[var(--foreground)]">Expansion Trigger</div>
+          <p class="text-[var(--muted-foreground)] leading-snug">${co.trigger}</p>
+        </div>
+        <div class="space-y-0.5">
+          <div class="font-semibold text-[var(--primary)]">Direct Lesson for Nischay</div>
+          <p class="text-[var(--muted-foreground)] leading-snug">${co.nischay}</p>
+        </div>
+      `;
+    }
+
+    selectCo('grammarly');
+  </script>
+</body>
+</html>

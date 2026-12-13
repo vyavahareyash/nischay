@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Nischay — Future Scope and Expansion</title>
+  <style>
+    @page { size: 13.333in 7.5in; margin: 0; }
+    :root {
+      --cream: #F5F2EB;
+      --sand: #EAE5DA;
+      --card: #FFFFFF;
+      --dark: #181816;
+      --dark-card: #232320;
+      --ink: #181816;
+      --muted: #5C5952;
+      --light: #F5F2EB;
+      --light-muted: #B6B1A7;
+      --accent: #D9531E;
+      --accent-soft: #FBE9E1;
+      --green: #1F7A4C;
+      --green-soft: #E5F4EC;
+      --border: #DCD6CA;
+      --border-dark: #33322E;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--sans); background: #10100E; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .slide {
+      width: 13.333in;
+      height: 7.5in;
+      padding: 0.55in 0.65in;
+      background: var(--cream);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      page-break-after: always;
+      overflow: hidden;
+      position: relative;
+    }
+    .slide.dark { background: var(--dark); color: var(--light); }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 6px; }
+    h1 { font-size: 46px; line-height: 1.08; font-weight: 800; letter-spacing: -0.025em; }
+    h2 { font-size: 31px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .sub { font-size: 16px; line-height: 1.45; color: var(--muted); max-width: 920px; }
+    .slide.dark .sub { color: var(--light-muted); }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+    .slide.dark .card { background: var(--dark-card); border-color: var(--border-dark); }
+    .accent-l { border-left: 4px solid var(--accent); }
+    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .card p, .card li { font-size: 13px; line-height: 1.48; color: var(--muted); }
+    .slide.dark .card p, .slide.dark .card li { color: var(--light-muted); }
+    .card strong { color: var(--ink); }
+    .slide.dark .card strong { color: var(--light); }
+    .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); margin-bottom: 7px; }
+    .pill-g { background: var(--green-soft); color: var(--green); }
+    .pill-d { background: #2C2B27; color: var(--light-muted); }
+    .code { font-family: var(--mono); font-size: 11.5px; background: var(--sand); padding: 2px 5px; border-radius: 4px; color: var(--ink); }
+    .slide.dark .code { background: #2E2D29; color: var(--light); }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th { text-align: left; padding: 8px 10px; border-bottom: 2px solid var(--border); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; color: var(--muted); line-height: 1.4; }
+    td strong { color: var(--ink); }
+    .slide.dark th { border-bottom-color: var(--border-dark); color: var(--light-muted); }
+    .slide.dark td { border-bottom-color: var(--border-dark); color: var(--light-muted); }
+    .slide.dark td strong { color: var(--light); }
+    .footer { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); }
+    .slide.dark .footer { border-top-color: var(--border-dark); color: var(--light-muted); }
+    .kpi { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1.1; margin: 4px 0; }
+    .svg-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .slide.dark .svg-box { background: var(--dark-card); border-color: var(--border-dark); }
+  </style>
+</head>
+<body>
+
+<!-- SLIDE 1 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">Nischay · Strategic Expansion &amp; Scaling Deck</div>
+    <h1 style="margin-top: 16px; max-width: 980px;">Future Scopes, Expansion Roadmap, Unit Costing &amp; Scale Strategy</h1>
+    <p class="sub" style="margin-top: 16px;">A disciplined <strong style="color:var(--light)">Wedge → Horizontal → Adjacent Exam → Vertical</strong> playbook built to fix post-placement churn, protect gross margins, and scale from 100 to 100,000+ students.</p>
+  </div>
+  <div class="g4">
+    <div class="card"><span class="pill">Phase 0 · Now</span><h3>Prove the Wedge</h3><p>LeetCode DSA voice coach · 100+ retained students · Chrome Web Store.</p></div>
+    <div class="card"><span class="pill">Phase 1 · Horizontal</span><h3>Full Tech Career</h3><p>System Design, HR/STAR, &amp; Workplace Standups for the same user.</p></div>
+    <div class="card"><span class="pill">Phase 2 · Bridge</span><h3>JEE &amp; MBA Prep</h3><p>English-to-Logic decoding for VARC, Quant word problems, &amp; DILR.</p></div>
+    <div class="card"><span class="pill pill-g">Phase 3 · Vertical</span><h3>Regulated Fields</h3><p>MBBS, Ayurveda, CA, &amp; Agriculture with bidirectional translation.</p></div>
+  </div>
+  <div class="footer"><span>Nischay · Think in your language. Interview in English.</span><span>1 / 10</span></div>
+</section>
+
+<!-- SLIDE 2 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">1 · Strategic Diagnosis &amp; Market Precedents</div>
+    <h2>Why We Sequence Horizontal Before Vertical</h2>
+    <p class="sub">Round 2 Jury feedback flagged <strong>premature 9-vertical sprawl</strong> and the <strong>graduation churn cliff</strong>. Category leaders solved this in exact order:</p>
+  </div>
+  <div class="card" style="padding: 12px 16px;">
+    <table>
+      <thead><tr><th>Company</th><th>1. The Wedge (0 → 1)</th><th>2. Horizontal Expansion</th><th>3. Vertical / Enterprise</th><th>Strategic Lesson</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Grammarly</strong></td><td>Free student browser extension (spelling/grammar)</td><td>Docs, Word, Slack, Tone &amp; Clarity across workplace writing</td><td>Grammarly Business + Education, Healthcare, Legal</td><td>Ride students into their first job; monetize workplace transition.</td></tr>
+        <tr><td><strong>Scaler (InterviewBit)</strong></td><td>Free gamified DSA coding prep</td><td>System Design, Core CS, &amp; Mock Interviews for same devs</td><td>Scaler Academy, Data Science/ML, GCC Enterprise</td><td>Own DSA → System Design before expanding to new cohorts.</td></tr>
+        <tr><td><strong>Duolingo</strong></td><td>Free bite-sized language lessons</td><td>Duolingo Math, Music, &amp; English Test (DET)</td><td>Super Duolingo &amp; Duolingo Max (AI roleplay)</td><td>Clone the core pedagogical loop only after massive retention.</td></tr>
+        <tr><td><strong>Pramp</strong></td><td>Free peer-to-peer DSA mocks</td><td>System Design, PM, Data Science, &amp; Behavioral</td><td>Exponent bundles &amp; recruiting pipeline</td><td>System Design &amp; HR are the natural next tracks for coders.</td></tr>
+        <tr><td><strong>ELSA / Speak</strong></td><td>AI phoneme &amp; English speaking coach</td><td>Workplace roleplays, interviews, &amp; presentations</td><td>B2B corporate, call-center, &amp; university licenses</td><td>Voice AI wins high-anxiety practice; B2B follows B2C proof.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer"><span>Rule: Never unlock Phase N+1 until Phase N retention and unit-cost gates pass</span><span>2 / 10</span></div>
+</section>
+
+<!-- SLIDE 3 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">2 · Step-by-Step Expansion Diagram</div>
+    <h2>4-Phase Gated Expansion Trajectory</h2>
+    <p class="sub">Each phase expands either <strong>wallet share per user</strong> (Horizontal) or <strong>total addressable market</strong> (Adjacent/Vertical) behind explicit proof gates.</p>
+  </div>
+  <div class="svg-box">
+    <svg viewBox="0 0 1120 260" width="100%" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#D9531E"/></marker></defs>
+      <rect x="10" y="20" width="245" height="215" rx="12" fill="#FBE9E1" stroke="#D9531E" stroke-width="1.5"/>
+      <text x="26" y="46" fill="#D9531E" font-size="11" font-weight="700">PHASE 0 · MONTHS 1–3</text>
+      <text x="26" y="70" fill="#181816" font-size="16" font-weight="800">Prove the DSA Wedge</text>
+      <text x="26" y="96" fill="#5C5952" font-size="12">• Chrome Web Store 1-click</text>
+      <text x="26" y="116" fill="#5C5952" font-size="12">• Streamed Extension TTS</text>
+      <text x="26" y="136" fill="#5C5952" font-size="12">• Private Self-Mirror (DB)</text>
+      <line x1="26" y1="162" x2="235" y2="162" stroke="#D9531E" stroke-opacity="0.3"/>
+      <text x="26" y="184" fill="#181816" font-size="11.5" font-weight="700">GATE: 100+ retained students</text>
+      <text x="26" y="204" fill="#5C5952" font-size="11.5">Measured COGS ≤ ₹2.50/prob</text>
+
+      <line x1="255" y1="125" x2="292" y2="125" stroke="#D9531E" stroke-width="2" marker-end="url(#a1)"/>
+
+      <rect x="298" y="20" width="245" height="215" rx="12" fill="#FFFFFF" stroke="#181816" stroke-width="1.5"/>
+      <text x="314" y="46" fill="#181816" font-size="11" font-weight="700">PHASE 1 · MONTHS 4–8</text>
+      <text x="314" y="70" fill="#181816" font-size="16" font-weight="800">Horizontal Scaling</text>
+      <text x="314" y="96" fill="#5C5952" font-size="12">• System Design (HLD/LLD)</text>
+      <text x="314" y="116" fill="#5C5952" font-size="12">• HR &amp; Behavioral (STAR)</text>
+      <text x="314" y="136" fill="#5C5952" font-size="12">• Workplace Standups &amp; PRs</text>
+      <line x1="314" y1="162" x2="523" y2="162" stroke="#DCD6CA"/>
+      <text x="314" y="184" fill="#181816" font-size="11.5" font-weight="700">GATE: &gt;35% post-offer</text>
+      <text x="314" y="204" fill="#5C5952" font-size="11.5">retention · 0 new CAC</text>
+
+      <line x1="543" y1="125" x2="580" y2="125" stroke="#D9531E" stroke-width="2" marker-end="url(#a1)"/>
+
+      <rect x="586" y="20" width="245" height="215" rx="12" fill="#FFFFFF" stroke="#181816" stroke-width="1.5"/>
+      <text x="602" y="46" fill="#181816" font-size="11" font-weight="700">PHASE 2 · MONTHS 9–14</text>
+      <text x="602" y="70" fill="#181816" font-size="16" font-weight="800">JEE &amp; MBA Bridge</text>
+      <text x="602" y="96" fill="#5C5952" font-size="12">• CAT/XAT VARC decoding</text>
+      <text x="602" y="116" fill="#5C5952" font-size="12">• Quant word-problem setup</text>
+      <text x="602" y="136" fill="#5C5952" font-size="12">• 4–5 Q shared DILR sets</text>
+      <line x1="602" y1="162" x2="811" y2="162" stroke="#DCD6CA"/>
+      <text x="602" y="184" fill="#181816" font-size="11.5" font-weight="700">GATE: 10k+ MAU &amp; 2+</text>
+      <text x="602" y="204" fill="#5C5952" font-size="11.5">coaching institute pilots</text>
+
+      <line x1="831" y1="125" x2="868" y2="125" stroke="#D9531E" stroke-width="2" marker-end="url(#a1)"/>
+
+      <rect x="874" y="20" width="236" height="215" rx="12" fill="#E5F4EC" stroke="#1F7A4C" stroke-width="1.5"/>
+      <text x="890" y="46" fill="#1F7A4C" font-size="11" font-weight="700">PHASE 3 · MONTH 15+</text>
+      <text x="890" y="70" fill="#181816" font-size="16" font-weight="800">Vertical Scaling</text>
+      <text x="890" y="96" fill="#5C5952" font-size="12">• MBBS / Ayurveda (BAMS)</text>
+      <text x="890" y="116" fill="#5C5952" font-size="12">• CA / Agriculture / UPSC</text>
+      <text x="890" y="136" fill="#5C5952" font-size="12">• Bidirectional translation</text>
+      <line x1="890" y1="162" x2="1090" y2="162" stroke="#1F7A4C" stroke-opacity="0.3"/>
+      <text x="890" y="184" fill="#181816" font-size="11.5" font-weight="700">GATE: Domain advisory</text>
+      <text x="890" y="204" fill="#5C5952" font-size="11.5">safety audit + B2B2C</text>
+    </svg>
+  </div>
+  <div class="g2">
+    <div class="card"><h3>Why This Fixes Churn</h3><p>Phase 1 keeps placed students paying as they transition from LeetCode to System Design and daily engineering standups.</p></div>
+    <div class="card"><h3>Why This Protects Focus</h3><p>Engineering builds <strong>one shared core</strong> (`session.ts`, `gate()`, Sarvam/Gemini pipeline) and swaps only domain cartridges.</p></div>
+  </div>
+  <div class="footer"><span>Sequenced expansion eliminates investor "focus risk"</span><span>3 / 10</span></div>
+</section>
+
+<!-- SLIDE 4 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">3 · Phase 1: Horizontal Scaling Details</div>
+    <h2>One Core Loop, Two Swappable Cartridges</h2>
+    <p class="sub">To support System Design, HR, and Workplace English, Nischay keeps Steps 1–2 fixed and swaps only the <strong>Structured Artifact</strong> and <strong>Scoring Rubric</strong>.</p>
+  </div>
+  <div class="g4">
+    <div class="card"><span class="pill pill-g">Shipped</span><h3>DSA Coding</h3><p><strong>Surface:</strong> LeetCode</p><p><strong>Artifact:</strong> Pseudocode comments</p><p><strong>Rubric:</strong> Edge cases, O(n) complexity</p></div>
+    <div class="card" style="border:1.5px solid var(--accent)"><span class="pill">Horizontal #1</span><h3>System Design</h3><p><strong>Surface:</strong> Excalidraw / Docs</p><p><strong>Artifact:</strong> HLD Trade-off Spec</p><p><strong>Rubric:</strong> QPS math, CAP, SPOF</p></div>
+    <div class="card" style="border:1.5px solid var(--accent)"><span class="pill">Horizontal #2</span><h3>HR &amp; Behavioral</h3><p><strong>Surface:</strong> Web / Resume</p><p><strong>Artifact:</strong> STAR Framework</p><p><strong>Rubric:</strong> Ownership, impact metrics</p></div>
+    <div class="card" style="border:1.5px solid var(--accent)"><span class="pill">Horizontal #3</span><h3>Workplace Eng</h3><p><strong>Surface:</strong> GitHub PRs / Jira</p><p><strong>Artifact:</strong> Standup / RFC Summary</p><p><strong>Rubric:</strong> Brevity, blocker clarity</p></div>
+  </div>
+  <div class="card">
+    <h3>How Engineering Supports Horizontal Tracks Cleanly</h3>
+    <p>Each track is a lightweight <span class="code">DomainCartridge</span> config: (1) DOM reader selector for the target site, (2) Gemini checklist steps for <span class="code">gate()</span>, (3) Artifact template, and (4) 0–5 Rubric prompt. Zero changes to Sarvam STT/TTS or the state machine.</p>
+  </div>
+  <div class="footer"><span>Solves the Graduation Churn Cliff with zero new customer acquisition cost</span><span>4 / 10</span></div>
+</section>
+
+<!-- SLIDE 5 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">4 · Phase 2: Nearest Adjacent Domain</div>
+    <h2>JEE &amp; MBA (CAT / XAT / GMAT): The Language-Gap Bridge</h2>
+    <p class="sub">Tier-2/3 aspirants often know the formulas—they lose marks decoding convoluted English wordings in VARC, Quant, and DILR.</p>
+  </div>
+  <div class="g3">
+    <div class="card accent-l">
+      <span class="pill">CAT / XAT · VARC</span>
+      <h3>Dense Reading Passages</h3>
+      <p><strong>Pain:</strong> 500-word passages and negative inference traps (<em>"which does NOT weaken..."</em>).</p>
+      <p style="margin-top:8px"><strong>Nischay:</strong> Student summarizes each paragraph in Hinglish → Nischay flags missed contrast cues (<em>"albeit / however"</em>) before option elimination.</p>
+    </div>
+    <div class="card accent-l">
+      <span class="pill">JEE &amp; CAT · Quants</span>
+      <h3>Complex Word Problems</h3>
+      <p><strong>Pain:</strong> Translating nested English clauses (mixtures, rates, kinematics) into math equations.</p>
+      <p style="margin-top:8px"><strong>Nischay:</strong> Student explains what the question asks → Nischay catches misread constraints → builds <span class="code">Given → Law → Formula</span>.</p>
+    </div>
+    <div class="card accent-l">
+      <span class="pill">MBA · DILR (4–5 Linked Qs)</span>
+      <h3>Shared-Context Sets</h3>
+      <p><strong>Pain:</strong> Missing one rule in a 6-line puzzle ruins all 5 linked questions.</p>
+      <p style="margin-top:8px"><strong>Nischay:</strong> <span class="code">PageContextAdapter</span> captures the chart + Q1–Q5. Student asks <em>"Q3 ka hint do"</em> → validates Constraint Grid first.</p>
+    </div>
+  </div>
+  <div class="card" style="background:var(--sand)">
+    <h3>3-Stage Anti-Cheating Socratic Protocol</h3>
+    <p><strong>Stage 1:</strong> Concept cue + distractor elimination (never reveals A/B/C/D) → <strong>Stage 2:</strong> Guided equation/constraint hint → <strong>Stage 3:</strong> Full proof only after student attempt (auto-disabled on live proctored test URLs).</p>
+  </div>
+  <div class="footer"><span>Reuses existing Chrome Extension + Socratic gate() on mock-test portals</span><span>5 / 10</span></div>
+</section>
+
+<!-- SLIDE 6 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">5 · Phase 3: Vertical Scaling (Month 15+)</div>
+    <h2>High-Stakes Verticals: Medical, Ayurveda, CA &amp; Agriculture</h2>
+    <p class="sub">Regulated domains unlock only after Phase 1 &amp; 2 gates pass—adding <strong>Bidirectional Translation</strong> and <strong>Safety Guardrails</strong>.</p>
+  </div>
+  <div class="g2">
+    <div class="card accent-l">
+      <span class="pill">Capability 1 · Bidirectional Voice</span>
+      <h3>Upward Viva + Downward Counseling</h3>
+      <p>• <strong>Upward:</strong> Vernacular intuition → formal technical English for OSCEs, ward rounds, and ICAR/CA viva boards.</p>
+      <p style="margin-top:6px">• <strong>Downward:</strong> Formal clinical or agronomic jargon → clear, safe local-language guidance for patients and farmers.</p>
+    </div>
+    <div class="card accent-l">
+      <span class="pill">Capability 2 · Safety Cartridges</span>
+      <h3>Domain-Specific Artifacts &amp; Checks</h3>
+      <p>• <strong>MBBS / Ayurveda (BAMS):</strong> SOAP Note + red-flag &amp; <em>Pathya-Apathya</em> contraindication checks.</p>
+      <p>• <strong>CA Students:</strong> Audit Memo + Ind AS / GST statutory citations.</p>
+      <p>• <strong>Agriculture:</strong> Agronomy Advisory Card + IPM dosage safety.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>GTM Shift for Verticals: Institutional B2B2C</h3>
+    <p>Partner with established coaching ecosystems and universities (e.g., Marrow, Allen, TIME, medical/agri universities) after formal clinical/statutory accuracy audits rather than burning cash on cold B2C ads.</p>
+  </div>
+  <div class="footer"><span>Verticals are earned milestones—never unvalidated Day-1 distractions</span><span>6 / 10</span></div>
+</section>
+
+<!-- SLIDE 7 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">6 · Verified Unit Economics &amp; Costing</div>
+    <h2>Cost Per Problem: Today vs. 4-Lever Optimization</h2>
+    <p class="sub">Grounded in <span class="code">docs/COSTS.md</span> (Sarvam PAYG rates, excl. 18% GST). TTS is <strong>~72% of variable COGS</strong>—and our primary optimization target.</p>
+  </div>
+  <div class="g2">
+    <div class="card">
+      <span class="pill">Current PAYG Baseline (Dec 2026)</span>
+      <div class="kpi">₹4.10 – ₹4.50 <span style="font-size:15px;color:var(--muted);font-weight:600">/ problem</span></div>
+      <table style="margin-top:10px">
+        <thead><tr><th>Component</th><th>Usage Basis</th><th>Cost</th><th>Share</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Sarvam STT</strong> (`saaras:v4`)</td><td>~2 min × ₹0.49/min</td><td><strong>₹1.00</strong></td><td>~23%</td></tr>
+          <tr><td><strong>Sarvam TTS</strong> (`Bulbul v4`)</td><td>~1,500 chars × ₹2/1k</td><td><strong>₹3.00</strong></td><td>~72%</td></tr>
+          <tr><td><strong>Gemini Flash-Lite</strong></td><td>~10 calls (3k in / 300 out)</td><td><strong>₹0.15</strong></td><td>~5%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card" style="border: 1.5px solid var(--green)">
+      <span class="pill pill-g">Optimized Production Target</span>
+      <div class="kpi" style="color:var(--green)">₹1.20 – ₹2.00 <span style="font-size:15px;color:var(--muted);font-weight:600">/ problem</span></div>
+      <p style="margin-top:10px"><strong>4 Concrete Cost-Reduction Levers:</strong></p>
+      <p>1. <strong>Static Audio Caching:</strong> Pre-generate fixed UI prompts (₹0 TTS).</p>
+      <p>2. <strong>Key-Lines-Only TTS:</strong> Speak Gap Q, Restatement &amp; Model English (~500 chars instead of 1,500 → cuts TTS 60%).</p>
+      <p>3. <strong>Sarvam Business Rates:</strong> STT ₹0.49 → ₹0.38/min; TTS ₹2.00 → ₹1.60/1k.</p>
+      <p>4. <strong>Client-Side ML VAD:</strong> Stops hostel noise from holding open STT.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Source: docs/COSTS.md &amp; web/lib/cost.ts · 55%–75%+ Gross Margin on Pro</span><span>7 / 10</span></div>
+</section>
+
+<!-- SLIDE 8 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">7 · Margin Protection &amp; Monetization</div>
+    <h2>How Costing Scales From 1K Free Users to 100K+ MAU</h2>
+    <p class="sub">Unrestricted free Sarvam TTS would burn ₹8–9L/month at 10k users. Tiered Voice Routing protects margins automatically.</p>
+  </div>
+  <div class="g3">
+    <div class="card">
+      <span class="pill pill-d">Free Tier · ₹0</span>
+      <h3>2–3 Voice Problems / Day</h3>
+      <p>Full Sarvam voice for daily habit; seamlessly falls back to <strong>Static Audio + Browser Speech (₹0 COGS)</strong> once daily quota is hit.</p>
+    </div>
+    <div class="card" style="border:1.5px solid var(--accent)">
+      <span class="pill">Nischay Pro · ₹249/mo</span>
+      <h3>₹799 / 6-Mo Placement Pass</h3>
+      <p>Effective ARPU <strong>₹133/mo</strong> vs. ~₹45–₹60/mo optimized COGS (30 problems/mo) → <strong>55%–66% initial</strong>, <strong>75%+ mature gross margin</strong>.</p>
+    </div>
+    <div class="card">
+      <span class="pill pill-g">Campus B2B2C · ₹199–350/sem</span>
+      <h3>500–2,000 Seats / College</h3>
+      <p>₹1.5L–₹3.5L/yr contracts with Placement Cells (TPOs) after 5-college pilot proof; locks in upfront seasonal cash flow.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Infrastructure Scaling Cost</h3>
+    <p>Next.js + SQLite (<span class="code">/data/nischay.db</span>) runs on a single AWS Lightsail container (~₹1,500–₹3,000/mo) up to ~25k MAU before horizontal read-replicas or Postgres migration are needed.</p>
+  </div>
+  <div class="footer"><span>Zero-signup Chrome Web Store funnel + predictable seasonal B2B2C</span><span>8 / 10</span></div>
+</section>
+
+<!-- SLIDE 9 -->
+<section class="slide">
+  <div>
+    <div class="eyebrow">8 · User Acquisition &amp; Distribution</div>
+    <h2>How We Scale to 100,000+ Students (GTM Engine)</h2>
+    <p class="sub">Distribution lives where coding anxiety already exists—combining zero-friction PLG with regional creator trust.</p>
+  </div>
+  <div class="g2">
+    <div class="card accent-l">
+      <h3>1. Top-300 DSA Explanation SEO Hub</h3>
+      <p>Blogs rank for code; nobody owns <em>"How to explain [Problem] out loud in Hinglish &amp; English."</em> Embed 1-click Chrome Web Store CTA on Blind 75 / Striver A2Z guides.</p>
+    </div>
+    <div class="card accent-l">
+      <h3>2. Regional DSA Creators &amp; Affiliates</h3>
+      <p>Partner with Hindi, Tamil, Telugu, Marathi, &amp; Bengali coding YouTubers on a <strong>25%–30% rev share</strong> + install bounties.</p>
+    </div>
+    <div class="card accent-l">
+      <h3>3. Pain-Point Reels &amp; Shorts</h3>
+      <p>30-second videos capturing the exact placement freeze: solving silently in 15 mins, then freezing on <em>"walk me through your approach."</em></p>
+    </div>
+    <div class="card accent-l">
+      <h3>4. Bottom-Up Campus Land-and-Expand</h3>
+      <p>Seed <span class="code">r/Btechtards</span>, <span class="code">r/developersIndia</span>, &amp; GDSC clubs → convert 100+ active students on a campus into TPO institutional deals.</p>
+    </div>
+  </div>
+  <div class="footer"><span>Chrome Web Store 1-click install removes Developer Mode drop-off</span><span>9 / 10</span></div>
+</section>
+
+<!-- SLIDE 10 -->
+<section class="slide dark">
+  <div>
+    <div class="eyebrow">9 · Execution Plan</div>
+    <h2>90-Day to 18-Month Milestone Gates</h2>
+    <p class="sub">Every expansion step is earned by hitting measurable retention, cost, and pilot targets.</p>
+  </div>
+  <div class="card" style="padding: 14px 18px;">
+    <table>
+      <thead><tr><th>Horizon</th><th>Focus</th><th>Key Deliverables</th><th>Exit Gate</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Days 1–90</strong></td><td>Phase 0: DSA Wedge</td><td>Chrome Web Store launch, streamed extension TTS, Private Self-Mirror DB, measured Vercel COGS</td><td>100+ retained students · COGS ≤ ₹2.50</td></tr>
+        <tr><td><strong>Months 4–8</strong></td><td>Phase 1: Horizontal</td><td>System Design (Excalidraw), HR/STAR, &amp; Workplace Standup cartridges</td><td>&gt;35% post-offer retention · 500+ Pro</td></tr>
+        <tr><td><strong>Months 9–14</strong></td><td>Phase 2: JEE &amp; MBA</td><td><span class="code">PageContextAdapter</span> for VARC, Quant word problems, &amp; 4–5 Q DILR sets</td><td>10,000+ MAU · 2+ coaching pilots</td></tr>
+        <tr><td><strong>Month 15+</strong></td><td>Phase 3: Verticals</td><td>MBBS/Ayurveda/CA/Agri cartridges + bidirectional translation</td><td>Clinical/statutory audit + B2B2C deals</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer"><span>Nischay · Focused Wedge → Horizontal → Adjacent Bridge → Vertical</span><span>10 / 10</span></div>
+</section>
+
+</body>
+</html>

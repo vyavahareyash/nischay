@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nischay v2 — Future Scope &amp; Private Self-Mirror</title>
+  <style>
+    :root {
+      --bg-cream: #F5F2EB;
+      --bg-sand: #EAE5DA;
+      --bg-card: #FFFFFF;
+      --bg-dark: #181816;
+      --bg-dark-card: #232320;
+      --ink: #181816;
+      --ink-muted: #5C5952;
+      --ink-light: #F5F2EB;
+      --ink-light-muted: #B6B1A7;
+      --accent: #D9531E;
+      --accent-soft: #FBE9E1;
+      --green: #1F7A4C;
+      --green-soft: #E5F4EC;
+      --amber: #B45309;
+      --amber-soft: #FEF3C7;
+      --border: #DCD6CA;
+      --border-dark: #33322E;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: #10100E;
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 84px;
+    }
+
+    .deck { width: 100%; max-width: 1120px; }
+
+    .slide {
+      display: none;
+      width: 100%;
+      min-height: 630px;
+      background: var(--bg-cream);
+      border-radius: 18px;
+      padding: 40px 48px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .slide.active { display: flex; }
+    .slide.dark { background: var(--bg-dark); color: var(--ink-light); }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+
+    h1 { font-size: 44px; line-height: 1.1; font-weight: 800; letter-spacing: -0.025em; }
+    h2 { font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .subtitle { font-size: 16px; line-height: 1.5; color: var(--ink-muted); max-width: 820px; }
+    .slide.dark .subtitle { color: var(--ink-light-muted); }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-12 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 22px; align-items: center; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .slide.dark .card { background: var(--bg-dark-card); border-color: var(--border-dark); }
+    .card-accent { border-left: 4px solid var(--accent); }
+
+    .card h3 { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+    .card p, .card li { font-size: 13.5px; line-height: 1.5; color: var(--ink-muted); }
+    .slide.dark .card p, .slide.dark .card li { color: var(--ink-light-muted); }
+    .card strong { color: var(--ink); }
+    .slide.dark .card strong { color: var(--ink-light); }
+
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 8px;
+    }
+    .pill-green { background: var(--green-soft); color: var(--green); }
+    .pill-amber { background: var(--amber-soft); color: var(--amber); }
+    .pill-dark { background: #2C2B27; color: var(--ink-light-muted); }
+
+    .code-tag {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--bg-sand);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: var(--ink);
+    }
+    .slide.dark .code-tag { background: #2E2D29; color: var(--ink-light); }
+
+    .img-frame {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .img-frame img {
+      width: 100%;
+      max-height: 330px;
+      object-fit: cover;
+      border-radius: 10px;
+      display: block;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .slide.dark .svg-wrap {
+      background: var(--bg-dark-card);
+      border-color: var(--border-dark);
+    }
+
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-top: 16px;
+    }
+    .slide.dark .slide-footer { border-top-color: var(--border-dark); color: var(--ink-light-muted); }
+
+    .bar-bg { width: 100%; height: 8px; background: var(--bg-sand); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 999px; }
+
+    /* Viewer Bar */
+    .viewer-bar {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(24, 24, 22, 0.94);
+      color: var(--ink-light);
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-dark);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(8px);
+      font-size: 13px;
+    }
+    .viewer-bar button {
+      background: #2C2B27;
+      color: var(--ink-light);
+      border: 1px solid var(--border-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .viewer-bar button:hover { background: var(--accent); border-color: var(--accent); }
+    .viewer-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    @media (max-width: 820px) {
+      .slide { padding: 26px 20px; min-height: auto; }
+      h1 { font-size: 30px; }
+      h2 { font-size: 22px; }
+      .grid-2, .grid-3, .grid-12 { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body { background: #FFF; padding: 0; }
+      .viewer-bar { display: none; }
+      .slide { display: flex !important; box-shadow: none; border-radius: 0; page-break-after: always; min-height: 100vh; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+
+    <!-- SLIDE 1: TITLE -->
+    <section class="slide dark active">
+      <div>
+        <div class="eyebrow">Nischay v2 · Future Scope &amp; Architecture</div>
+        <h1 style="margin-top: 14px; max-width: 880px;">
+          Private Self-Mirror, Internal Tagging &amp; Chrome Web Store Launch
+        </h1>
+        <p class="subtitle" style="margin-top: 16px;">
+          Turning every voice coaching session into a <strong style="color: var(--ink-light);">100% private Strong &amp; Weak Points Mirror</strong>—with zero raw audio storage, zero public pressure, and zero-friction onboarding.
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 28px;">
+        <div class="card">
+          <span class="pill">1 · Privacy-First DB</span>
+          <h3>SQLite + Opt-In Transcripts</h3>
+          <p>Persist stage metrics &amp; skill tags locally on Lightsail; never save raw voice audio.</p>
+        </div>
+        <div class="card">
+          <span class="pill">2 · Self-Mirror Engine</span>
+          <h3>Dual-Axis Internal Tagging</h3>
+          <p>Score DSA patterns + interview skills (0–100 EMA) from scores, hints, &amp; questions asked.</p>
+        </div>
+        <div class="card">
+          <span class="pill">3 · Chrome Web Store</span>
+          <h3>Zero-Friction Onboarding</h3>
+          <p>2–3 free voice problems/day out of the box, streamed extension TTS, &amp; optional Campus Code.</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay · Think in your language. Interview in English.</span>
+        <span>Slide 1 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: WHY SELF-MIRROR OVER PUBLIC STREAKS -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">1 · Strategic Pivot</div>
+        <h2>Why a Private Self-Mirror Beats Public Streaks</h2>
+        <p class="subtitle">Instead of public leaderboards that create anxiety, Nischay gives each student an honest, private mirror of their strengths and blind spots.</p>
+      </div>
+
+      <div class="grid-12" style="margin-top: 18px;">
+        <div class="space-y-3" style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="card card-accent">
+            <span class="pill">For the Student</span>
+            <h3>Actionable Self-Awareness</h3>
+            <p>Shows <strong>Strong Points</strong> (e.g., <em>Hash Map · 86 pts</em>) vs. <strong>Needs Focus</strong> (e.g., <em>Sliding Window · 42 pts · Edge Cases</em>) so practice time targets real gaps.</p>
+          </div>
+          <div class="card card-accent">
+            <span class="pill">Zero Social Anxiety</span>
+            <h3>100% Private &amp; User-Only</h3>
+            <p>No public profiles, no forced handles, no comparing scores with peers—preserving the safe rehearsal space that Tier-2/3 students trust.</p>
+          </div>
+          <div class="card card-accent">
+            <span class="pill">Defensible Moat</span>
+            <h3>Proprietary Mistake-and-Mastery Graph</h3>
+            <p>Solves the Round 2 Jury's moat critique: Nischay remembers <em>why</em> a student gets stuck across sessions, which generic voice models cannot replicate.</p>
+          </div>
+        </div>
+
+        <div class="img-frame">
+          <img src="mirror_illustration_1797098884803.jpg" alt="Student viewing Nischay Skill Mirror" />
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>User-only telemetry · Spec: docs/superpowers/specs/2026-12-12-persistence-gamification-cws-design.md</span>
+        <span>Slide 2 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: PRIVACY-FIRST DATA FLOW -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">2 · Privacy &amp; Data Flow</div>
+        <h2>What Gets Saved vs. What Gets Discarded</h2>
+        <p class="subtitle">Designed for strict Chrome Web Store Privacy Practices compliance and complete student trust.</p>
+      </div>
+
+      <div class="grid-12" style="margin-top: 16px;">
+        <div class="img-frame">
+          <img src="privacy_vault_illustration_1797098891695.jpg" alt="Privacy-first voice and data vault" />
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          <div class="card" style="border-left: 4px solid #DC2626;">
+            <span class="pill" style="background: #FEE2E2; color: #B91C1C;">Never Stored</span>
+            <h3>Raw Voice Audio</h3>
+            <p>Audio clips are transcribed in memory via Sarvam/Gemini and <strong>immediately discarded</strong>.</p>
+          </div>
+          <div class="card" style="border-left: 4px solid var(--green);">
+            <span class="pill pill-green">Saved Pseudonymously</span>
+            <h3>Stage Metrics &amp; Skill Tags</h3>
+            <p>Hashed <span class="code-tag">install_id</span> + problem slug, hints/gap counts, 0–5 score, and pattern/skill tags.</p>
+          </div>
+          <div class="card" style="border-left: 4px solid var(--accent);">
+            <span class="pill">Opt-In · 30-Day TTL</span>
+            <h3>Sanitized Text Transcripts</h3>
+            <p>Stored only if the student toggles <strong>Save Transcripts ON</strong>, auto-purged after 30 days, with 1-click <span class="code-tag">DELETE /api/user/data</span>.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Zero mandatory OAuth · Pseudonymous by default</span>
+        <span>Slide 3 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: SYSTEM ARCHITECTURE DIAGRAM -->
+    <section class="slide dark">
+      <div>
+        <div class="eyebrow">3 · System Architecture</div>
+        <h2>End-to-End Architecture: Extension → API → SQLite Vault</h2>
+        <p class="subtitle">Single-container Next.js + SQLite (Drizzle ORM) on AWS Lightsail—zero extra managed DB cost and sub-millisecond reads.</p>
+      </div>
+
+      <div class="svg-wrap" style="margin-top: 16px;">
+        <svg viewBox="0 0 980 310" width="100%" xmlns="http://www.w3.org/2000/svg" style="min-width: 680px; display: block;">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9531E" />
+            </marker>
+            <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#B6B1A7" />
+            </marker>
+          </defs>
+
+          <!-- Client Box -->
+          <rect x="16" y="24" width="240" height="260" rx="14" fill="#181816" stroke="#33322E" stroke-width="1.5" />
+          <text x="34" y="52" fill="#D9531E" font-size="12" font-weight="700">CHROME MV3 EXTENSION</text>
+          <rect x="34" y="68" width="204" height="54" rx="8" fill="#232320" stroke="#33322E" />
+          <text x="46" y="90" fill="#F5F2EB" font-size="13" font-weight="700">Shadow-DOM Panel</text>
+          <text x="46" y="109" fill="#B6B1A7" font-size="11">Voice + My Mirror Drawer</text>
+
+          <rect x="34" y="136" width="204" height="54" rx="8" fill="#232320" stroke="#33322E" />
+          <text x="46" y="158" fill="#F5F2EB" font-size="13" font-weight="700">background.ts (Port)</text>
+          <text x="46" y="177" fill="#B6B1A7" font-size="11">Streamed TTS + X-Nischay-Install</text>
+
+          <rect x="34" y="204" width="204" height="54" rx="8" fill="#232320" stroke="#33322E" />
+          <text x="46" y="226" fill="#F5F2EB" font-size="13" font-weight="700">main-world.js</text>
+          <text x="46" y="245" fill="#B6B1A7" font-size="11">Monaco Pseudocode Injection</text>
+
+          <!-- API Box -->
+          <rect x="320" y="24" width="300" height="260" rx="14" fill="#181816" stroke="#D9531E" stroke-width="1.5" />
+          <text x="338" y="52" fill="#D9531E" font-size="12" font-weight="700">NEXT.JS API (LIGHTSAIL)</text>
+
+          <rect x="338" y="68" width="264" height="46" rx="8" fill="#232320" stroke="#33322E" />
+          <text x="350" y="88" fill="#F5F2EB" font-size="12.5" font-weight="700">/api/coach · /api/transcribe</text>
+          <text x="350" y="104" fill="#B6B1A7" font-size="11">Quota check + Socratic gate() + Tagging</text>
+
+          <rect x="338" y="126" width="264" height="46" rx="8" fill="#232320" stroke="#33322E" />
+          <text x="350" y="146" fill="#F5F2EB" font-size="12.5" font-weight="700">/api/attempts (POST / PATCH)</text>
+          <text x="350" y="162" fill="#B6B1A7" font-size="11">Stage funnel + Points &amp; EMA update</text>
+
+          <rect x="338" y="184" width="264" height="46" rx="8" fill="#232320" stroke="#33322E" />
+          <text x="350" y="204" fill="#F5F2EB" font-size="12.5" font-weight="700">/api/mirror · /api/user/data</text>
+          <text x="350" y="220" fill="#B6B1A7" font-size="11">Strong/Weak summary + 1-click Delete</text>
+
+          <rect x="338" y="240" width="264" height="30" rx="6" fill="#2C2B27" />
+          <text x="350" y="259" fill="#B6B1A7" font-size="11">Sarvam saaras:v4 / bulbul:v4 · Gemini Flash</text>
+
+          <!-- DB Box -->
+          <rect x="684" y="24" width="280" height="260" rx="14" fill="#181816" stroke="#1F7A4C" stroke-width="1.5" />
+          <text x="702" y="52" fill="#4ADE80" font-size="12" font-weight="700">SQLITE + DRIZZLE (/data/nischay.db)</text>
+
+          <rect x="702" y="68" width="244" height="36" rx="6" fill="#232320" stroke="#33322E" />
+          <text x="714" y="90" fill="#F5F2EB" font-size="12" font-weight="600">users (install_id_hash, opt_in)</text>
+
+          <rect x="702" y="112" width="244" height="36" rx="6" fill="#232320" stroke="#33322E" />
+          <text x="714" y="134" fill="#F5F2EB" font-size="12" font-weight="600">problem_attempts + attempt_tags</text>
+
+          <rect x="702" y="156" width="244" height="36" rx="6" fill="#232320" stroke="#33322E" />
+          <text x="714" y="178" fill="#F5F2EB" font-size="12" font-weight="600">user_skill_points (0–100 EMA)</text>
+
+          <rect x="702" y="200" width="244" height="36" rx="6" fill="#232320" stroke="#33322E" />
+          <text x="714" y="222" fill="#F5F2EB" font-size="12" font-weight="600">transcripts (Opt-in · 30d TTL)</text>
+
+          <rect x="702" y="244" width="244" height="28" rx="6" fill="#232320" stroke="#33322E" />
+          <text x="714" y="262" fill="#B6B1A7" font-size="11.5">daily_quotas (install + IP cap)</text>
+
+          <!-- Arrows -->
+          <line x1="256" y1="95" x2="316" y2="95" stroke="#D9531E" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="256" y1="155" x2="316" y2="155" stroke="#D9531E" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="256" y1="208" x2="316" y2="208" stroke="#B6B1A7" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+          <line x1="620" y1="145" x2="680" y2="145" stroke="#D9531E" stroke-width="2" marker-end="url(#arrow)" />
+          <line x1="620" y1="205" x2="680" y2="205" stroke="#B6B1A7" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+        </svg>
+      </div>
+
+      <div class="slide-footer">
+        <span>Persistent Docker Volume (/data) · Zero external DB latency</span>
+        <span>Slide 4 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: DUAL-AXIS TAGGING FLOW -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">4 · Internal Tagging Pipeline</div>
+        <h2>Zero-Extra-Call Dual-Axis Tagging</h2>
+        <p class="subtitle">We piggyback 1–3 tags onto Gemini's existing <span class="code-tag">understand</span> and <span class="code-tag">score</span> JSON responses—zero extra LLM round-trips.</p>
+      </div>
+
+      <div class="svg-wrap" style="margin-top: 16px;">
+        <svg viewBox="0 0 960 220" width="100%" xmlns="http://www.w3.org/2000/svg" style="min-width: 660px; display: block;">
+          <defs>
+            <marker id="arr2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#D9531E" />
+            </marker>
+          </defs>
+
+          <!-- Node 1 -->
+          <rect x="12" y="45" width="210" height="130" rx="12" fill="#F5F2EB" stroke="#DCD6CA" stroke-width="1.5" />
+          <text x="28" y="72" fill="#D9531E" font-size="11" font-weight="700">1. COACHING SESSION</text>
+          <text x="28" y="96" fill="#181816" font-size="13" font-weight="700">Problem + Student Turns</text>
+          <text x="28" y="118" fill="#5C5952" font-size="11.5">• Gap Qs &amp; Hints used</text>
+          <text x="28" y="137" fill="#5C5952" font-size="11.5">• Questions student asked</text>
+          <text x="28" y="156" fill="#5C5952" font-size="11.5">• 0–5 English Score</text>
+
+          <line x1="222" y1="110" x2="262" y2="110" stroke="#D9531E" stroke-width="2" marker-end="url(#arr2)" />
+
+          <!-- Node 2 -->
+          <rect x="268" y="30" width="230" height="160" rx="12" fill="#181816" />
+          <text x="286" y="58" fill="#D9531E" font-size="11" font-weight="700">2. GEMINI STRUCTURED JSON</text>
+          <text x="286" y="82" fill="#F5F2EB" font-size="13" font-weight="700">Piggybacked Tag Fields</text>
+          <rect x="286" y="96" width="194" height="36" rx="6" fill="#232320" />
+          <text x="296" y="118" fill="#F5F2EB" font-size="11.5" font-family="monospace">pattern_tags: ["sliding_window"]</text>
+          <rect x="286" y="140" width="194" height="36" rx="6" fill="#232320" />
+          <text x="296" y="162" fill="#F5F2EB" font-size="11.5" font-family="monospace">question_tags: ["edge_case_miss"]</text>
+
+          <line x1="498" y1="80" x2="548" y2="62" stroke="#D9531E" stroke-width="2" marker-end="url(#arr2)" />
+          <line x1="498" y1="140" x2="548" y2="158" stroke="#D9531E" stroke-width="2" marker-end="url(#arr2)" />
+
+          <!-- Axis 1 -->
+          <rect x="554" y="16" width="390" height="86" rx="12" fill="#FBE9E1" stroke="#D9531E" stroke-width="1" />
+          <text x="572" y="40" fill="#D9531E" font-size="11" font-weight="700">AXIS A · DSA PATTERN TAGS (WHAT)</text>
+          <text x="572" y="62" fill="#181816" font-size="12.5" font-weight="600">hash_map · two_pointers · sliding_window · binary_search</text>
+          <text x="572" y="82" fill="#5C5952" font-size="11.5">trees · graphs · dynamic_programming · recursion · greedy</text>
+
+          <!-- Axis 2 -->
+          <rect x="554" y="118" width="390" height="86" rx="12" fill="#E5F4EC" stroke="#1F7A4C" stroke-width="1" />
+          <text x="572" y="142" fill="#1F7A4C" font-size="11" font-weight="700">AXIS B · INTERVIEW &amp; QUESTION TAGS (WHY)</text>
+          <text x="572" y="164" fill="#181816" font-size="12.5" font-weight="600">comprehension_gap · edge_case_miss · complexity_doubt</text>
+          <text x="572" y="184" fill="#5C5952" font-size="11.5">english_phrasing · clean_explanation · logic_jump</text>
+        </svg>
+      </div>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <div class="card">
+          <h3>Normalized &amp; Bounded</h3>
+          <p>Tags are normalized to lowercase <span class="code-tag">snake_case</span> (max 32 chars, max 3 per axis) so unexpected LLM strings never pollute the mirror.</p>
+        </div>
+        <div class="card">
+          <h3>Tracks Student Questions Too</h3>
+          <p>When a student asks <em>"I didn't understand the prompt"</em> or <em>"Why O(n)?"</em>, Nischay logs it under Axis B to diagnose root causes.</p>
+        </div>
+      </div>
+
+      <div class="slide-footer">
+        <span>Zero added latency · Uses existing Gemini coaching calls</span>
+        <span>Slide 5 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: POINTS & EMA ENGINE -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">5 · Points &amp; Mastery Engine</div>
+        <h2>How Session Signals Become Strong &amp; Weak Points</h2>
+        <p class="subtitle">Combines English delivery quality with how much scaffolding (hints, gap questions, clarifications) the student needed.</p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 18px;">
+        <div class="card card-accent">
+          <span class="pill">Step 1 · Session Points</span>
+          <h3>0–100 Base Minus Help</h3>
+          <p style="margin-bottom: 8px;"><span class="code-tag">Base = final_score × 20</span></p>
+          <p>• <span class="code-tag">-10</span> per Hint used</p>
+          <p>• <span class="code-tag">-5</span> per Gap Question</p>
+          <p>• <span class="code-tag">-5</span> per Student Doubt Q</p>
+          <p style="margin-top: 8px;">Clamped to <strong>[10, 100]</strong> on completion.</p>
+        </div>
+
+        <div class="card card-accent">
+          <span class="pill">Step 2 · Rolling EMA</span>
+          <h3>Recent Progress Weighs More</h3>
+          <p style="margin-bottom: 10px;">Each tag in <span class="code-tag">user_skill_points</span> updates via Exponential Moving Average:</p>
+          <p><span class="code-tag">new = 0.4 × session + 0.6 × prev</span></p>
+          <p style="margin-top: 10px;">Old mistakes fade naturally as the student improves.</p>
+        </div>
+
+        <div class="card card-accent">
+          <span class="pill">Step 3 · Classification</span>
+          <h3>Strong vs. Needs Focus</h3>
+          <p>• <strong>Strong Point:</strong> <span class="code-tag">≥ 75 pts</span> (min 2 attempts)</p>
+          <p>• <strong>Developing:</strong> <span class="code-tag">55 – 74 pts</span></p>
+          <p>• <strong>Needs Focus:</strong> <span class="code-tag">&lt; 55 pts</span></p>
+          <p style="margin-top: 8px;">Cold-start guard prevents 1 bad problem from locking a permanent weak label.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px; background: var(--bg-sand);">
+        <p style="font-size: 13.5px; color: var(--ink);">
+          <strong>Example:</strong> Student solves a <em>Sliding Window</em> problem, scores <strong>4/5</strong> (80 base), uses <strong>1 hint</strong> (-10) and asks <strong>2 gap/clarification questions</strong> (-10) → <strong>60 Session Points</strong>. Previous mastery was 30 → <span class="code-tag">0.4(60) + 0.6(30) = 42 pts</span> (still <em>Needs Focus</em>, trending up).
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Idempotent updates keyed by attempt_id</span>
+        <span>Slide 6 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: MY MIRROR UI MOCKUP -->
+    <section class="slide">
+      <div>
+        <div class="eyebrow">6 · User Experience</div>
+        <h2>What the Student Sees: Private "My Mirror" View</h2>
+        <p class="subtitle">Lives inside the Chrome extension drawer and web app—giving instant clarity on what to practice next.</p>
+      </div>
+
+      <div class="grid-2" style="margin-top: 18px;">
+        <div class="card">
+          <span class="pill pill-green">Strong Points (≥ 75 pts)</span>
+          <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 12px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                <strong>Hash Map &amp; Arrays</strong>
+                <span style="color: var(--green); font-weight: 700;">86 / 100 · 6 problems</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 86%; background: var(--green);"></div></div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                <strong>Clean Logic Flow</strong>
+                <span style="color: var(--green); font-weight: 700;">81 / 100 · 8 problems</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 81%; background: var(--green);"></div></div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                <strong>Two Pointers</strong>
+                <span style="color: var(--green); font-weight: 700;">77 / 100 · 4 problems</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 77%; background: var(--green);"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <span class="pill pill-amber">Needs Focus (&lt; 55 pts)</span>
+          <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 12px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                <strong>Sliding Window</strong>
+                <span style="color: var(--accent); font-weight: 700;">42 / 100 · 3 problems</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 42%; background: var(--accent);"></div></div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                <strong>Edge Cases &amp; Empty Inputs</strong>
+                <span style="color: var(--accent); font-weight: 700;">46 / 100 · 5 problems</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 46%; background: var(--accent);"></div></div>
+            </div>
+            <div>
+              <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                <strong>Time Complexity Articulation</strong>
+                <span style="color: var(--accent); font-weight: 700;">51 / 100 · 4 problems</span>
+              </div>
+              <div class="bar-bg"><div class="bar-fill" style="width: 51%; background: var(--accent);"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 16px; border-left: 4px solid var(--accent);">
+        <h3>Recommended Next Action</h3>
+        <p>"Try <strong>2 Medium Sliding Window</strong> problems today, and state your <strong>empty-input edge case + O(n) complexity</strong> before confirming your pseudocode."</p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Includes "Save Transcripts (30d)" toggle &amp; "Delete My Data" button</span>
+        <span>Slide 7 / 8</span>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: CHROME WEB STORE & NEXT STEPS -->
+    <section class="slide dark">
+      <div>
+        <div class="eyebrow">7 · Launch Roadmap</div>
+        <h2>Chrome Web Store Launch &amp; Next Steps</h2>
+        <p class="subtitle">Removing Developer Mode friction while protecting API unit economics and user privacy.</p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 22px;">
+        <div class="card">
+          <span class="pill">1 · Zero-Friction Free Tier</span>
+          <h3>No Access Code Required</h3>
+          <p>New Chrome Web Store installs get <strong>2–3 free Sarvam voice problems/day</strong> (with browser speech fallback) plus an optional Campus Access Code.</p>
+        </div>
+        <div class="card">
+          <span class="pill">2 · Streamed Extension TTS</span>
+          <h3>Match Web Demo Latency</h3>
+          <p>Upgrade <span class="code-tag">background.ts</span> &amp; <span class="code-tag">content.ts</span> to stream TTS audio chunks over a port instead of waiting for whole base64 blobs.</p>
+        </div>
+        <div class="card">
+          <span class="pill">3 · Store Compliance</span>
+          <h3>Privacy Policy &amp; Listing</h3>
+          <p>Publish <span class="code-tag">/privacy</span>, enforce <span class="code-tag">daily_quotas</span> per install + IP, and submit CWS screenshots with single-purpose permission notes.</p>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 22px; border-left: 4px solid var(--accent);">
+        <p style="font-size: 14px; color: var(--ink-light);">
+          <strong>Ready for Implementation Later:</strong> Full technical spec saved at <span class="code-tag">docs/superpowers/specs/2026-12-12-persistence-gamification-cws-design.md</span> and 5-task TDD plan at <span class="code-tag">docs/superpowers/plans/2026-12-12-persistence-gamification-cws.md</span>.
+        </p>
+      </div>
+
+      <div class="slide-footer">
+        <span>Nischay v2 · Private Self-Mirror &amp; Chrome Web Store</span>
+        <span>Slide 8 / 8</span>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- Floating Navigation Bar -->
+  <div class="viewer-bar">
+    <button id="prevBtn" onclick="go(-1)">← Prev</button>
+    <span id="counter">1 / 8</span>
+    <button id="nextBtn" onclick="go(1)">Next →</button>
+    <button onclick="window.print()" title="Export to PDF">Print / PDF</button>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      document.getElementById('counter').textContent = `${current + 1} / ${slides.length}`;
+      document.getElementById('prevBtn').disabled = current === 0;
+      document.getElementById('nextBtn').disabled = current === slides.length - 1;
+    }
+
+    function go(delta) {
+      const next = current + delta;
+      if (next >= 0 && next < slides.length) {
+        current = next;
+        render();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    });
+
+    render();
+  </script>
+</body>
+</html>
