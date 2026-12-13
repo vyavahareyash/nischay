@@ -160,3 +160,25 @@ Return JSON:
 - approaches: 2-3 objects, each with { name, intuition, timeComplexity, spaceComplexity, tradeoff }.`;
   },
 };
+
+const MAX_EDITOR_HINT_CHARS = 160;
+
+/** Strips markdown fences, newlines, leading comment prefixes, and `Hint:` labels, capping at 160 chars. */
+export function sanitizeEditorHint(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  let cleaned = raw
+    .replace(/```[a-zA-Z0-9_+-]*(?=\s*[\r\n])/g, "")
+    .replace(/```/g, "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\/\/|#+|--)+\s*/, "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
+  for (;;) {
+    const next = cleaned.replace(/^(?:(?:\/\/|#+|--)+\s*|hint\s*:\s*)/i, "").trim();
+    if (next === cleaned) break;
+    cleaned = next;
+  }
+  return cleaned.slice(0, MAX_EDITOR_HINT_CHARS).trim();
+}

@@ -123,6 +123,10 @@ test("sanitizeEditorHint strips fences, newlines, leading comment prefixes, and 
   expect(sanitizeEditorHint("```ts\n// Avoid mutating input\n```")).toBe("Avoid mutating input");
   expect(sanitizeEditorHint("-- Verify base case\r\n-- before recursing")).toBe("Verify base case before recursing");
   expect(sanitizeEditorHint("```inline```")).toBe("inline");
+  expect(sanitizeEditorHint("Hint: Check bounds")).toBe("Check bounds");
+  expect(sanitizeEditorHint("# Hint: Check bounds")).toBe("Check bounds");
+  expect(sanitizeEditorHint("// hint: // Check bounds")).toBe("Check bounds");
+  expect(sanitizeEditorHint("```python\n# Hint: Check loop bounds\n```")).toBe("Check loop bounds");
 
   const long = "// " + "a".repeat(220);
   const out = sanitizeEditorHint(long);

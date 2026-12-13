@@ -116,12 +116,7 @@ function sanitizeUnderstood(raw: unknown): Understanding | null | undefined {
   return out;
 }
 
-type SessionUpdate = Omit<SessionDoc, "installId" | "problemKey" | "createdAt"> & {
-  codeTurns?: string[];
-  acceptedPrompted?: boolean;
-};
-
-function parsePutBody(body: unknown): { problemKey: string; update: SessionUpdate } | null {
+function parsePutBody(body: unknown): { problemKey: string; update: Omit<SessionDoc, "installId" | "problemKey" | "createdAt"> } | null {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
   const rawKey = typeof b.problemKey === "string" ? b.problemKey.trim() : "";
@@ -215,7 +210,7 @@ export async function PUT(req: NextRequest) {
     const { problemKey, update } = parsed;
     await col.updateOne(
       { installId, problemKey },
-      { $set: update as Partial<SessionDoc>, $setOnInsert: { installId, problemKey, createdAt: update.updatedAt } },
+      { $set: update, $setOnInsert: { installId, problemKey, createdAt: update.updatedAt } },
       { upsert: true },
     );
     return Response.json({ ok: true, persisted: true });

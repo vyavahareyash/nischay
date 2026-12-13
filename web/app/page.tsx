@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
+import { sanitizeEditorHint } from "@/lib/helperPrompts";
 import { problem } from "@/lib/problem";
 import { LANGUAGES, type Language, type Script } from "@/lib/languages";
 import { actionsOf, bindSpaceKey, createSession, fetchApi, initialState, micLabel, stageOf, type Session } from "@/lib/session";
@@ -30,20 +31,6 @@ const Typing = ({ who, mark }: { who: "you" | "nischay"; mark: string }) => (
     </span>
   </div>
 );
-
-const sanitizeHint = (hint: string) =>
-  hint
-    .replace(/```[a-zA-Z0-9_+-]*(?=\s*[\r\n])/g, "")
-    .replace(/```/g, "")
-    .replace(/[\r\n]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .replace(/^(?:(?:\/\/+|--+|#+)\s*)+/, "")
-    .replace(/^hint\s*:\s*/i, "")
-    .replace(/^(?:(?:\/\/+|--+|#+)\s*)+/, "")
-    .trim()
-    .slice(0, 160)
-    .trim();
 
 export default function Home() {
   const [s, setS] = useState(initialState);
@@ -78,7 +65,7 @@ export default function Home() {
       },
       readCodeContext: async () => ({ code: codeRef.current, error: demoErrorRef.current }),
       insertCodeHint: (hint, targetLine) => {
-        const clean = sanitizeHint(hint);
+        const clean = sanitizeEditorHint(hint);
         if (!clean) return;
         const lines = codeRef.current.split("\n");
         const n = targetLine == null ? NaN : Number(targetLine);
@@ -281,13 +268,12 @@ export default function Home() {
                   ))}
                 </ul>
               )}
-              {c.extra ? (
+              {c.speakable && (c.say ?? c.text).trim() && listen(c.say ?? c.text, c.english)}
+              {c.extra && (
                 <>
                   <p>{c.extra.text}</p>
                   {listen(c.extra.text, true)}
                 </>
-              ) : (
-                c.speakable && (c.say ?? c.text).trim() && listen(c.say ?? c.text, c.english)
               )}
             </div>
           ))}

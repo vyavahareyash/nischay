@@ -1649,6 +1649,8 @@ test("micLabel: listening, then speaking (Hands-free: tap to interrupt), then th
   expect(micLabel({ ...s, handsFree: true, speaking: true, busy: true })).toBe("Tap to interrupt");
   expect(micLabel({ ...s, busy: true })).toBe(s.ui.thinking);
   expect(micLabel({ ...s, handsFree: true })).toBe(s.ui.tap);
+  expect(micLabel({ ...s, phase: "code", handsFree: true })).toBe(s.ui.hold);
+  expect(micLabel({ ...s, phase: "code", handsFree: true, speaking: true, busy: true })).toBe("Tap to interrupt");
   expect(micLabel(s)).toBe(s.ui.hold);
 });
 
@@ -2505,4 +2507,174 @@ test("web demo code phase: demo error box feeds code_hint, inserts comment in Mo
 
   const altReq = sent.find((b) => b.step === "alternatives");
   expect(altReq.code).toContain("# Hint: Verify complement index differs from current index");
+});
+
+test("code phase: Tap to interrupt via mic click and Space interrupts early streaming TTS and silences remaining sentences", async ({ page }) => {
+  await fakeMic(page);
+  const spoken = await recordSpeaks(page, 3000);
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+    localStorage.setItem("nischay.handsFree", "true");
+    const real = window.fetch;
+    let hintCount = 0;
+    window.fetch = (input, init) => {
+      if (String(input).endsWith("/api/coach") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        if (body.step === "code_hint") {
+          hintCount++;
+          const n = hintCount;
+          const enc = new TextEncoder();
+          const lines = [
+            { speak: `Hint ${n} first sentence.` },
+            { speak: `Hint ${n} second sentence.` },
+            {
+              message: `Hint ${n} first sentence. Hint ${n} second sentence. Hint ${n} final detail.`,
+              editorHint: `Hint: Check bounds ${n}`,
+              targetLine: 1,
+            },
+          ];
+          const stream = new ReadableStream({
+            async start(c) {
+              for (const [i, line] of lines.entries()) {
+                if (i) await new Promise((r) => ((window as unknown as { __releaseCodeStream: () => void }).__releaseCodeStream = () => r(null)));
+                c.enqueue(enc.encode(JSON.stringify(line) + "\n"));
+              }
+              c.close();
+            },
+          });
+          return Promise.resolve(new Response(stream, { headers: { "Content-Type": "application/x-ndjson" } }));
+        }
+      }
+      return real(input, init);
+    };
+  });
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [
+                {
+                  who: "nischay",
+                  text: "Main card text.",
+                  speakable: true,
+                  extra: { text: "Extra English text.", english: true },
+                },
+              ],
+              phase: "code",
+              language: "english",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) =>
+    route.request().method() === "GET" ? route.fulfill({ json: { keySet: true } }) : route.continue(),
+  );
+
+  await page.goto("/");
+  await expect(page.locator(".mic")).toHaveText(/Hold to speak/);
+  const dualCard = page.locator(".card.nischay", { hasText: "Main card text." });
+  await expect(dualCard.getByRole("button", { name: "Listen" })).toHaveCount(2);
+
+  const release = () => page.evaluate(() => (window as unknown as { __releaseCodeStream: () => void }).__releaseCodeStream());
+
+  // 1) Click .mic to interrupt early streaming TTS
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(1);
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await expect(page.locator(".mic")).toContainText("Tap to interrupt");
+  await page.locator(".mic").click();
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await release();
+  await release();
+  await expect(page.getByText("Hint 1 first sentence. Hint 1 second sentence. Hint 1 final detail.")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(spoken.map((s) => s.text)).toEqual(["Hint 1 first sentence."]);
+
+  // 2) Press Space to interrupt early streaming TTS
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  await expect.poll(() => spoken.length, { timeout: 5000 }).toBe(2);
+  await expect(page.locator(".mic.speaking")).toBeVisible();
+  await page.keyboard.down("Space");
+  await page.keyboard.up("Space");
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await expect(page.locator(".mic.on")).toHaveCount(0);
+
+  await release();
+  await release();
+  await expect(page.getByText("Hint 2 first sentence. Hint 2 second sentence. Hint 2 final detail.")).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(spoken.map((s) => s.text)).toEqual(["Hint 1 first sentence.", "Hint 2 first sentence."]);
+});
+
+test("code phase hear(): native-script alternative-approach phrases route to alternatives", async ({ page }) => {
+  await fakeMic(page);
+  const steps: Array<{ step: string; heard?: string; question?: string }> = [];
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [{ who: "nischay", text: "hi" }],
+              phase: "code",
+              language: "hinglish",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    steps.push({ step: body.step, heard: body.heard, question: body.question });
+    return route.fulfill({
+      json: body.step === "alternatives" ? { message: "Alt", approaches: [] } : { message: "Hint" },
+    });
+  });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: uiFor("hinglish", "native").otherApproaches })).toBeVisible();
+
+  const phrases = [
+    "दूसरे approaches बताओ",
+    "दूसरा तरीका बताओ",
+    "नया approach है क्या",
+    "कोई और तरीका?",
+    "और कोई approach",
+    "इतर approaches",
+    "மற்ற approach",
+    "இன்னொரு way",
+    "వేరే approach",
+    "ఇతర ways",
+    "ಬೇರೆ approach",
+    "ಇನ್ನೊಂದು way",
+    "অন্য approach",
+    "আরেকটা way",
+  ];
+  for (const [i, phrase] of phrases.entries()) {
+    await speak(page, phrase);
+    await expect.poll(() => steps.length).toBe(i + 1);
+  }
+  expect(steps.map((s) => s.step)).toEqual(phrases.map(() => "alternatives"));
+
+  // A normal coding question in native script still routes to code_hint
+  await speak(page, "दूसरी लाइन में error क्यों आ रहा है?");
+  await expect.poll(() => steps.length).toBe(phrases.length + 1);
+  expect(steps.at(-1)?.step).toBe("code_hint");
 });

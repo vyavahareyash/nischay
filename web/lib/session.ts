@@ -88,7 +88,7 @@ export const actionsOf = (s: State): Action[] =>
               ]
             : [];
 export const micLabel = (s: State) =>
-  s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
+  s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree && s.phase !== "code" ? s.ui.tap : s.ui.hold;
 
 export type SessionResult = { ok: boolean; status: number; session?: SavedSession | null };
 
@@ -803,7 +803,11 @@ export function createSession(host: Host) {
       return understand(text);
     }
     if (state.phase === "code") {
-      if (/\b(?:other|another|different|alternative|any\s+other|dusra|doosra|naya|aur\s+koi|koi\s+aur)\s+(?:approach|approaches|way|ways|method|methods)\b|\balternatives?\b/i.test(text)) {
+      if (
+        /(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
+          text,
+        )
+      ) {
         return runAlternatives(text);
       }
       return runCodeHint(text);
@@ -1167,6 +1171,11 @@ export function createSession(host: Host) {
     micDown: () => {
       unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
       if (state.phase === "code") {
+        if (state.speaking) {
+          silenced = state.busy && early.length > 0;
+          hush();
+          if (state.busy) return;
+        }
         if (mic || state.busy) return;
         hush();
         return record(false);

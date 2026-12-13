@@ -1660,6 +1660,20 @@ test("readerFor('leetcode.com', doc).status() handles Run vs Submit Accepted and
     `),
   ).toEqual({ accepted: true, error: "" });
 
+  // Hidden stale submission-result or console-result earlier in DOM must NOT shadow later visible results
+  expect(
+    await getStatus(`
+      <div style="display: none"><div data-e2e-locator="submission-result">Wrong Answer</div></div>
+      <div data-e2e-locator="submission-result">Accepted\nRuntime: 4 ms</div>
+    `),
+  ).toEqual({ accepted: true, error: "" });
+  expect(
+    await getStatus(`
+      <div style="display: none"><div data-e2e-locator="console-result">Accepted</div></div>
+      <div data-e2e-locator="console-result">Compile Error\nLine 2</div>
+    `),
+  ).toEqual({ accepted: false, error: "Compile Error\nLine 2" });
+
   // Non-LeetCode sites expose status() safely
   expect(await getStatus(`<div class="problem-statement">Find sum.</div>`, "hackerrank.com")).toEqual({
     accepted: false,
@@ -1857,6 +1871,88 @@ test("extension code phase: shows codeHintFailed error card when editor is missi
     await panel.getByRole("button", { name: ui.askHint }).click();
     await expect(panel.locator(".card.nischay", { hasText: "Check complement before inserting." })).toBeVisible();
     await expect(panel.locator(".card.error", { hasText: ui.codeHintFailed })).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension code phase: editor keystroke mutations ignore outcome scans and card renders both speakable & extra Listen buttons", async () => {
+  const ctx = await launch();
+  try {
+    const ui = uiFor("english", "native");
+    let altCalls = 0;
+
+    const HTML = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums.</div>
+<div class="monaco-editor"><div class="view-lines"></div></div>
+<div class="CodeMirror-code"></div>
+<div class="ace_content"></div>
+<div class="cm-content"></div>
+<div data-e2e-locator="submission-result">Accepted</div>`;
+
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: HTML }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const pathname = new URL(req.url()).pathname;
+      if (pathname === "/api/session") {
+        return r.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [
+                {
+                  who: "nischay",
+                  text: "Main speakable text.",
+                  speakable: true,
+                  extra: { text: "Extra English section.", english: true },
+                },
+              ],
+              phase: "code",
+              language: "english",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        });
+      }
+      if (pathname === "/api/coach") {
+        const body = req.postDataJSON();
+        if (body.step === "alternatives") altCalls++;
+        return r.fulfill({ json: { message: "Alt", approaches: [] } });
+      }
+      return r.fulfill({ json: {} });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+
+    const dualCard = panel.locator(".card.nischay", { hasText: "Main speakable text." });
+    await expect(dualCard).toBeVisible();
+    await expect(dualCard.getByRole("button", { name: ui.listen })).toHaveCount(2);
+
+    // Mutate inside editor nodes while submission-result is already Accepted: must NOT trigger site.status() / alternatives
+    await page.evaluate(() => {
+      for (const sel of [".view-lines", ".CodeMirror-code", ".ace_content", ".cm-content"]) {
+        const line = document.createElement("div");
+        line.textContent = "x = 1";
+        document.querySelector(sel)!.append(line);
+      }
+    });
+    await page.waitForTimeout(350);
+    expect(altCalls).toBe(0);
+
+    // Mutating outside editor nodes triggers outcome scan -> alternatives fires once
+    await page.evaluate(() => {
+      const badge = document.createElement("span");
+      badge.textContent = "Updated";
+      document.body.append(badge);
+    });
+    await expect.poll(() => altCalls, { timeout: 3000 }).toBe(1);
   } finally {
     await ctx.close();
   }

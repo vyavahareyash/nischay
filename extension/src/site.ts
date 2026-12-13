@@ -116,11 +116,18 @@ function collectAlertErrors(doc: Document, into: string[]) {
   }
 }
 
+const visibleLocatorText = (doc: Document, selector: string) =>
+  cleanText(
+    [...doc.querySelectorAll(selector)]
+      .filter((el) => !isHiddenEl(el, doc))
+      .map((el) => cleanText(el.textContent))
+      .filter(Boolean)
+      .join("\n"),
+  );
+
 function leetcodeStatus(doc: Document): { error: string; accepted: boolean } {
-  const subEl = doc.querySelector('[data-e2e-locator="submission-result"]');
-  const conEl = doc.querySelector('[data-e2e-locator="console-result"]');
-  const subText = subEl && !isHiddenEl(subEl, doc) ? cleanText(subEl.textContent) : "";
-  const conText = conEl && !isHiddenEl(conEl, doc) ? cleanText(conEl.textContent) : "";
+  const subText = visibleLocatorText(doc, '[data-e2e-locator="submission-result"]');
+  const conText = visibleLocatorText(doc, '[data-e2e-locator="console-result"]');
 
   const errorParts: string[] = [];
   if (subText && !isAcceptedText(subText) && isErrorText(subText)) errorParts.push(subText);

@@ -17,6 +17,8 @@ export type SessionDoc = {
   hintsGiven: number;
   attempts: number;
   understood: Understanding | null;
+  codeTurns?: string[];
+  acceptedPrompted?: boolean;
   createdAt: Date;
   updatedAt: Date;
 };

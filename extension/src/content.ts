@@ -279,8 +279,8 @@ function cardEl(c: Card, s: State) {
     }
     el.append(ul);
   }
+  if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));
   if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
-  else if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));
   return el;
 }
 
@@ -418,15 +418,15 @@ const scheduleOutcomeCheck = () => {
     if (site.status().accepted) void session.notifyCodeOutcome({ accepted: true });
   }, 200);
 };
+const MUTATION_IGNORE = "#nischay-root, .view-lines, .CodeMirror-code, .ace_content, .cm-content";
 const observer = new MutationObserver((mutations) => {
   checkProblem();
   const external = mutations.some((m) => {
     const el = m.target instanceof Element ? m.target : m.target.parentElement;
-    return !el?.closest("#nischay-root");
+    return !el?.closest(MUTATION_IGNORE);
   });
   if (session.state.phase === "code" && external) scheduleOutcomeCheck();
-  if (layout.mode === "dock" && !layout.closed && mutations.some((m) => !(m.target as Element)?.closest?.("#nischay-root, .view-lines, .CodeMirror-code, .ace_content")))
-    scheduleReclamp();
+  if (layout.mode === "dock" && !layout.closed && external) scheduleReclamp();
 });
 observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
 

@@ -579,7 +579,7 @@
     { label: s.ui.askHint, run: "askCodeHint" },
     { label: s.ui.otherApproaches, run: "askAlternatives" }
   ] : [];
-  var micLabel = (s) => s.listening ? s.ui.listening : s.speaking ? s.handsFree ? s.ui.interrupt : s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
+  var micLabel = (s) => s.listening ? s.ui.listening : s.speaking ? s.handsFree ? s.ui.interrupt : s.ui.speaking : s.busy ? s.ui.thinking : s.handsFree && s.phase !== "code" ? s.ui.tap : s.ui.hold;
   var freshState = (language, problem, handsFree = true, script = DEFAULT_SCRIPT) => ({
     cards: [greetingCard(uiFor(language, script), problem)],
     phase: "explain",
@@ -1085,7 +1085,9 @@
         return understand(text);
       }
       if (state.phase === "code") {
-        if (/\b(?:other|another|different|alternative|any\s+other|dusra|doosra|naya|aur\s+koi|koi\s+aur)\s+(?:approach|approaches|way|ways|method|methods)\b|\balternatives?\b/i.test(text)) {
+        if (/(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
+          text
+        )) {
           return runAlternatives(text);
         }
         return runCodeHint(text);
@@ -1406,6 +1408,11 @@
       micDown: () => {
         unlock();
         if (state.phase === "code") {
+          if (state.speaking) {
+            silenced = state.busy && early.length > 0;
+            hush();
+            if (state.busy) return;
+          }
           if (mic || state.busy) return;
           hush();
           return record(false);
@@ -1529,11 +1536,12 @@
       if (el.matches("pre") ? ERROR_SIGNAL.test(text) : isErrorText(text)) pushUnique(text);
     }
   }
+  var visibleLocatorText = (doc, selector) => cleanText(
+    [...doc.querySelectorAll(selector)].filter((el) => !isHiddenEl(el, doc)).map((el) => cleanText(el.textContent)).filter(Boolean).join("\n")
+  );
   function leetcodeStatus(doc) {
-    const subEl = doc.querySelector('[data-e2e-locator="submission-result"]');
-    const conEl = doc.querySelector('[data-e2e-locator="console-result"]');
-    const subText = subEl && !isHiddenEl(subEl, doc) ? cleanText(subEl.textContent) : "";
-    const conText = conEl && !isHiddenEl(conEl, doc) ? cleanText(conEl.textContent) : "";
+    const subText = visibleLocatorText(doc, '[data-e2e-locator="submission-result"]');
+    const conText = visibleLocatorText(doc, '[data-e2e-locator="console-result"]');
     const errorParts = [];
     if (subText && !isAcceptedText(subText) && isErrorText(subText)) errorParts.push(subText);
     if (conText && !isAcceptedText(conText) && isErrorText(conText) && !errorParts.some((e) => e.includes(conText))) {
@@ -1657,8 +1665,8 @@
         }
         el.append(ul);
       }
+      if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));
       if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
-      else if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));
       return el;
     }, listen = function(text, s, english) {
       const loading = s.voiceLoading === text;
@@ -2005,15 +2013,15 @@
         if (site.status().accepted) void session.notifyCodeOutcome({ accepted: true });
       }, 200);
     };
+    const MUTATION_IGNORE = "#nischay-root, .view-lines, .CodeMirror-code, .ace_content, .cm-content";
     const observer = new MutationObserver((mutations) => {
       checkProblem();
       const external = mutations.some((m) => {
         const el = m.target instanceof Element ? m.target : m.target.parentElement;
-        return !el?.closest("#nischay-root");
+        return !el?.closest(MUTATION_IGNORE);
       });
       if (session.state.phase === "code" && external) scheduleOutcomeCheck();
-      if (layout.mode === "dock" && !layout.closed && mutations.some((m) => !m.target?.closest?.("#nischay-root, .view-lines, .CodeMirror-code, .ace_content")))
-        scheduleReclamp();
+      if (layout.mode === "dock" && !layout.closed && external) scheduleReclamp();
     });
     observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
     const stop = () => session.micUp();

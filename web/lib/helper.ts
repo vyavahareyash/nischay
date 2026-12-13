@@ -12,11 +12,14 @@ import {
   isDomain,
   isInterviewComplexity,
   isProblemComplexity,
+  sanitizeEditorHint,
   type AlternativeApproach,
   type Domain,
   type InterviewComplexity,
   type ProblemComplexity,
 } from "./helperPrompts";
+
+export { sanitizeEditorHint };
 
 const MAX_CODE_CHARS = 12000;
 const MAX_ERROR_CHARS = 3000;
@@ -25,7 +28,6 @@ const MAX_QUESTION_CHARS = 1000;
 const MAX_APPROACH_CHARS = 4000;
 const MAX_PSEUDOCODE_ITEMS = 20;
 const MAX_PSEUDOCODE_ITEM_CHARS = 300;
-const MAX_EDITOR_HINT_CHARS = 160;
 const MAX_APPROACHES = 3;
 
 function readProblem(p: unknown): { title: string; statement: string } {
@@ -49,21 +51,6 @@ function parseContext(body: any): {
     problemComplexity: isProblemComplexity(body?.problemComplexity) ? body.problemComplexity : DEFAULT_PROBLEM_COMPLEXITY,
     interviewComplexity: isInterviewComplexity(body?.interviewComplexity) ? body.interviewComplexity : DEFAULT_INTERVIEW_COMPLEXITY,
   };
-}
-
-/** Strips markdown fences, newlines, and leading comment prefixes, capping at 160 chars. */
-export function sanitizeEditorHint(raw: unknown): string {
-  if (typeof raw !== "string") return "";
-  const cleaned = raw
-    .replace(/```[a-zA-Z0-9_+-]*\r?\n/g, "")
-    .replace(/```/g, "")
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^\s*(?:\/\/|#+|--)+\s*/, "").trim())
-    .filter(Boolean)
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-  return cleaned.slice(0, MAX_EDITOR_HINT_CHARS).trim();
 }
 
 function normalizeApproaches(raw: unknown): AlternativeApproach[] {
