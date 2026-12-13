@@ -21,6 +21,16 @@ Not word for word. This covers how to introduce the problem and the solution, an
 - "Nischay is a voice coach that sits inside LeetCode. You explain your approach in your own language mix, and it turns that into interview English you rehearse. It never writes your code."
 - Say there are two surfaces: the Chrome extension (main workflow) and the web app on Lightsail.
 
+## Intro transcript (0:00–0:50, about 130 words)
+
+> Picture a student in placement season. They've just solved Two Sum. The logic is clear in their head, but it's in Hinglish. Then the interviewer says, "Walk me through your approach." In English. And they freeze.
+>
+> We surveyed 55 students. 84% think through hard concepts in their mother tongue. Only 16% ever practise explaining out loud. So they clear the online test, and get rejected in the spoken round.
+>
+> That's why we built Nischay. A voice coach that sits right inside LeetCode. You explain your approach in the language you think in: Hinglish, Tamil, Marathi. Nischay asks about the gaps in your logic, turns your approach into interview English, and has you say it back until it lands. And it never writes your code.
+>
+> Let me show you.
+
 ## 0:50–3:10 · Live: extension on LeetCode Two Sum (main part)
 
 Show these 4 moments and skip the rest:
