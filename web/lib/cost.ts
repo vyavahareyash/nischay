@@ -1,5 +1,7 @@
 // What each provider call costs us in rupees (ADR 0013). Logged on the server only; never sent to the Student.
 // The one place prices live: update them together with CHECKED.
+import { recordSessionCost } from "./db";
+import { normalizeProblemKey } from "./problem";
 
 export const PRICES = {
   CHECKED: "2026-12-08",
@@ -38,11 +40,16 @@ export const llmCost = (u: { prompt_tokens?: number; completion_tokens?: number;
 export const sttCost = (seconds: number): Cost => ({ provider: "sarvam", units: seconds, inr: sttInr(seconds) });
 export const ttsCost = (chars: number): Cost => ({ provider: "sarvam", units: chars, inr: ttsInr(chars) });
 
-// One JSON line per call, totalled from the container logs (filter "cost", group by install).
-export function logCost(route: string, req: Request, cost: Cost | undefined) {
+// One JSON line per call, totalled from the container logs (filter "cost", group by install),
+// and atomically accumulated per session in MongoDB (`session_costs`) when MONGODB_URI is set.
+export function logCost(route: string, req: Request, cost: Cost | undefined, problemKey?: string) {
   if (!cost) return;
   try {
-    console.log(JSON.stringify({ cost: { route, ...cost, install: req.headers.get("x-nischay-install") } }));
+    const install = req.headers.get("x-nischay-install")?.trim().slice(0, 128) ?? "";
+    const rawKey = problemKey?.trim() || req.headers.get("x-nischay-problem")?.trim();
+    const key = rawKey ? normalizeProblemKey(rawKey) : "default";
+    console.log(JSON.stringify({ cost: { route, ...cost, install: install || null } }));
+    if (install) recordSessionCost(install, key, route, cost).catch(() => {});
   } catch {
     // a cost line must never break a reply
   }

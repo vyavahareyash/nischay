@@ -41,8 +41,18 @@ export default function Home() {
   const feed = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let installId = "";
+    try {
+      installId = localStorage.getItem("nischay.installId") || "";
+      if (!installId) {
+        installId = crypto.randomUUID();
+        localStorage.setItem("nischay.installId", installId);
+      }
+    } catch {
+      installId = crypto.randomUUID();
+    }
     const ses = createSession({
-      api: fetchApi("", { "X-Nischay-Install": crypto.randomUUID() }), // per page load, so the cost log groups a demo session (ADR 0013)
+      api: fetchApi("", { "X-Nischay-Install": installId }), // persisted per browser so reloads resume the session
       problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
       writePseudocode: (steps) =>
         setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
