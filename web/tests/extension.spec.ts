@@ -1226,7 +1226,31 @@ test("extension defers /api/session until Access Code is saved, propagates 401, 
   try {
     let savedSession: any = null;
     const sessionCalls: { method: string; code?: string }[] = [];
-    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: FAKE_LEETCODE }));
+    const statefulLeetCode = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums and an integer target, return indices of the two numbers.</div>
+<script>
+  window.__edits = [];
+  const KEY = "nischay.test.editor";
+  if (localStorage.getItem(KEY) === null) localStorage.setItem(KEY, "class Solution {};");
+  window.monaco = {
+    Range: class { constructor(...a) { this.a = a; } },
+    editor: { getEditors: () => [
+      {
+        getLayoutInfo: () => ({ height: 600 }),
+        getModel: () => ({
+          getLanguageId: () => "cpp",
+          getValue: () => localStorage.getItem(KEY) || "",
+        }),
+        pushUndoStop() {},
+        executeEdits(_, e) {
+          window.__edits.push(e[0].text);
+          localStorage.setItem(KEY, e[0].text + (localStorage.getItem(KEY) || ""));
+        },
+      },
+    ] },
+  };
+</script>`;
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: statefulLeetCode }));
     await ctx.route(`${API}/api/**`, (r) => {
       const req = r.request();
       const path = new URL(req.url()).pathname;
@@ -1270,18 +1294,33 @@ test("extension defers /api/session until Access Code is saved, propagates 401, 
     await expect.poll(() => savedSession?.phase).toBe("repeat");
     await expect.poll(() => page.evaluate(() => (window as any).__edits.length)).toBe(1);
 
-    // Reload restores cards without duplicate pseudocode
+    // Reload restores cards without duplicate pseudocode or error cards
     await page.reload();
     await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+    await page.waitForTimeout(200);
+    expect(await page.evaluate(() => (window as any).__edits.length)).toBe(0);
+    await expect(panel.locator(".card.error")).toHaveCount(0);
 
-    // 401 on DELETE (Start over) opens the Access Code gate
-    await page.evaluate(() => localStorage.setItem("nischay.test", "1"));
+    // 401 on DELETE (Start over) opens the Access Code gate and completing re-auth keeps reset state
+    let failDelete = true;
     await ctx.route(`${API}/api/session*`, (r) => {
-      if (r.request().method() === "DELETE") return r.fulfill({ status: 401, json: { error: "access code" } });
+      if (r.request().method() === "DELETE" && failDelete) return r.fulfill({ status: 401, json: { error: "access code" } });
+      if (r.request().method() === "DELETE") {
+        savedSession = null;
+        return r.fulfill({ json: { ok: true, persisted: true } });
+      }
       return r.fulfill({ json: { session: savedSession, persisted: true } });
     });
     await panel.getByRole("button", { name: "Start over" }).click();
     await expect(panel.getByLabel("Access Code")).toBeVisible();
+
+    failDelete = false;
+    await panel.getByLabel("Access Code").fill("good-code");
+    await panel.getByRole("button", { name: "Save" }).click();
+    await expect(panel.locator(".mic")).toBeVisible();
+    await page.waitForTimeout(200);
+    await expect(panel.getByText("Interview mein aise bolo")).toHaveCount(0);
+    expect(savedSession).toBeNull();
   } finally {
     await ctx.close();
   }

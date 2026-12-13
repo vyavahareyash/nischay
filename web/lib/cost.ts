@@ -1,6 +1,7 @@
 // What each provider call costs us in rupees (ADR 0013). Logged on the server only; never sent to the Student.
 // The one place prices live: update them together with CHECKED.
 import { recordSessionCost } from "./db";
+import { normalizeProblemKey } from "./problem";
 
 export const PRICES = {
   CHECKED: "2026-12-08",
@@ -45,7 +46,8 @@ export function logCost(route: string, req: Request, cost: Cost | undefined, pro
   if (!cost) return;
   try {
     const install = req.headers.get("x-nischay-install")?.trim().slice(0, 128) ?? "";
-    const key = problemKey?.trim().slice(0, 200) || req.headers.get("x-nischay-problem")?.trim().slice(0, 200) || "default";
+    const rawKey = problemKey?.trim() || req.headers.get("x-nischay-problem")?.trim();
+    const key = rawKey ? normalizeProblemKey(rawKey) : "default";
     console.log(JSON.stringify({ cost: { route, ...cost, install: install || null } }));
     if (install) recordSessionCost(install, key, route, cost).catch(() => {});
   } catch {

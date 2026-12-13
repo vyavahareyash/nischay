@@ -7,14 +7,18 @@ export const problem = {
   starter: "class Solution:\n    def twoSum(self, nums: list[int], target: int) -> list[int]:\n        pass\n",
 };
 
-export const problemKeyOf = (problem?: { title?: string; statement?: string } | null): string =>
-  problem?.title
+export const normalizeProblemKey = (raw?: string | null): string =>
+  raw
     ?.trim()
-    .toLowerCase()
     .normalize("NFKC")
-    .replace(/[^\p{L}\p{N}]+/gu, "-")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 200) || "default";
+    .slice(0, 200)
+    .replace(/-+$/g, "") || "default";
+
+export const problemKeyOf = (problem?: { title?: string; statement?: string } | null): string =>
+  normalizeProblemKey(problem?.title);
 
 // Terms students say that speech-to-text often mishears; used as Sarvam keyterms (≤ 50) and as a hint to Gemini.
 export const DSA_TERMS = [

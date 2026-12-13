@@ -95,7 +95,7 @@ export type Api = {
 export type Host = {
   api: Api;
   problem(): Problem | undefined; // undefined: the server's demo Problem
-  writePseudocode(steps: string[], title?: string): void;
+  writePseudocode(steps: string[], title?: string, fromHydrate?: boolean): void;
   onChange(state: State): void;
   autoHydrate?: boolean;
 };
@@ -339,7 +339,9 @@ export function createSession(host: Host) {
   let emptyRounds = 0; // Hands-free clips in a row with no words
   let disposed = false;
   let canHydrate = host.autoHydrate !== false;
-  let saveSeq = 0;
+  const saveSeq = new Map<string, number>();
+  const pendingDeletes = new Set<string>();
+  const pendingSaves = new Set<string>();
   let persistQueue: Promise<unknown> = Promise.resolve();
 
   const set = (patch: Partial<State>) => {
@@ -590,8 +592,8 @@ export function createSession(host: Host) {
 
   const persist = () => {
     if (!host.api.saveSession) return;
-    const seq = saveSeq;
     const key = problemKeyOf(problem);
+    const seq = saveSeq.get(key) ?? 0;
     const snapshot: SavedSession = {
       problem,
       cards: state.cards,
@@ -604,24 +606,52 @@ export function createSession(host: Host) {
       attempts,
       understood,
     };
+    pendingSaves.add(key);
     persistQueue = persistQueue
       .catch(() => {})
-      .then(() => (seq === saveSeq ? host.api.saveSession!(key, snapshot) : undefined))
+      .then(async () => {
+        if (seq !== (saveSeq.get(key) ?? 0)) return;
+        const r = await host.api.saveSession!(key, snapshot);
+        if (r?.ok) {
+          pendingDeletes.delete(key);
+          if (seq === (saveSeq.get(key) ?? 0)) pendingSaves.delete(key);
+        }
+      })
       .catch(() => {});
   };
 
   function hydrate(p: Problem | undefined = problem) {
     canHydrate = true;
+    const key = problemKeyOf(p);
+    if (pendingDeletes.has(key)) {
+      if (host.api.deleteSession) {
+        persistQueue = persistQueue
+          .catch(() => {})
+          .then(async () => {
+            const r = await host.api.deleteSession!(key);
+            if (r?.ok) pendingDeletes.delete(key);
+          })
+          .catch(() => {});
+      }
+      return;
+    }
+    if (pendingSaves.has(key) && (turns.length > 0 || state.cards.length > 1)) {
+      persist();
+      return;
+    }
     if (!host.api.loadSession) return;
     const myEpoch = epoch;
-    const key = problemKeyOf(p);
     host.api
       .loadSession(key)
       .then((res) => {
         if (disposed || myEpoch !== epoch || state.listening || state.busy || mic || !res?.ok || !res.session) return;
+        if (pendingDeletes.has(key)) return;
         const saved = res.session;
         if (!Array.isArray(saved.cards) || saved.cards.length === 0) return;
         if (turns.length > 0 || state.cards.length > 1 || problemKeyOf(problem) !== key) return;
+        if (!problem?.statement && saved.problem?.statement && problemKeyOf(saved.problem) === key) {
+          problem = saved.problem;
+        }
         turns = Array.isArray(saved.turns) ? saved.turns : [];
         questionsAsked = saved.questionsAsked ?? 0;
         hintsGiven = saved.hintsGiven ?? 0;
@@ -636,15 +666,15 @@ export function createSession(host: Host) {
         const ui = uiFor(language, script);
         set({ cards: saved.cards, phase: saved.phase, language, script, ui });
         if ((saved.phase === "repeat" || saved.phase === "done") && understood?.pseudocode?.length) {
-          writePseudocode(understood.pseudocode);
+          writePseudocode(understood.pseudocode, true);
         }
       })
       .catch(() => {});
   }
 
   // One line per step, so every step becomes exactly one comment line in any editor
-  const writePseudocode = (steps: string[]) =>
-    host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
+  const writePseudocode = (steps: string[], fromHydrate = false) =>
+    host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title, fromHydrate);
 
   // One Nischay card per turn (spec §3). The server applies the stage gate and both caps (schema and gate); the session trusts move.
   async function understand(heard: string) {
@@ -717,6 +747,12 @@ export function createSession(host: Host) {
     persist();
   }
 
+  const syncProblemStatement = () => {
+    if (problem?.statement) return;
+    const fresh = host.problem?.();
+    if (fresh?.statement && problemKeyOf(fresh) === problemKeyOf(problem)) problem = fresh;
+  };
+
   // text: native transcript, sent to the coach, which sends back its Roman form (heard_display) when the Script is Roman.
   async function hear(text: string, display?: string) { // display: already known (the Hint button), no conversion needed
     add({ who: "you", text: display ?? text });
@@ -730,10 +766,12 @@ export function createSession(host: Host) {
       return understand(text);
     }
     if (state.phase === "gap") {
+      syncProblemStatement();
       turns.push(`Student: ${text}`);
       return understand(text);
     }
     if (state.phase === "confirm") {
+      syncProblemStatement();
       // yes, no, or a correction, in any language: the coach decides (ADR 0007)
       turns.push(`Student (reply to restatement): ${text}`);
       return understand(text);
@@ -931,13 +969,20 @@ export function createSession(host: Host) {
   // Stops Hands-free too: the Student taps the mic to start talking again.
   function reset(language: Language, clearSaved = false, nextProblem?: Problem) {
     stopLoop();
-    saveSeq++;
     const prevKey = problemKeyOf(problem);
-    if (clearSaved && host.api.deleteSession) {
-      persistQueue = persistQueue
-        .catch(() => {})
-        .then(() => host.api.deleteSession!(prevKey))
-        .catch(() => {});
+    if (clearSaved) {
+      saveSeq.set(prevKey, (saveSeq.get(prevKey) ?? 0) + 1);
+      pendingSaves.delete(prevKey);
+      if (host.api.deleteSession) {
+        pendingDeletes.add(prevKey);
+        persistQueue = persistQueue
+          .catch(() => {})
+          .then(async () => {
+            const r = await host.api.deleteSession!(prevKey);
+            if (r?.ok) pendingDeletes.delete(prevKey);
+          })
+          .catch(() => {});
+      }
     }
     turns = [];
     questionsAsked = 0;

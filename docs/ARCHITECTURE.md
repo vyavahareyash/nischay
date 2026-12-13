@@ -3,7 +3,7 @@
 Nischay has two front ends over one coaching session:
 
 - **Chrome extension** (the product): a panel on LeetCode problem pages. Its background worker relays the panel's calls to the web app's routes, hosted on an AWS Lightsail container (Sydney), which hold our keys. Students bring no keys, only an Access Code ([ADR 0011](adr/0011-hosted-backend-with-our-keys.md), [ADR 0016](adr/0016-access-code-entered-once.md)).
-- **Web app** (the `docker compose up` main screen, for development and tests): the same flow on a built-in Two Sum, through the same three stateless Next.js routes. It's also served by the container, but it has no Access Code field, so there its API calls get `401`.
+- **Web app** (the `docker compose up` main screen, for development and tests): the same flow on a built-in Two Sum, through the same Next.js routes (`/api/coach`, `/api/transcribe`, `/api/speak`, and optional `/api/session`). It's also served by the container, but it has no Access Code field, so there its API calls get `401`.
 
 Both go through the same routes, which call the shared modules, so prompts and API calls exist once: Gemini coaches; Sarvam transcribes and speaks the Model Explanation, or Gemini does both when there is no Sarvam key or Sarvam fails ([ADR 0009](adr/0009-gemini-voice-without-sarvam.md)); when both fail, the browser does.
 
@@ -23,7 +23,7 @@ flowchart LR
   end
   Panel -- "chrome.runtime message" --> BG["background.js\nrelay + install ID"]
   subgraph Web["Lightsail container (or localhost:3000)"]
-    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak\nour keys · rate limit · Access Code"]
+    Page["page.tsx + session.ts"] --> API["/api/coach · /api/transcribe · /api/speak · /api/session\nour keys · rate limit · Access Code"]
   end
   BG -- "X-Nischay-Install\nX-Nischay-Code" --> API
   API --> Lib
@@ -53,7 +53,7 @@ While the mic is held, the audio is recorded and browser recognition runs in the
 | [web/lib/voice.ts](../web/lib/voice.ts) | Picks the provider: Sarvam, then Gemini when there's no Sarvam key or Sarvam fails |
 | [web/lib/languages.ts](../web/lib/languages.ts) | The Language Mixes on offer (name, speech locales, tone) and every fixed UI string; see [ADR 0007](adr/0007-language-is-a-parameter.md) |
 | [web/app/page.tsx](../web/app/page.tsx) | Web UI: Two Sum, Monaco editor (follows the OS theme), coach column ported from the panel's styles; renders session state |
-| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak` routes: rate limit first, then wrap the shared modules with the server's env keys |
+| [web/app/api/](../web/app/api/) | `coach`, `transcribe`, `speak`, `session` routes: rate limit first, then wrap the shared modules / optional MongoDB session store with the server's env keys |
 | [web/lib/cost.ts](../web/lib/cost.ts) | Prices (with the date checked) and `logCost`: each route logs one JSON cost line per provider call; never sent to the client ([ADR 0013](adr/0013-session-cost-tracking.md)) |
 | [web/lib/rateLimit.ts](../web/lib/rateLimit.ts) | `limited(req)`: an in-process fixed window, 30 requests per 60 s per install ID + IP (`429` when over), then the Access Code check (`401`). Only on when `RATE_LIMIT=on`, which the server sets |
 | [extension/src/content.ts](../extension/src/content.ts) → `content.js` | Extension UI: shadow-DOM panel on LeetCode, reads the Problem from the page, renders session state |

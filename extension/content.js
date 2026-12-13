@@ -511,7 +511,8 @@
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
   // lib/problem.ts
-  var problemKeyOf = (problem) => problem?.title?.trim().toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 200) || "default";
+  var normalizeProblemKey = (raw) => raw?.trim().normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 200).replace(/-+$/g, "") || "default";
+  var problemKeyOf = (problem) => normalizeProblemKey(problem?.title);
 
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
@@ -644,7 +645,9 @@
     let emptyRounds = 0;
     let disposed = false;
     let canHydrate = host.autoHydrate !== false;
-    let saveSeq = 0;
+    const saveSeq = /* @__PURE__ */ new Map();
+    const pendingDeletes = /* @__PURE__ */ new Set();
+    const pendingSaves = /* @__PURE__ */ new Set();
     let persistQueue = Promise.resolve();
     const set = (patch) => {
       state = { ...state, ...patch };
@@ -851,8 +854,8 @@
     }
     const persist = () => {
       if (!host.api.saveSession) return;
-      const seq = saveSeq;
       const key = problemKeyOf(problem);
+      const seq = saveSeq.get(key) ?? 0;
       const snapshot = {
         problem,
         cards: state.cards,
@@ -865,20 +868,47 @@
         attempts,
         understood
       };
+      pendingSaves.add(key);
       persistQueue = persistQueue.catch(() => {
-      }).then(() => seq === saveSeq ? host.api.saveSession(key, snapshot) : void 0).catch(() => {
+      }).then(async () => {
+        if (seq !== (saveSeq.get(key) ?? 0)) return;
+        const r = await host.api.saveSession(key, snapshot);
+        if (r?.ok) {
+          pendingDeletes.delete(key);
+          if (seq === (saveSeq.get(key) ?? 0)) pendingSaves.delete(key);
+        }
+      }).catch(() => {
       });
     };
     function hydrate(p = problem) {
       canHydrate = true;
+      const key = problemKeyOf(p);
+      if (pendingDeletes.has(key)) {
+        if (host.api.deleteSession) {
+          persistQueue = persistQueue.catch(() => {
+          }).then(async () => {
+            const r = await host.api.deleteSession(key);
+            if (r?.ok) pendingDeletes.delete(key);
+          }).catch(() => {
+          });
+        }
+        return;
+      }
+      if (pendingSaves.has(key) && (turns.length > 0 || state.cards.length > 1)) {
+        persist();
+        return;
+      }
       if (!host.api.loadSession) return;
       const myEpoch = epoch;
-      const key = problemKeyOf(p);
       host.api.loadSession(key).then((res) => {
         if (disposed || myEpoch !== epoch || state.listening || state.busy || mic || !res?.ok || !res.session) return;
+        if (pendingDeletes.has(key)) return;
         const saved2 = res.session;
         if (!Array.isArray(saved2.cards) || saved2.cards.length === 0) return;
         if (turns.length > 0 || state.cards.length > 1 || problemKeyOf(problem) !== key) return;
+        if (!problem?.statement && saved2.problem?.statement && problemKeyOf(saved2.problem) === key) {
+          problem = saved2.problem;
+        }
         turns = Array.isArray(saved2.turns) ? saved2.turns : [];
         questionsAsked = saved2.questionsAsked ?? 0;
         hintsGiven = saved2.hintsGiven ?? 0;
@@ -894,12 +924,12 @@
         const ui = uiFor(language, script);
         set({ cards: saved2.cards, phase: saved2.phase, language, script, ui });
         if ((saved2.phase === "repeat" || saved2.phase === "done") && understood?.pseudocode?.length) {
-          writePseudocode(understood.pseudocode);
+          writePseudocode(understood.pseudocode, true);
         }
       }).catch(() => {
       });
     }
-    const writePseudocode = (steps) => host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title);
+    const writePseudocode = (steps, fromHydrate = false) => host.writePseudocode(steps.map((s) => s.replace(/\s+/g, " ").trim()), problem?.title, fromHydrate);
     async function understand(heard) {
       const u = await coach({
         step: "understand",
@@ -961,6 +991,11 @@
       set({ phase: "explain" });
       persist();
     }
+    const syncProblemStatement = () => {
+      if (problem?.statement) return;
+      const fresh = host.problem?.();
+      if (fresh?.statement && problemKeyOf(fresh) === problemKeyOf(problem)) problem = fresh;
+    };
     async function hear(text, display) {
       add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
@@ -973,10 +1008,12 @@
         return understand(text);
       }
       if (state.phase === "gap") {
+        syncProblemStatement();
         turns.push(`Student: ${text}`);
         return understand(text);
       }
       if (state.phase === "confirm") {
+        syncProblemStatement();
         turns.push(`Student (reply to restatement): ${text}`);
         return understand(text);
       }
@@ -1142,12 +1179,19 @@
     }
     function reset(language, clearSaved = false, nextProblem) {
       stopLoop();
-      saveSeq++;
       const prevKey = problemKeyOf(problem);
-      if (clearSaved && host.api.deleteSession) {
-        persistQueue = persistQueue.catch(() => {
-        }).then(() => host.api.deleteSession(prevKey)).catch(() => {
-        });
+      if (clearSaved) {
+        saveSeq.set(prevKey, (saveSeq.get(prevKey) ?? 0) + 1);
+        pendingSaves.delete(prevKey);
+        if (host.api.deleteSession) {
+          pendingDeletes.add(prevKey);
+          persistQueue = persistQueue.catch(() => {
+          }).then(async () => {
+            const r = await host.api.deleteSession(prevKey);
+            if (r?.ok) pendingDeletes.delete(prevKey);
+          }).catch(() => {
+          });
+        }
       }
       turns = [];
       questionsAsked = 0;
@@ -1614,12 +1658,12 @@
     const session = createSession({
       api,
       problem: readProblem,
-      writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
+      writePseudocode: (steps, title, fromHydrate) => window.postMessage({ nischay: "pseudocode", steps, title, fromHydrate }, "*"),
       onChange: render,
       autoHydrate: false
     });
     window.addEventListener("message", (e) => {
-      if (e.source === window && e.data?.nischay === "pseudocode-failed")
+      if (e.source === window && e.data?.nischay === "pseudocode-failed" && !e.data?.fromHydrate)
         session.note({ who: "error", text: session.state.ui.editorMissing });
     });
     let lastTitle = "";

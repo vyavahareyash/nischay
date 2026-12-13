@@ -326,13 +326,13 @@ function render(s: State) {
 const session = createSession({
   api,
   problem: readProblem,
-  writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
+  writePseudocode: (steps, title, fromHydrate) => window.postMessage({ nischay: "pseudocode", steps, title, fromHydrate }, "*"),
   onChange: render,
   autoHydrate: false,
 });
 
 window.addEventListener("message", (e) => {
-  if (e.source === window && e.data?.nischay === "pseudocode-failed")
+  if (e.source === window && e.data?.nischay === "pseudocode-failed" && !e.data?.fromHydrate)
     session.note({ who: "error", text: session.state.ui.editorMissing });
 });
 

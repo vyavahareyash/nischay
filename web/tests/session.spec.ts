@@ -26,10 +26,12 @@ const installReq = (url: string, init: NextInit = {}, install = "inst-1") =>
     headers: { "x-nischay-install": install, ...(init.headers as Record<string, string> | undefined) },
   });
 
-test("problemKeyOf generates distinct keys for non-ASCII problem titles", () => {
+test("problemKeyOf generates distinct keys for non-ASCII problem titles and preserves combining marks", () => {
   expect(problemKeyOf({ title: "1. Two Sum", statement: "" })).toBe("1-two-sum");
-  expect(problemKeyOf({ title: "दो संख्या", statement: "" })).not.toBe("default");
+  expect(problemKeyOf({ title: "दो संख्या", statement: "" })).toBe("दो-संख्या");
+  expect(problemKeyOf({ title: "दो संख्या", statement: "" })).not.toBe(problemKeyOf({ title: "दा संख्या", statement: "" }));
   expect(problemKeyOf({ title: "दो संख्या", statement: "" })).not.toBe(problemKeyOf({ title: "तीन संख्या", statement: "" }));
+  expect(problemKeyOf({ title: `${"a".repeat(199)}-tail`, statement: "" }).endsWith("-")).toBe(false);
 });
 
 test("db: getSessionsCollection recovers after transient connect or createIndex failure", async () => {
@@ -134,6 +136,74 @@ test("/api/session validates PUT payloads and handles DB failures gracefully", a
       MongoClient.prototype.connect = origConnect;
       delete g.__nischayMongo;
     }
+
+    // Valid PUT -> GET (with internal-field projection) -> DELETE cycle
+    const docs = new Map<string, Record<string, unknown>>();
+    (MongoClient.prototype as any).connect = async () => ({
+      db: () => ({
+        collection: () => ({
+          createIndex: async () => "ok",
+          updateOne: async (filter: { installId: string; problemKey: string }, update: { $set: Record<string, unknown>; $setOnInsert: Record<string, unknown> }) => {
+            const k = `${filter.installId}::${filter.problemKey}`;
+            const cur = docs.get(k) ?? { _id: "mongo-id", ...update.$setOnInsert };
+            docs.set(k, { ...cur, ...update.$set });
+            return { acknowledged: true };
+          },
+          findOne: async (filter: { installId: string; problemKey: string }, opts?: { projection?: Record<string, 0 | 1> }) => {
+            const doc = docs.get(`${filter.installId}::${filter.problemKey}`);
+            if (!doc) return null;
+            if (!opts?.projection) return doc;
+            const out: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(doc)) if (opts.projection[k] !== 0) out[k] = v;
+            return out;
+          },
+          deleteOne: async (filter: { installId: string; problemKey: string }) => {
+            docs.delete(`${filter.installId}::${filter.problemKey}`);
+            return { acknowledged: true };
+          },
+        }),
+      }),
+      close: async () => {},
+    });
+    try {
+      const putOk = await PUT(
+        installReq("http://x/api/session", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            problemKey: "Two Sum",
+            problem: { title: "Two Sum", statement: "Given nums" },
+            cards: [{ who: "nischay", text: "hi" }],
+            phase: "gap",
+            language: "hinglish",
+            script: "roman",
+            turns: ["Student: hash map"],
+            questionsAsked: 1,
+            hintsGiven: 0,
+            attempts: 0,
+            understood: null,
+          }),
+        }),
+      );
+      expect(putOk.status).toBe(200);
+      expect(await putOk.json()).toEqual({ ok: true, persisted: true });
+
+      const getOk = await GET(installReq("http://x/api/session?problemKey=Two%20Sum"));
+      expect(getOk.status).toBe(200);
+      const getData = await getOk.json();
+      expect(getData.persisted).toBe(true);
+      expect(getData.session.phase).toBe("gap");
+      expect(getData.session._id).toBeUndefined();
+      expect(getData.session.installId).toBeUndefined();
+      expect(getData.session.problemKey).toBeUndefined();
+
+      const delOk = await DELETE(installReq("http://x/api/session?problemKey=two-sum"));
+      expect(delOk.status).toBe(200);
+      expect((await (await GET(installReq("http://x/api/session?problemKey=two-sum"))).json()).session).toBeNull();
+    } finally {
+      MongoClient.prototype.connect = origConnect;
+      delete g.__nischayMongo;
+    }
   } finally {
     delete g.__nischayMongo;
     if (savedUri === undefined) delete process.env.MONGODB_URI;
@@ -215,10 +285,24 @@ test("fetchApi and romanDisplay propagate problemKey for per-session cost attrib
   });
 
   const llmServer = createServer((req, res) => {
-    res.writeHead(200, { "Content-Type": "text/event-stream" });
-    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "main ek hash map banaunga" } }] })}\n\n`);
-    res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })}\n\n`);
-    res.end("data: [DONE]\n\n");
+    const chunks: Buffer[] = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const reqBody = Buffer.concat(chunks).toString("utf8");
+      const content = reqBody.includes("response_format")
+        ? JSON.stringify({
+            steps: [{ step: "hash map", said: true }],
+            move: "restate",
+            message: "मैं समझ गया",
+            pseudocode: ["Use a hash map"],
+            interview: "Use a hash map to find pairs.",
+          })
+        : "main ek hash map banaunga";
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 } })}\n\n`);
+      res.end("data: [DONE]\n\n");
+    });
   });
   await new Promise<void>((r) => llmServer.listen(0, r));
   const llmPort = (llmServer.address() as { port: number }).port;
@@ -242,14 +326,24 @@ test("fetchApi and romanDisplay propagate problemKey for per-session cost attrib
     await new Promise((res) => setTimeout(res, 20));
     expect(costUpdates.some((u) => (u.filter as { problemKey?: string }).problemKey === "two-sum")).toBe(true);
 
-    // /api/coach without input.problem preserves x-nischay-problem header fallback
-    await COACH_POST(
+    // /api/coach without input.problem preserves x-nischay-problem header fallback and attributes coach + transliterate costs
+    const coachRes = await COACH_POST(
       new Request("http://x/api/coach", {
         method: "POST",
         headers: { "content-type": "application/json", "x-nischay-install": "inst-disp", "x-nischay-problem": "header-key" },
-        body: JSON.stringify({ step: "understand", transcript: "Student: haan", language: "hinglish", script: "roman" }),
+        body: JSON.stringify({
+          step: "understand",
+          transcript: "Student: Given an integer array and a target, use a hash map to look up complements",
+          language: "hinglish",
+          script: "roman",
+        }),
       }),
     );
+    expect(coachRes.status).toBe(200);
+    await coachRes.text();
+    await new Promise((res) => setTimeout(res, 20));
+    expect(costUpdates.some((u) => (u.filter as { problemKey?: string }).problemKey === "header-key" && JSON.stringify(u.update).includes("byRoute.coach"))).toBe(true);
+    expect(costUpdates.some((u) => (u.filter as { problemKey?: string }).problemKey === "header-key" && JSON.stringify(u.update).includes("byRoute.transliterate"))).toBe(true);
     expect(recordSessionCost).toBeDefined();
   } finally {
     llmServer.close();
@@ -265,12 +359,15 @@ test("fetchApi and romanDisplay propagate problemKey for per-session cost attrib
   }
 });
 
-test("session hydration restores language/script, guards active turns & statement load, and avoids stale PUT after DELETE", async () => {
+test("session hydration restores language/script/problem, guards active turns & statement load, and avoids stale PUT after DELETE", async () => {
   // Stub minimal browser globals so createSession runs deterministically in Node
   const origWindow = (globalThis as any).window;
   const origLocalStorage = (globalThis as any).localStorage;
   const origAudio = (globalThis as any).Audio;
   const origSynth = (globalThis as any).speechSynthesis;
+  const origNavigator = (globalThis as any).navigator;
+  const origRecorder = (globalThis as any).MediaRecorder;
+  const origAudioContext = (globalThis as any).AudioContext;
   const store = new Map<string, string>();
   (globalThis as any).window = {};
   (globalThis as any).localStorage = {
@@ -296,10 +393,16 @@ test("session hydration restores language/script, guards active turns & statemen
     };
 
     let resolveLoad!: (v: any) => void;
+    let coachProblem: unknown = null;
+    let releaseSave!: () => void;
+    let blockFirstSave = true;
     const ops: string[] = [];
     const ses = createSession({
       api: {
-        coach: async () => ({ ok: true, status: 200, data: { steps: [{ step: "a", said: false }], move: "question", message: "Q?", pseudocode: [], interview: "" } }),
+        coach: async (body: any) => {
+          coachProblem = body.problem;
+          return { ok: true, status: 200, data: { steps: [{ step: "a", said: false }], move: "hint", message: "H", pseudocode: [], interview: "" } };
+        },
         transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
         speak: async () => null,
         loadSession: (() =>
@@ -308,9 +411,17 @@ test("session hydration restores language/script, guards active turns & statemen
           })) as any,
         saveSession: (async (key: string) => {
           ops.push(`save:${key}`);
+          if (blockFirstSave) {
+            blockFirstSave = false;
+            await new Promise<void>((r) => {
+              releaseSave = r;
+            });
+          }
+          return { ok: true, status: 200 };
         }) as any,
         deleteSession: (async (key: string) => {
           ops.push(`delete:${key}`);
+          return { ok: true, status: 200 };
         }) as any,
       },
       problem: () => prob,
@@ -318,7 +429,7 @@ test("session hydration restores language/script, guards active turns & statemen
       onChange: () => {},
     });
 
-    // Resolve hydrate -> restores language, script, ui, cards, phase
+    // Resolve hydrate -> restores language, script, ui, cards, phase, and problem statement
     resolveLoad({ ok: true, status: 200, session: savedDoc });
     await new Promise((r) => setTimeout(r, 10));
     expect(ses.state.language).toBe("tamil");
@@ -326,21 +437,118 @@ test("session hydration restores language/script, guards active turns & statemen
     expect(ses.state.phase).toBe("gap");
     expect(ses.state.cards).toHaveLength(2);
 
+    // Next turn uses restored problem.statement even if DOM problem still has empty statement
+    ses.askHint();
+    await new Promise((r) => setTimeout(r, 10));
+    expect((coachProblem as { statement?: string })?.statement).toBe("Given nums");
+
     // Async statement hydration for the same problemKey must NOT reset the restored session
     prob = { title: "Two Sum", statement: "Given an array of integers nums..." };
     ses.updateProblem(prob);
     expect(ses.state.phase).toBe("gap");
-    expect(ses.state.cards).toHaveLength(2);
+    expect(ses.state.cards.length).toBeGreaterThanOrEqual(2);
+
+    // Queue another save behind the blocked first save, then call restart() -> stale queued PUT must be skipped and DELETE runs after save #1
+    let failDelete = false;
+    ses.askHint(); // blocks or starts hint turn? Wait: hint turn queued save #2 if phase was gap
+    await new Promise((r) => setTimeout(r, 10));
+    ses.restart();
+    releaseSave();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(ops).toEqual(["save:two-sum", "delete:two-sum"]);
 
     // Switching language deletes saved session so stale language doesn't resurrect on reload
     ses.setLanguage("marathi");
     await new Promise((r) => setTimeout(r, 10));
-    expect(ops).toContain("delete:two-sum");
+    expect(ops.filter((o) => o === "delete:two-sum").length).toBeGreaterThanOrEqual(2);
     ses.dispose();
+
+    // Active listening session must ignore a late loadSession resolution
+    let lateLoad!: (v: any) => void;
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } },
+    });
+    (globalThis as any).AudioContext = class {
+      state = "running";
+      resume = async () => {};
+      createAnalyser = () => ({ fftSize: 256, getFloatTimeDomainData() {} });
+      createMediaStreamSource = () => ({ connect() {} });
+      close() {}
+    };
+    (globalThis as any).MediaRecorder = class {
+      mimeType = "audio/webm";
+      ondataavailable: ((e: any) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {}
+      stop() {
+        this.onstop?.();
+      }
+    };
+    const ses2 = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: {} }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: (() =>
+          new Promise((r) => {
+            lateLoad = r;
+          })) as any,
+        saveSession: (async () => ({ ok: true, status: 200 })) as any,
+        deleteSession: (async () => ({ ok: !failDelete, status: failDelete ? 401 : 200 })) as any,
+      },
+      problem: () => prob,
+      writePseudocode: () => {},
+      onChange: () => {},
+    });
+    ses2.micDown();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ses2.state.listening).toBe(true);
+    lateLoad({ ok: true, status: 200, session: savedDoc });
+    await new Promise((r) => setTimeout(r, 10));
+    expect(ses2.state.phase).toBe("explain");
+    expect(ses2.state.cards).toHaveLength(1);
+    ses2.pause();
+
+    // Failed 401 DELETE on Start over retries DELETE on hydrate() instead of resurrecting deleted session
+    failDelete = true;
+    let loadedDuringPendingDelete = false;
+    const ses3 = createSession({
+      api: {
+        coach: async () => ({ ok: true, status: 200, data: {} }),
+        transcribe: async () => ({ ok: true, status: 200, data: { transcript: "" } }),
+        speak: async () => null,
+        loadSession: (async () => {
+          loadedDuringPendingDelete = true;
+          return { ok: true, status: 200, session: savedDoc };
+        }) as any,
+        saveSession: (async () => ({ ok: true, status: 200 })) as any,
+        deleteSession: (async () => ({ ok: !failDelete, status: failDelete ? 401 : 200 })) as any,
+      },
+      problem: () => prob,
+      writePseudocode: () => {},
+      onChange: () => {},
+      autoHydrate: false,
+    });
+    ses3.restart(); // 401 while pending
+    await new Promise((r) => setTimeout(r, 10));
+    failDelete = false;
+    ses3.hydrate(); // simulates unlock re-auth
+    await new Promise((r) => setTimeout(r, 10));
+    expect(loadedDuringPendingDelete).toBe(false);
+    expect(ses3.state.cards).toHaveLength(1);
+    ses2.dispose();
+    ses3.dispose();
   } finally {
     (globalThis as any).window = origWindow;
     (globalThis as any).localStorage = origLocalStorage;
     (globalThis as any).Audio = origAudio;
     (globalThis as any).speechSynthesis = origSynth;
+    if (origNavigator === undefined) delete (globalThis as any).navigator;
+    else Object.defineProperty(globalThis, "navigator", { configurable: true, value: origNavigator });
+    if (origRecorder === undefined) delete (globalThis as any).MediaRecorder;
+    else (globalThis as any).MediaRecorder = origRecorder;
+    if (origAudioContext === undefined) delete (globalThis as any).AudioContext;
+    else (globalThis as any).AudioContext = origAudioContext;
   }
 });

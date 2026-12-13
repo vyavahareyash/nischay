@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import type { Move, Understanding } from "@/lib/coach";
 import { getSessionsCollection, type SessionDoc } from "@/lib/db";
 import { isLanguage, isScript } from "@/lib/languages";
+import { normalizeProblemKey } from "@/lib/problem";
 import { limited } from "@/lib/rateLimit";
 import type { Card, Phase, Problem } from "@/lib/session";
 
@@ -22,7 +23,7 @@ const installIdOf = (req: Request) => {
   return id.length > 0 && id.length <= MAX_INSTALL_LEN ? id : "";
 };
 
-const problemKeyOf = (raw: unknown) => (typeof raw === "string" && raw.trim() ? raw.trim().slice(0, MAX_KEY_LEN) : "default");
+const problemKeyOf = (raw: unknown) => normalizeProblemKey(typeof raw === "string" ? raw : undefined);
 
 const isCount = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 100;
 
@@ -109,7 +110,7 @@ function parsePutBody(body: unknown): { problemKey: string; update: Omit<Session
   if (understood === undefined) return null;
 
   return {
-    problemKey: rawKey,
+    problemKey: problemKeyOf(rawKey),
     update: {
       cards,
       phase: b.phase as Phase,
