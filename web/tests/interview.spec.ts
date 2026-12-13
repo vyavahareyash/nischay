@@ -1,8 +1,30 @@
 import { expect, test } from "@playwright/test";
 import { createServer } from "node:http";
 import { coach } from "../lib/coach";
-import { buildReport, readInterview, storyScore } from "../lib/interview";
+import { buildReport, readInterview, storyScore, type InterviewReport } from "../lib/interview";
 import { PITCH_STEPS, languageRules, persona } from "../lib/prompts";
+import { addReport, loadProjects, savePitch } from "../lib/projects";
+
+// A plain-object Storage stand-in: the saved-Projects tests need no browser.
+function memStore(init: Record<string, string>): Storage {
+  const d: Record<string, string> = { ...init };
+  return {
+    getItem: (k) => (k in d ? d[k] : null),
+    setItem: (k, v) => {
+      d[k] = String(v);
+    },
+    removeItem: (k) => {
+      delete d[k];
+    },
+    clear: () => {
+      for (const k of Object.keys(d)) delete d[k];
+    },
+    key: (i) => Object.keys(d)[i] ?? null,
+    get length() {
+      return Object.keys(d).length;
+    },
+  };
+}
 
 // A local OpenAI-style SSE server that answers every request with `reply` and keeps the last request body: no key, no cost.
 async function cannedLlm(reply: object) {
@@ -120,4 +142,18 @@ test("buildReport: area scores, overall and workOn", () => {
   expect(r).toMatchObject({ story: 4, language: 4, depth: 2.5, overall: 3.5, workOn: "Depth" });
   expect(storyScore(2, 2)).toBe(1);
   expect(storyScore(0, 1)).toBe(4);
+});
+
+test("loadProjects tolerates bad storage", () => {
+  for (const v of ["{", "42", '{"a":1}', '[{"id":1}]'])
+    expect(loadProjects(memStore({ "nischay.projects": v }))).toEqual([]);
+  expect(loadProjects(memStore({ "nischay.projects": '[{"id":"a","title":"T","pitch":"P"}]' }))[0].reports).toEqual([]);
+});
+
+test("savePitch updates in place and keeps reports; addReport appends", () => {
+  const s = memStore({});
+  const id = savePitch({ title: "T", description: "d", pitch: "P1", storyScore: 3 }, s);
+  addReport(id, { overall: 3 } as InterviewReport, s);
+  savePitch({ id, title: "T", description: "d", pitch: "P2", storyScore: 4 }, s);
+  expect(loadProjects(s)).toMatchObject([{ id, pitch: "P2", storyScore: 4, reports: [{ overall: 3 }] }]);
 });
