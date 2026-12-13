@@ -31,12 +31,29 @@ const Typing = ({ who, mark }: { who: "you" | "nischay"; mark: string }) => (
   </div>
 );
 
+const sanitizeHint = (hint: string) =>
+  hint
+    .replace(/```[a-zA-Z0-9_+-]*(?=\s*[\r\n])/g, "")
+    .replace(/```/g, "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^(?:(?:\/\/+|--+|#+)\s*)+/, "")
+    .replace(/^hint\s*:\s*/i, "")
+    .replace(/^(?:(?:\/\/+|--+|#+)\s*)+/, "")
+    .trim()
+    .slice(0, 160)
+    .trim();
+
 export default function Home() {
   const [s, setS] = useState(initialState);
   const [keySet, setKeySet] = useState(true);
   const [settings, setSettings] = useState(false);
   const [dark, setDark] = useState(false);
   const [code, setCode] = useState(problem.starter);
+  const [demoError, setDemoError] = useState("");
+  const codeRef = useRef(problem.starter);
+  const demoErrorRef = useRef("");
   const session = useRef<Session | null>(null);
   const feed = useRef<HTMLDivElement>(null);
 
@@ -54,8 +71,24 @@ export default function Home() {
     const ses = createSession({
       api: fetchApi("", { "X-Nischay-Install": installId }), // persisted per browser so reloads resume the session
       problem: () => ({ title: problem.title, statement: problem.statement }), // web demo's visible Problem (Two Sum)
-      writePseudocode: (steps) =>
-        setCode(`${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`),
+      writePseudocode: (steps) => {
+        const next = `${steps.map((x, i) => `# ${i + 1}. ${x}`).join("\n")}\n\n${problem.starter}`;
+        codeRef.current = next;
+        setCode(next);
+      },
+      readCodeContext: async () => ({ code: codeRef.current, error: demoErrorRef.current }),
+      insertCodeHint: (hint, targetLine) => {
+        const clean = sanitizeHint(hint);
+        if (!clean) return;
+        const lines = codeRef.current.split("\n");
+        const n = targetLine == null ? NaN : Number(targetLine);
+        const lineNum = Number.isInteger(n) && n >= 1 && n <= lines.length ? n : 1;
+        const indent = (lines[lineNum - 1]?.match(/^[ \t]*/) || [""])[0];
+        lines.splice(lineNum - 1, 0, `${indent}# Hint: ${clean}`);
+        const next = lines.join("\n");
+        codeRef.current = next;
+        setCode(next);
+      },
       onChange: setS,
     });
     session.current = ses;
@@ -84,9 +117,15 @@ export default function Home() {
     feed.current?.scrollTo({ top: feed.current.scrollHeight });
   }, [s.cards, s.talking, s.busy, s.phase]); // phase: the action buttons shrink the feed
 
+  const resetEditor = () => {
+    codeRef.current = problem.starter;
+    setCode(problem.starter);
+    demoErrorRef.current = "";
+    setDemoError("");
+  };
   const restart = () => {
     session.current?.restart();
-    setCode(problem.starter);
+    resetEditor();
   };
   const stop = () => session.current?.micUp();
   const mark = LANGUAGES[s.language].mark;
@@ -108,17 +147,37 @@ export default function Home() {
       </section>
 
       <section className="panel editor">
-        <Editor
-          height="100%"
-          defaultLanguage="python"
-          value={code}
-          onChange={(v) => setCode(v ?? "")}
-          theme={dark ? "graphite-dark" : "light"}
-          beforeMount={(monaco) =>
-            monaco.editor.defineTheme("graphite-dark", { base: "vs-dark", inherit: true, rules: [], colors: { "editor.background": "#19191b" } })
-          }
-          options={{ minimap: { enabled: false }, fontSize: 13, wordWrap: "on" }}
-        />
+        <div className="editor-wrap">
+          <Editor
+            height="100%"
+            defaultLanguage="python"
+            value={code}
+            onChange={(v) => {
+              const next = v ?? "";
+              codeRef.current = next;
+              setCode(next);
+            }}
+            theme={dark ? "graphite-dark" : "light"}
+            beforeMount={(monaco) =>
+              monaco.editor.defineTheme("graphite-dark", { base: "vs-dark", inherit: true, rules: [], colors: { "editor.background": "#19191b" } })
+            }
+            options={{ minimap: { enabled: false }, fontSize: 13, wordWrap: "on" }}
+          />
+        </div>
+        {s.phase === "code" && (
+          <div className="demo-error">
+            <label htmlFor="demo-error">Run error / test output (for demo)</label>
+            <textarea
+              id="demo-error"
+              placeholder="Paste a traceback or test failure…"
+              value={demoError}
+              onChange={(e) => {
+                demoErrorRef.current = e.target.value;
+                setDemoError(e.target.value);
+              }}
+            />
+          </div>
+        )}
       </section>
 
       <section className="panel coach">
@@ -133,7 +192,7 @@ export default function Home() {
               value={s.language}
               onChange={(e) => {
                 session.current?.setLanguage(e.target.value as Language);
-                setCode(problem.starter);
+                resetEditor();
               }}
             >
               {Object.entries(LANGUAGES).map(([k, l]) => (
@@ -167,7 +226,7 @@ export default function Home() {
                 value={s.script}
                 onChange={(e) => {
                   session.current?.setScript(e.target.value as Script);
-                  setCode(problem.starter);
+                  resetEditor();
                 }}
               >
                 <option value="native">{s.ui.native}</option>
@@ -197,7 +256,7 @@ export default function Home() {
             // the language mark is drawn by CSS from data-mark, so it stays out of the card's text
             <div key={i} className={`card ${c.who}`} data-mark={c.who === "you" ? mark : undefined}>
               {c.title && <h3>{c.title}</h3>}
-              <p>{c.text}</p>
+              {c.text && <p>{c.text}</p>}
               {!!c.steps?.length && (
                 <ol className="steps">
                   {c.steps.map((x, j) => (
@@ -205,11 +264,30 @@ export default function Home() {
                   ))}
                 </ol>
               )}
-              {c.extra && (
+              {!!c.approaches?.length && (
+                <ul className="approaches">
+                  {c.approaches.map((a, j) => (
+                    <li key={j} className="approach">
+                      <div className="approach-head">
+                        <strong className="approach-name">{a.name}</strong>
+                        <span className="approach-badges">
+                          <span className="badge">Time: {a.timeComplexity}</span>
+                          <span className="badge">Space: {a.spaceComplexity}</span>
+                        </span>
+                      </div>
+                      <p className="approach-intuition">{a.intuition}</p>
+                      <p className="approach-tradeoff">{a.tradeoff}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {c.extra ? (
                 <>
                   <p>{c.extra.text}</p>
                   {listen(c.extra.text, true)}
                 </>
+              ) : (
+                c.speakable && (c.say ?? c.text).trim() && listen(c.say ?? c.text, c.english)
               )}
             </div>
           ))}

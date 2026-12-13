@@ -1670,3 +1670,194 @@ test("readerFor('leetcode.com', doc).status() handles Run vs Submit Accepted and
     error: "",
   });
 });
+
+test("extension code phase: reads code+error, inserts code-hint at targetLine, renders Listen, and triggers alternatives on Accepted", async () => {
+  const ctx = await launch();
+  try {
+    const ui = uiFor("hinglish", "roman");
+    const coachCalls: any[] = [];
+    const spoken: string[] = [];
+
+    const LEETCODE_CODE_FLOW = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums and an integer target, return indices of the two numbers.</div>
+<div id="console-wrap"><div data-e2e-locator="console-result"></div></div>
+<div data-e2e-locator="submission-result"></div>
+<script>
+  window.__code = "class Solution {\\npublic:\\n    vector<int> twoSum(vector<int>& nums, int target) {\\n        return {};\\n    }\\n};";
+  window.__edits = [];
+  window.monaco = {
+    Range: class { constructor(...a) { this.a = a; } },
+    editor: { getEditors: () => [
+      {
+        getLayoutInfo: () => ({ height: 600 }),
+        getModel: () => ({ getLanguageId: () => "cpp", getValue: () => window.__code }),
+        pushUndoStop() {},
+        executeEdits(_, edits) {
+          const e = edits[0];
+          window.__edits.push(e);
+          const lines = window.__code.split("\\n");
+          const idx = Math.max(0, e.range.startLineNumber - 1);
+          lines.splice(idx, 0, e.text.replace(/\\n$/, ""));
+          window.__code = lines.join("\\n");
+        },
+      },
+    ] },
+  };
+</script>`;
+
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: LEETCODE_CODE_FLOW }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const pathname = new URL(req.url()).pathname;
+      if (pathname === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
+      if (pathname === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (pathname === "/api/speak") {
+        spoken.push(req.postDataJSON().text);
+        return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
+      }
+      const body = req.postDataJSON();
+      coachCalls.push(body);
+      if (body.step === "code_hint") {
+        return r.fulfill({
+          json: {
+            message: "Complement pehle check karo, phir map mein insert karo.",
+            editorHint: "Check complement before inserting into map",
+            targetLine: 8,
+          },
+        });
+      }
+      if (body.step === "alternatives") {
+        return r.fulfill({
+          json: {
+            message: "Have you thought of any other approaches? Sorting with two pointers avoids extra hash storage.",
+            approaches: [
+              {
+                name: "Sort + Two Pointers",
+                intuition: "Sort value-index pairs and move left/right inward.",
+                timeComplexity: "O(n log n)",
+                spaceComplexity: "O(n)",
+                tradeoff: "Slower than hash map but deterministic memory.",
+              },
+              {
+                name: "Brute Force",
+                intuition: "Check every pair of indices.",
+                timeComplexity: "O(n^2)",
+                spaceComplexity: "O(1)",
+                tradeoff: "Zero extra space but quadratic time.",
+              },
+            ],
+          },
+        });
+      }
+      return r.fulfill({ json: RESTATE });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await panel.getByRole("button", { name: ui.confirmYes }).click();
+    await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+
+    await panel.getByRole("button", { name: ui.skipToCode }).click();
+    await expect(panel.getByRole("button", { name: ui.askHint })).toBeVisible();
+
+    // LeetCode DOM error appears
+    await page.evaluate(() => {
+      document.querySelector('[data-e2e-locator="console-result"]')!.textContent = "Runtime Error\nLine 4: vector out of bounds";
+    });
+
+    await panel.getByRole("button", { name: ui.askHint }).click();
+    const hintCard = panel.locator(".card.nischay", { hasText: "Complement pehle check karo, phir map mein insert karo." });
+    await expect(hintCard).toBeVisible();
+    await expect(hintCard.getByRole("button", { name: ui.listen })).toBeVisible();
+    await hintCard.getByRole("button", { name: ui.listen }).click();
+    await expect.poll(() => spoken).toEqual(["Complement pehle check karo, phir map mein insert karo."]);
+
+    const hintReq = coachCalls.find((c) => c.step === "code_hint");
+    expect(hintReq).toMatchObject({
+      step: "code_hint",
+      error: "Runtime Error\nLine 4: vector out of bounds",
+    });
+    expect(hintReq.code).toContain("vector<int> twoSum");
+
+    // main-world.js inserted indented comment above targetLine 4 (plus pseudocode offset lines)
+    await expect
+      .poll(() => page.evaluate(() => (window as any).__code as string))
+      .toContain("        // Hint: Check complement before inserting into map\n        return {};");
+
+    // Clear console error and switch submission-result to Accepted
+    await page.evaluate(() => {
+      (document.getElementById("console-wrap") as HTMLElement).style.display = "none";
+      document.querySelector('[data-e2e-locator="submission-result"]')!.textContent = "Accepted\nRuntime: 2 ms";
+    });
+
+    const altCard = panel.locator(".card.nischay", { hasText: "Have you thought of any other approaches?" });
+    await expect(altCard).toBeVisible({ timeout: 5000 });
+    await expect(altCard.locator(".approach")).toHaveCount(2);
+    await expect(altCard).toContainText("Sort + Two Pointers");
+    await expect(altCard).toContainText("O(n log n)");
+    await expect(altCard).toContainText("O(n)");
+    await expect(altCard).toContainText("Sort value-index pairs and move left/right inward.");
+    await expect(altCard).toContainText("Slower than hash map but deterministic memory.");
+    await expect(altCard.getByRole("button", { name: ui.listen })).toBeVisible();
+
+    // Further unrelated DOM mutations must not re-trigger alternatives
+    await page.evaluate(() => {
+      const div = document.createElement("div");
+      div.textContent = "Accepted";
+      document.body.append(div);
+    });
+    await page.waitForTimeout(400);
+    expect(coachCalls.filter((c) => c.step === "alternatives")).toHaveLength(1);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test("extension code phase: shows codeHintFailed error card when editor is missing", async () => {
+  const ctx = await launch();
+  try {
+    const ui = uiFor("hinglish", "roman");
+    const NO_EDITOR_LEETCODE = `<!doctype html><title>1. Two Sum - LeetCode</title>
+<div data-track-load="description_content">Given an array of integers nums.</div>`;
+
+    await ctx.route("https://leetcode.com/problems/**", (r) => r.fulfill({ contentType: "text/html", body: NO_EDITOR_LEETCODE }));
+    await ctx.route(`${API}/api/**`, (r) => {
+      const req = r.request();
+      const pathname = new URL(req.url()).pathname;
+      if (pathname === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
+      if (pathname === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (pathname === "/api/speak") return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
+      const body = req.postDataJSON();
+      if (body.step === "code_hint") {
+        return r.fulfill({
+          json: {
+            message: "Check complement before inserting.",
+            editorHint: "Check complement first",
+            targetLine: 1,
+          },
+        });
+      }
+      return r.fulfill({ json: RESTATE });
+    });
+
+    const page = await ctx.newPage();
+    await page.goto("https://leetcode.com/problems/two-sum/");
+    const panel = page.locator("#nischay-root");
+
+    await holdSpace(page);
+    await expect(panel.getByText("Maine yeh samjha")).toBeVisible();
+    await panel.getByRole("button", { name: ui.confirmYes }).click();
+    await expect(panel.getByText("Interview mein aise bolo")).toBeVisible();
+    await panel.getByRole("button", { name: ui.skipToCode }).click();
+
+    await panel.getByRole("button", { name: ui.askHint }).click();
+    await expect(panel.locator(".card.nischay", { hasText: "Check complement before inserting." })).toBeVisible();
+    await expect(panel.locator(".card.error", { hasText: ui.codeHintFailed })).toBeVisible();
+  } finally {
+    await ctx.close();
+  }
+});

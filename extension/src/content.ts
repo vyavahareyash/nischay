@@ -115,6 +115,15 @@ root.innerHTML = `
     font: 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: normal; }
   .steps li { display: flex; gap: 12px; counter-increment: step; }
   .steps li::before { content: counter(step); color: var(--t3); font-variant-numeric: tabular-nums; }
+  .approaches { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; white-space: normal; }
+  .approach { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); }
+  .approach-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  .approach-name { font-size: 13px; font-weight: 600; color: var(--t1); }
+  .approach-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  .badge { padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); background: var(--bg); color: var(--t2);
+    font: 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .approach-intuition, .approach-tradeoff { margin: 0; font-size: 13px; line-height: 18px; color: var(--t2); }
+  .approach-tradeoff { color: var(--t3); font-size: 12px; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .dots { display: inline-flex; gap: 4px; align-items: center; height: 20px; }
   .dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--t3); opacity: .4; animation: dot 1.2s infinite var(--ease); }
@@ -243,13 +252,35 @@ function cardEl(c: Card, s: State) {
   el.className = `card ${c.who}`;
   if (c.who === "you") el.dataset.mark = LANGUAGES[s.language].mark; // drawn by CSS, so it stays out of the card's text
   if (c.title) el.append(Object.assign(document.createElement("h3"), { textContent: c.title }));
-  el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
+  if (c.text) el.append(Object.assign(document.createElement("p"), { textContent: c.text }));
   if (c.steps?.length) {
     const ol = Object.assign(document.createElement("ol"), { className: "steps" });
     ol.append(...c.steps.map((step) => Object.assign(document.createElement("li"), { textContent: step })));
     el.append(ol);
   }
+  if (c.approaches?.length) {
+    const ul = Object.assign(document.createElement("ul"), { className: "approaches" });
+    for (const a of c.approaches) {
+      const li = Object.assign(document.createElement("li"), { className: "approach" });
+      const head = Object.assign(document.createElement("div"), { className: "approach-head" });
+      head.append(Object.assign(document.createElement("strong"), { className: "approach-name", textContent: a.name }));
+      const badges = Object.assign(document.createElement("span"), { className: "approach-badges" });
+      badges.append(
+        Object.assign(document.createElement("span"), { className: "badge", textContent: `Time: ${a.timeComplexity}` }),
+        Object.assign(document.createElement("span"), { className: "badge", textContent: `Space: ${a.spaceComplexity}` }),
+      );
+      head.append(badges);
+      li.append(
+        head,
+        Object.assign(document.createElement("p"), { className: "approach-intuition", textContent: a.intuition }),
+        Object.assign(document.createElement("p"), { className: "approach-tradeoff", textContent: a.tradeoff }),
+      );
+      ul.append(li);
+    }
+    el.append(ul);
+  }
   if (c.extra) el.append(Object.assign(document.createElement("p"), { textContent: c.extra.text }), listen(c.extra.text, s, true));
+  else if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));
   return el;
 }
 
@@ -323,17 +354,49 @@ function render(s: State) {
   );
 }
 
+let readSeq = 0;
+const readCodeFromPage = (): Promise<{ code: string; lang: string }> =>
+  new Promise((resolve) => {
+    const id = `rc_${++readSeq}`;
+    const done = (val: { code: string; lang: string }) => {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMsg);
+      resolve(val);
+    };
+    const timer = setTimeout(() => done({ code: "", lang: "" }), 500);
+    const onMsg = (e: MessageEvent) => {
+      if (e.source === window && e.data?.nischay === "code-read" && e.data?.id === id) {
+        done({
+          code: typeof e.data.code === "string" ? e.data.code : "",
+          lang: typeof e.data.lang === "string" ? e.data.lang : "",
+        });
+      }
+    };
+    window.addEventListener("message", onMsg);
+    window.postMessage({ nischay: "read-code", id }, "*");
+  });
+
+const readCodeContext = async () => {
+  const [{ code }, st] = await Promise.all([readCodeFromPage(), Promise.resolve(site.status())]);
+  return { code, error: st.error, accepted: st.accepted };
+};
+
 const session = createSession({
   api,
   problem: readProblem,
   writePseudocode: (steps, title, fromHydrate) => window.postMessage({ nischay: "pseudocode", steps, title, fromHydrate }, "*"),
+  readCodeContext,
+  insertCodeHint: (hint, targetLine) => window.postMessage({ nischay: "code-hint", hint, targetLine }, "*"),
   onChange: render,
   autoHydrate: false,
 });
 
 window.addEventListener("message", (e) => {
-  if (e.source === window && e.data?.nischay === "pseudocode-failed" && !e.data?.fromHydrate)
+  if (e.source !== window || !e.data?.nischay) return;
+  if (e.data.nischay === "pseudocode-failed" && !e.data?.fromHydrate)
     session.note({ who: "error", text: session.state.ui.editorMissing });
+  if (e.data.nischay === "code-hint-failed")
+    session.note({ who: "error", text: session.state.ui.codeHintFailed });
 });
 
 let lastTitle = "";
@@ -345,8 +408,23 @@ const checkProblem = () => {
   }
 };
 checkProblem();
+let outcomeTimer: ReturnType<typeof setTimeout> | undefined;
+const scheduleOutcomeCheck = () => {
+  if (outcomeTimer) clearTimeout(outcomeTimer);
+  outcomeTimer = setTimeout(() => {
+    outcomeTimer = undefined;
+    if (session.state.phase !== "code") return;
+    if (session.state.busy) return scheduleOutcomeCheck();
+    if (site.status().accepted) void session.notifyCodeOutcome({ accepted: true });
+  }, 200);
+};
 const observer = new MutationObserver((mutations) => {
   checkProblem();
+  const external = mutations.some((m) => {
+    const el = m.target instanceof Element ? m.target : m.target.parentElement;
+    return !el?.closest("#nischay-root");
+  });
+  if (session.state.phase === "code" && external) scheduleOutcomeCheck();
   if (layout.mode === "dock" && !layout.closed && mutations.some((m) => !(m.target as Element)?.closest?.("#nischay-root, .view-lines, .CodeMirror-code, .ace_content")))
     scheduleReclamp();
 });

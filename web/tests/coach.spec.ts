@@ -2408,3 +2408,101 @@ test("runAlternatives: blank message and empty approaches skips adding an empty 
     ses.dispose();
   });
 });
+
+test("web demo code phase: demo error box feeds code_hint, inserts comment in Monaco, renders Listen and structured alternatives card", async ({ page }) => {
+  await fakeMic(page);
+  const sent: any[] = [];
+  const spoken: string[] = [];
+  await page.route("**/api/speak", async (route) => {
+    spoken.push(route.request().postDataJSON().text);
+    await route.fulfill({ body: VOICE_WAV, contentType: "audio/wav" });
+  });
+  await page.route("**/api/coach", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (body.step === "code_hint") {
+      return route.fulfill({
+        json: {
+          message: "Check whether the complement is already in the map before returning.",
+          editorHint: "Verify complement index differs from current index",
+          targetLine: 7,
+        },
+      });
+    }
+    if (body.step === "alternatives") {
+      return route.fulfill({
+        json: {
+          message: "Have you thought of any other approaches? Sorting with two pointers trades extra time for less hashing.",
+          approaches: [
+            {
+              name: "Sort + Two Pointers",
+              intuition: "Sort value-index pairs and scan from both ends.",
+              timeComplexity: "O(n log n)",
+              spaceComplexity: "O(n)",
+              tradeoff: "Predictable memory without hash collisions.",
+            },
+            {
+              name: "Brute Force",
+              intuition: "Compare all pairs i < j.",
+              timeComplexity: "O(n^2)",
+              spaceComplexity: "O(1)",
+              tradeoff: "No extra space, slower on large inputs.",
+            },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ json: UNDERSTOOD });
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+  });
+  await page.goto("/");
+
+  await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
+  await speak(page, "use a hash map");
+  await expect(page.getByText("Here's what I understood")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, that's right" }).click();
+  await expect(page.getByText("Say it like this in an interview")).toBeVisible();
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# 1. Create an empty hash map");
+
+  await page.getByRole("button", { name: "Skip to coding" }).click();
+  const errorBox = page.getByLabel("Run error / test output (for demo)");
+  await expect(errorBox).toBeVisible();
+  await errorBox.fill("IndexError: list index out of range");
+
+  await page.getByRole("button", { name: "Give me a hint" }).click();
+  const hintCard = page.locator(".card.nischay", { hasText: "Check whether the complement is already in the map before returning." });
+  await expect(hintCard).toBeVisible();
+  await expect(hintCard.getByRole("button", { name: "Listen" })).toBeVisible();
+  await hintCard.getByRole("button", { name: "Listen" }).click();
+  await expect.poll(() => spoken).toEqual(["Check whether the complement is already in the map before returning."]);
+
+  const hintReq = sent.find((b) => b.step === "code_hint");
+  expect(hintReq).toMatchObject({
+    step: "code_hint",
+    error: "IndexError: list index out of range",
+  });
+  expect(hintReq.code).toContain("# 1. Create an empty hash map");
+  await expect(page.locator(".monaco-editor .view-lines")).toContainText("# Hint: Verify complement index differs from current index");
+
+  await page.getByRole("button", { name: "Other approaches" }).click();
+  const altCard = page.locator(".card.nischay", { hasText: "Have you thought of any other approaches?" });
+  await expect(altCard).toBeVisible();
+  await expect(altCard.locator(".approach")).toHaveCount(2);
+  await expect(altCard).toContainText("Sort + Two Pointers");
+  await expect(altCard).toContainText("O(n log n)");
+  await expect(altCard).toContainText("O(n)");
+  await expect(altCard).toContainText("Sort value-index pairs and scan from both ends.");
+  await expect(altCard).toContainText("Predictable memory without hash collisions.");
+  await expect(altCard.getByRole("button", { name: "Listen" })).toBeVisible();
+  await altCard.getByRole("button", { name: "Listen" }).click();
+  await expect.poll(() => spoken).toEqual([
+    "Check whether the complement is already in the map before returning.",
+    "Have you thought of any other approaches? Sorting with two pointers trades extra time for less hashing.",
+  ]);
+
+  const altReq = sent.find((b) => b.step === "alternatives");
+  expect(altReq.code).toContain("# Hint: Verify complement index differs from current index");
+});
