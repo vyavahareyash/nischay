@@ -81,3 +81,35 @@ test("interview understand: a restate is never spoken early", async () => {
     expect(spoken).toEqual([]);
   } finally { close(); }
 });
+
+test("ask: interviewer system with role and tone, earlier questions sent", async () => {
+  const { llm, seen, close } = await cannedLlm({ question: "Why MongoDB over Postgres?" });
+  try {
+    const r = await coach({ step: "ask", mode: "interview", role: "Backend", interviewer: "tough", transcript: "-", pitch: "So, I built…", drill: [{ question: "What was your part?", content: 2 }] }, llm);
+    expect(r).toMatchObject({ status: 200, data: { question: "Why MongoDB over Postgres?" } });
+    expect(JSON.stringify(seen.body)).toContain("What was your part?");
+  } finally { close(); }
+});
+
+test("answer: follow_up allowed once, then the schema only allows answer", async () => {
+  const fu = { move: "follow_up", message: "Kaunsa data store kiya?", interview: "", content: { score: 0, strength: "", improve: "" } };
+  const one = await cannedLlm(fu);
+  try {
+    const body = { step: "answer", mode: "interview", role: "SDE", interviewer: "lead", question: "Why MongoDB?", transcript: "Student: pata nahi" };
+    expect((await coach({ ...body, follow_ups: 0 }, one.llm)).data.move).toBe("follow_up");
+    expect(JSON.stringify(one.seen.body)).toContain("follow_up");
+    const capped = await coach({ ...body, follow_ups: 1 }, one.llm);
+    expect(capped.status).toBe(502); // the canned model ignored the restricted schema
+    expect(JSON.stringify(one.seen.body)).not.toMatch(/"enum":\[[^\]]*follow_up/);
+  } finally { one.close(); }
+});
+
+test("interview score uses its own prompt; coding score unchanged", async () => {
+  const { llm, seen, close } = await cannedLlm({ attempt: true, score: 4, strength: "Clear.", improve: "Say your part first." });
+  try {
+    await coach({ step: "score", mode: "interview", role: "SDE", interviewer: "lead", transcript: "So I built…", reference: "So, I built…" }, llm);
+    expect(JSON.stringify(seen.body)).not.toContain("time complexity");
+    await coach({ step: "score", transcript: "So I used a map", reference: "So, a map" }, llm);
+    expect(JSON.stringify(seen.body)).toContain("time complexity");
+  } finally { close(); }
+});
