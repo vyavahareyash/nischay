@@ -22,12 +22,15 @@ export function gate(u: Understanding, asked: number, hints: number, ui: Ui, sho
 }
 
 // From a partly streamed reply, the finished sentences of message so far, to be spoken while Gemini writes the rest.
-// undefined: the move isn't known yet. []: nothing to say early (a yes/no, a Score). A sentence ends at . ? ! । or ॥
-// followed by whitespace (so "1.5" never splits); the last piece counts once the JSON string has closed.
-export function spokenSentences(json: string): string[] | undefined {
-  const move = /"move"\s*:\s*"(\w+)"/.exec(json)?.[1];
-  if (move === undefined) return /"attempt"\s*:/.test(json) ? [] : undefined;
-  if (move === "confirmed" || move === "rejected") return [];
+// When requireMove is true: undefined until move is known; [] if nothing to say early (yes/no, Score).
+// When requireMove is false: skips the move gate and extracts sentences directly from message.
+// A sentence ends at . ? ! । or ॥ followed by whitespace (so "1.5" never splits); the last piece counts once closed.
+export function spokenSentences(json: string, requireMove = true): string[] | undefined {
+  if (requireMove) {
+    const move = /"move"\s*:\s*"(\w+)"/.exec(json)?.[1];
+    if (move === undefined) return /"attempt"\s*:/.test(json) ? [] : undefined;
+    if (move === "confirmed" || move === "rejected") return [];
+  }
   const m = /"message"\s*:\s*"((?:[^"\\]|\\.)*)(")?/.exec(json);
   if (!m) return [];
   const text = JSON.parse(`"${m[1].replace(/\\u[0-9a-fA-F]{0,3}$/, "")}"`) as string; // drop a half-streamed \u escape

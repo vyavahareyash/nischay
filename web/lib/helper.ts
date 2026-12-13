@@ -1,4 +1,5 @@
 import type { Cost } from "./cost";
+import { spokenSentences } from "./coach";
 import { generate, type Llm } from "./llm";
 import { DEFAULT_LANGUAGE, isLanguage, type Language } from "./languages";
 import {
@@ -87,10 +88,19 @@ async function runHelperCall<T>(
   normalize: (parsed: Record<string, unknown>) => T,
   onSpeak?: (text: string) => void,
 ): Promise<{ status: number; data: T | { error: string }; cost?: Cost }> {
-  void onSpeak;
   let cost: Cost | undefined;
   try {
-    const r = await generate(llm, req);
+    let spoken = 0;
+    const r = await generate(
+      llm,
+      req,
+      onSpeak
+        ? (text) => {
+            const said = spokenSentences(text, false) ?? [];
+            for (; spoken < said.length; spoken++) onSpeak(said[spoken]);
+          }
+        : undefined,
+    );
     cost = r.cost;
     const parsed = JSON.parse(r.text);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {

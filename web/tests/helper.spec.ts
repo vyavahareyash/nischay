@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { createServer } from "node:http";
+import { POST as COACH_POST } from "../app/api/coach/route";
+import { spokenSentences } from "../lib/coach";
 import type { Llm } from "../lib/llm";
 import { LANGUAGES, type Language } from "../lib/languages";
 import { sanitizeEditorHint, helperHint, helperAlternatives } from "../lib/helper";
@@ -244,4 +246,184 @@ test("helperAlternatives caps approaches to 3 normalized entries and guarantees 
     expect(typeof r.data.error).toBe("string");
     expect(r.cost).toEqual({ provider: "llm", units: 150, inr: expect.any(Number) });
   });
+});
+
+async function withEnv(vars: Record<string, string | undefined>, fn: () => Promise<void>) {
+  const saved: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(vars)) {
+    saved[k] = process.env[k];
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  try {
+    await fn();
+  } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
+
+test("spokenSentences extracts message sentences directly when requireMove is false", () => {
+  expect(spokenSentences('{"message":"First check bounds. ', false)).toEqual(["First check bounds."]);
+  expect(spokenSentences('{"message":"First check bounds. Then trace."}', false)).toEqual([
+    "First check bounds.",
+    "Then trace.",
+  ]);
+  expect(spokenSentences('{"message":"First check bounds. ')).toBeUndefined();
+});
+
+test("/api/coach POST routes code_hint and alternatives via LLM_REASONING_MODEL as JSON and NDJSON stream", async () => {
+  const hintReply = {
+    message: "First check bounds. Then trace the loop.",
+    editorHint: "Check index < nums.length",
+    targetLine: 3,
+  };
+  const altReply = {
+    message: "Think about trading space for time. Would a lookup help?",
+    approaches: [
+      {
+        name: "Hash Map",
+        intuition: "Store seen values and look up complement.",
+        timeComplexity: "O(n)",
+        spaceComplexity: "O(n)",
+        tradeoff: "Uses extra memory for linear time.",
+      },
+    ],
+  };
+
+  await withFakeLlm(
+    (seen) => {
+      const userPrompt = String(seen.body?.messages?.[1]?.content ?? "");
+      if (userPrompt.includes("alternative approaches")) return { kind: "json", body: altReply };
+      return { kind: "json", body: hintReply };
+    },
+    async (llm, requests) => {
+      await withEnv(
+        {
+          RATE_LIMIT: undefined,
+          LLM_PROVIDER: "openai",
+          LLM_API_KEY: llm.apiKey,
+          LLM_BASE_URL: llm.baseUrl,
+          LLM_MODEL: "fake-fast-model",
+          LLM_REASONING_MODEL: "fake-reasoning-model",
+        },
+        async () => {
+          const makeReq = (body: object, accept?: string) =>
+            new Request("http://localhost/api/coach", {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                ...(accept ? { accept } : {}),
+              },
+              body: JSON.stringify(body),
+            });
+
+          const hintRes = await COACH_POST(
+            makeReq({
+              step: "code_hint",
+              problem: { title: "Two Sum", statement: "Return indices." },
+              language: "english",
+              code: "for (let i = 0; i <= nums.length; i++) {}",
+            }),
+          );
+          expect(hintRes.status).toBe(200);
+          expect(await hintRes.json()).toEqual(hintReply);
+
+          const altRes = await COACH_POST(
+            makeReq({
+              step: "alternatives",
+              problem: { title: "Two Sum", statement: "Return indices." },
+              language: "english",
+              code: "function twoSum() {}",
+              approach: "nested loops",
+            }),
+          );
+          expect(altRes.status).toBe(200);
+          expect(await altRes.json()).toEqual(altReply);
+
+          const hintStreamRes = await COACH_POST(
+            makeReq(
+              {
+                step: "code_hint",
+                problem: { title: "Two Sum", statement: "Return indices." },
+                language: "english",
+                code: "for (let i = 0; i <= nums.length; i++) {}",
+              },
+              "application/x-ndjson",
+            ),
+          );
+          expect(hintStreamRes.status).toBe(200);
+          expect(hintStreamRes.headers.get("content-type")).toContain("application/x-ndjson");
+          const hintLines = (await hintStreamRes.text())
+            .trim()
+            .split("\n")
+            .map((line) => JSON.parse(line));
+          expect(hintLines.slice(0, -1)).toEqual([
+            { speak: "First check bounds." },
+            { speak: "Then trace the loop." },
+          ]);
+          expect(hintLines.at(-1)).toEqual(hintReply);
+
+          const altStreamRes = await COACH_POST(
+            makeReq(
+              {
+                step: "alternatives",
+                problem: { title: "Two Sum", statement: "Return indices." },
+                language: "english",
+                code: "function twoSum() {}",
+                approach: "nested loops",
+              },
+              "application/x-ndjson",
+            ),
+          );
+          expect(altStreamRes.status).toBe(200);
+          expect(altStreamRes.headers.get("content-type")).toContain("application/x-ndjson");
+          const altLines = (await altStreamRes.text())
+            .trim()
+            .split("\n")
+            .map((line) => JSON.parse(line));
+          expect(altLines.slice(0, -1)).toEqual([
+            { speak: "Think about trading space for time." },
+            { speak: "Would a lookup help?" },
+          ]);
+          expect(altLines.at(-1)).toEqual(altReply);
+
+          expect(requests).toHaveLength(4);
+          for (const r of requests) {
+            expect(r.body.model).toBe("fake-reasoning-model");
+          }
+        },
+      );
+    },
+  );
+});
+
+test("/api/coach POST returns 503 for code_hint and alternatives when keys are unset", async () => {
+  await withEnv(
+    {
+      RATE_LIMIT: undefined,
+      GEMINI_API_KEY: undefined,
+      LLM_PROVIDER: undefined,
+      LLM_API_KEY: undefined,
+      LLM_BASE_URL: undefined,
+      LLM_MODEL: undefined,
+      LLM_REASONING_MODEL: undefined,
+    },
+    async () => {
+      for (const step of ["code_hint", "alternatives"]) {
+        const res = await COACH_POST(
+          new Request("http://localhost/api/coach", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ step, code: "x = 1" }),
+          }),
+        );
+        expect(res.status).toBe(503);
+        const body = await res.json();
+        expect(typeof body.error).toBe("string");
+      }
+    },
+  );
 });
