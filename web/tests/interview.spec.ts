@@ -128,6 +128,18 @@ test("answer: follow_up allowed once, then the schema only allows answer", async
   } finally { one.close(); }
 });
 
+test("answer: an empty interview is a 502; a missing content is defaulted and clamped", async () => {
+  const body = { step: "answer", mode: "interview", role: "SDE", interviewer: "lead", question: "Why?", transcript: "Student: x", follow_ups: 0 } as const;
+  const empty = await cannedLlm({ move: "answer", message: "", interview: " ", content: { score: 3, strength: "", improve: "" } });
+  const bare = await cannedLlm({ move: "answer", message: "", interview: "I used Postgres." });
+  const big = await cannedLlm({ move: "answer", message: "", interview: "I used Postgres.", content: { score: 9 } });
+  try {
+    expect((await coach(body, empty.llm)).status).toBe(502);
+    expect(await coach(body, bare.llm)).toMatchObject({ status: 200, data: { content: { score: 0, strength: "", improve: "" } } });
+    expect((await coach(body, big.llm)).data.content).toEqual({ score: 5, strength: "", improve: "" });
+  } finally { empty.close(); bare.close(); big.close(); }
+});
+
 test("interview score uses its own prompt; coding score unchanged", async () => {
   const { llm, seen, close } = await cannedLlm({ attempt: true, score: 4, strength: "Clear.", improve: "Say your part first." });
   try {
@@ -183,9 +195,9 @@ const ANSWER = { move: "answer", message: "", interview: "I used Postgres becaus
 const FOLLOW_UP = { move: "follow_up", message: "Kaunsa database use kiya tha?", interview: "", content: { score: 0, strength: "", improve: "" } };
 const SCORE = { attempt: true, score: 4, strength: "Clear.", improve: "Say your part first." };
 
-async function mockInterview(page: Page, o: { answers?: object[]; scores?: object[]; askDelay?: { n: number; ms: number } } = {}) {
+async function mockInterview(page: Page, o: { answers?: object[]; scores?: object[]; askDelay?: { n: number; ms: number }; askFail?: number } = {}) {
   const sent: any[] = [];
-  const understand = [RESTATE, CONFIRMED];
+  const understand = [RESTATE, CONFIRMED, RESTATE, CONFIRMED]; // a second telling after Retell
   const answers = [...(o.answers ?? [])];
   const scores = [...(o.scores ?? [])];
   let asked = 0;
@@ -198,6 +210,7 @@ async function mockInterview(page: Page, o: { answers?: object[]; scores?: objec
     if (body.step === "answer") return route.fulfill({ json: answers.shift() ?? ANSWER });
     const n = ++asked;
     if (o.askDelay?.n === n) await new Promise((r) => setTimeout(r, o.askDelay!.ms));
+    if (o.askFail === n) return route.fulfill({ status: 500, json: { error: "boom" } });
     return route.fulfill({ json: { question: `Question ${n}?` } });
   });
   return sent;
@@ -293,6 +306,50 @@ test.describe("interview page", () => {
     await expect.poll(() => sent.length).toBeGreaterThan(before);
     expect(sent[before].step).toBe("score");
     expect(sent.filter((b) => b.step === "understand")).toHaveLength(2);
+  });
+
+  test("a failed ask mid-Depth retries on the next utterance, never re-scoring", async ({ page }) => {
+    const sent = await mockInterview(page, { askFail: 2 });
+    await toFirstQuestion(page);
+    await drillQuestion(page, 1);
+    await expect(page.getByText(/Coach unavailable/)).toBeVisible();
+    const scores = sent.filter((b) => b.step === "score").length;
+    await speak(page, "ready");
+    await expect(page.getByText("Question 3?")).toBeVisible();
+    expect(sent.filter((b) => b.step === "score")).toHaveLength(scores); // the retry is an ask, not a score
+    for (let n = 2; n <= 4; n++) {
+      await drillQuestion(page, n);
+      if (n < 4) await expect(page.getByText(`Question ${n + 2}?`)).toBeVisible();
+    }
+    const rows = page.getByRole("region", { name: "Interview Report" }).locator(".questions li strong");
+    await expect(rows).toHaveCount(4);
+    expect(new Set(await rows.allTextContents()).size).toBe(4);
+  });
+
+  test("a new interview opens with the project prompt, not the coding greeting", async ({ page }) => {
+    await mockInterview(page);
+    await setup(page);
+    await expect(page.getByText(/Tell me about a project you built/)).toBeVisible();
+    await expect(page.getByText(/Explain your approach/)).toHaveCount(0);
+  });
+
+  test("Retell runs Story again and updates the same saved Project", async ({ page }) => {
+    const sent = await mockInterview(page);
+    await setup(page);
+    await speak(page, "maine ek food app banaya");
+    await expect(page.getByText(RESTATE.message)).toBeVisible();
+    await speak(page, "haan");
+    await expect(page.getByText(RESTATE.interview)).toBeVisible();
+    await page.reload();
+    await page.getByLabel("Project").selectOption({ label: "Campus Food App" });
+    await page.getByRole("button", { name: "Retell this project" }).click();
+    await speak(page, "maine ek food app banaya");
+    await expect(page.getByText(RESTATE.message)).toBeVisible();
+    await speak(page, "haan");
+    await expect(page.getByText(RESTATE.interview)).toBeVisible();
+    expect(sent.filter((b) => b.step === "understand")).toHaveLength(4);
+    const ids = await page.evaluate(() => JSON.parse(localStorage.getItem("nischay.projects") ?? "[]").map((p: { id: string }) => p.id));
+    expect(ids).toHaveLength(1);
   });
 
   test("pitch is saved at confirmation and survives reload", async ({ page }) => {

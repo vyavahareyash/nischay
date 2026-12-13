@@ -142,6 +142,7 @@ Follow-up questions already asked for this question: ${followUps} of at most ${M
 Choose ONE move, taking the first rule that applies:
 1. "follow_up": the student's answer has nothing usable (for example "pata nahi", "I don't know", or off-topic) and follow-ups asked is below ${MAX_FOLLOW_UPS}. message is one short question in the language you reply in that helps them try again. interview is "" and content is { score: 0, strength: "", improve: "" }.
 2. "answer": otherwise. message is "". interview is the student's answer in 2 to 4 short spoken English sentences, strengthened ONLY from the student's own words: never add a reason, fact or number they did not give. content judges how well the student's ORIGINAL answer answered the question: score 0 to 5, strength (one short spoken sentence), improve (one short spoken sentence).
+If there is nothing usable and no follow-up is allowed, use "answer": interview says so plainly in one honest English sentence, and content.score is 0. Never invent.
 Return JSON: move, message, interview, content.`,
   interviewScore: (t: string, ref: string) => `Model answer:
 """${ref}"""

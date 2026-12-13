@@ -187,7 +187,13 @@ export async function coach(
     const parsed = JSON.parse(text);
     if (step === "ask") return { status: 200, data: { question: String(parsed.question ?? "") }, cost };
     if (step === "answer" && parsed.move === "follow_up" && followUps >= MAX_FOLLOW_UPS) return { status: 502, data: { error: "follow-up cap" }, cost };
-    if (step === "answer") return { status: 200, data: parsed, cost };
+    if (step === "answer" && parsed.move === "follow_up" && !String(parsed.message ?? "").trim()) return { status: 502, data: { error: "empty follow-up" }, cost };
+    if (step === "answer") {
+      if (parsed.move !== "follow_up" && !(typeof parsed.interview === "string" && parsed.interview.trim())) return { status: 502, data: { error: "empty answer" }, cost };
+      const c = parsed.content ?? {};
+      parsed.content = { score: Math.min(5, Math.max(0, Math.round(Number(c.score)) || 0)), strength: typeof c.strength === "string" ? c.strength : "", improve: typeof c.improve === "string" ? c.improve : "" };
+      return { status: 200, data: parsed, cost };
+    }
     if (step === "score") return { status: 200, data: parsed as Score, cost };
     const u: Understanding = { steps: [], pseudocode: [], interview: "", ...parsed }; // pseudocode and interview are optional
     if (interview) u.steps = PITCH_STEPS.map((name) => ({ step: name, said: u.steps.some((s) => s.step === name && s.said) })); // the Pitch checklist is fixed: a missing item is unsaid

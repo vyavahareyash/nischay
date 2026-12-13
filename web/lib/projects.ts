@@ -12,7 +12,11 @@ export function loadProjects(store?: Storage): SavedProject[] {
     if (!Array.isArray(v)) return [];
     return v
       .filter((p) => p && typeof p.id === "string" && typeof p.title === "string" && typeof p.pitch === "string")
-      .map((p) => ({ ...p, reports: Array.isArray(p.reports) ? p.reports : [] }));
+      .map((p) => ({
+        ...p,
+        storyScore: Number.isFinite(p.storyScore) ? p.storyScore : 1,
+        reports: Array.isArray(p.reports) ? p.reports.filter((r: any) => r && Number.isFinite(r.overall)) : [],
+      }));
   } catch {
     return [];
   }

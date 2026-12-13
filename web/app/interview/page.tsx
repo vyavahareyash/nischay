@@ -54,7 +54,8 @@ export default function InterviewPage() {
 
   const role = roleChoice === OTHER ? otherRole.trim() : roleChoice;
 
-  function begin(c: Config) {
+  // retell: a saved Project goes back through Story; saved.current keeps its id, so the new Pitch updates the same entry.
+  function begin(c: Config, retell = false) {
     const id = ++gen.current;
     config.current = c;
     const prev = saved.current;
@@ -62,7 +63,7 @@ export default function InterviewPage() {
       api: fetchApi("", { "X-Nischay-Install": installId() }),
       problem: () => undefined,
       writePseudocode: () => {},
-      interview: { role: c.role, interviewer: c.interviewer, saved: prev ? { pitch: prev.pitch, storyScore: prev.storyScore } : undefined },
+      interview: { role: c.role, interviewer: c.interviewer, saved: prev && !retell ? { pitch: prev.pitch, storyScore: prev.storyScore } : undefined },
       onChange: (st) => id === gen.current && setS(st),
       onPitch: (p) => {
         if (id !== gen.current) return;
@@ -82,12 +83,12 @@ export default function InterviewPage() {
     setSes(next);
   }
 
-  function start() {
+  function start(retell = false) {
     const p = projects.find((x) => x.id === projectId);
     saved.current = p ? { id: p.id, title: p.title, pitch: p.pitch, storyScore: p.storyScore } : null;
     setTitle(p?.title ?? "");
     setLastOverall(null);
-    begin({ role, interviewer, projectId });
+    begin({ role, interviewer, projectId }, retell);
   }
 
   // A Project saved mid-session is a saved Project from here on, so it restarts at the Model Explanation.
@@ -161,9 +162,14 @@ export default function InterviewPage() {
               ))}
             </select>
           </label>
-          <button className="start" disabled={!role} onClick={start}>
+          <button className="start" disabled={!role} onClick={() => start()}>
             Start
           </button>
+          {projectId !== NEW && (
+            <button disabled={!role} onClick={() => start(true)}>
+              Retell this project
+            </button>
+          )}
           <p>
             <Link href="/">Back to the coding practice</Link>
           </p>

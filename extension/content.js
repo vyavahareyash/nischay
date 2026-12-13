@@ -658,7 +658,10 @@
     let sayBack = null;
     const seed = (s) => {
       const sv = host.interview?.saved;
-      if (!sv) return s;
+      if (!sv) {
+        if (!host.interview) return s;
+        return { ...s, cards: [{ who: "nischay", text: "Tell me about a project you built: the problem, what you built, your part, and the result. Any language mix works.", english: true }] };
+      }
       understood = { steps: [], move: "restate", message: "", pseudocode: [], interview: sv.pitch };
       storyVal = sv.storyScore;
       const card = { who: "nischay", title: s.ui.interviewTitle, text: s.ui.nowYou, say: uiFor(s.language, "native").nowYou, extra: { text: sv.pitch, english: true } };
@@ -1015,7 +1018,7 @@
       if (host.interview) {
         storyVal = storyScore(questionsAsked, hintsGiven);
         const description = turns.filter((t) => t.startsWith("Student")).map((t) => t.replace(/^Student[^:]*: /, "")).join("\n");
-        host.onPitch?.({ title: understood.title ?? "My project", description, pitch: understood.interview, storyScore: storyVal });
+        host.onPitch?.({ title: understood.title || "My project", description, pitch: understood.interview, storyScore: storyVal });
       } else writePseudocode(understood.pseudocode);
       attempts = 0;
       add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
@@ -1071,11 +1074,14 @@
       attempts++;
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
       const parts = [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain];
+      if (host.interview) parts.splice(0, 2, ...parts.slice(0, 2).filter(Boolean));
       if (host.interview && over) parts.pop();
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: parts.join("\n\n"), english: true });
       if (host.interview) {
         if (!over) return;
         pitchScore = s.score;
+        set({ phase: "drill" });
+        question = "";
         return ask();
       }
       if (over) set({ phase: "done" });
@@ -1096,6 +1102,7 @@
     }
     async function drill(text) {
       const e = epoch;
+      if (!question) return ask();
       if (!sayBack) {
         const a = await coach({ step: "answer", question, transcript: [...answers, `Student: ${text}`].join("\n"), follow_ups: followUps, heard: text });
         if (!a || e !== epoch) return;
@@ -1113,6 +1120,8 @@
       if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
       const { content } = sayBack;
       results.push({ question, content: content.score, strength: content.strength, improve: content.improve, sayBack: s.score });
+      sayBack = null;
+      question = "";
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve].filter(Boolean).join("\n\n"), english: true });
       if (results.length < MAX_DRILL_QUESTIONS) return ask();
       const report = buildReport({ role: host.interview.role, interviewer: host.interview.interviewer, pitch: understood?.interview ?? "", pitchScore, questions: results, storyScore: storyVal });
@@ -1266,7 +1275,7 @@
     function reset(language, clearSaved = false, nextProblem) {
       stopLoop();
       const prevKey = problemKeyOf(problem);
-      if (clearSaved) {
+      if (clearSaved && !host.interview) {
         saveSeq.set(prevKey, (saveSeq.get(prevKey) ?? 0) + 1);
         pendingSaves.delete(prevKey);
         if (host.api.deleteSession) {
