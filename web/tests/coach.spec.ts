@@ -2610,13 +2610,34 @@ test("formatApproachesSpeech & matchApproach: formats spoken approaches and matc
     { name: "Two-Pass Hash Map", intuition: "Two loops.", timeComplexity: "O(n)", spaceComplexity: "O(n)", tradeoff: "Two passes." },
   ];
   expect(matchApproach("test case 1 failed", mapApproaches)).toBeNull();
+  expect(matchApproach("test #1 failed", mapApproaches)).toBeNull();
+  expect(matchApproach("why did test number 1 fail?", mapApproaches)).toBeNull();
+  expect(matchApproach("line no. 2 has an error", mapApproaches)).toBeNull();
+  expect(matchApproach("input number 1 returns wrong value", mapApproaches)).toBeNull();
   expect(matchApproach("it returns 1 instead of 2", mapApproaches)).toBeNull();
   expect(matchApproach("why is one missing", mapApproaches)).toBeNull();
   expect(matchApproach("pehle loop mein bug hai", mapApproaches)).toBeNull();
+  expect(matchApproach("ek baar samjhao", mapApproaches)).toBeNull();
+  expect(matchApproach("can you explain this one?", mapApproaches)).toBeNull();
+  expect(matchApproach("should I try one loop?", mapApproaches)).toBeNull();
+  expect(matchApproach("tell me if two loops work", mapApproaches)).toBeNull();
+  expect(matchApproach("दूसरा approach बताओ", mapApproaches)).toBeNull();
   expect(matchApproach("why is my hash map failing?", mapApproaches)).toBeNull();
   expect(matchApproach("my two pointers loop goes out of bounds", approaches)).toBeNull();
+  // Explicit noun-paired cardinals still match
+  expect(matchApproach("one approach", approaches)?.name).toBe("Brute Force Pair Search");
+  expect(matchApproach("ek approach", approaches)?.name).toBe("Brute Force Pair Search");
+  expect(matchApproach("tell me about approach two", approaches)?.name).toBe("Sort and Two Pointers");
   // Most specific name match wins over shorter prefix
   expect(matchApproach("explain two-pass hash map", mapApproaches)?.name).toBe("Two-Pass Hash Map");
+
+  // Nested Big-O & Hindi danda punctuation in formatApproachesSpeech
+  const logSpeech = formatApproachesSpeech([
+    { name: "Binary Search।", intuition: "Search sorted half।", timeComplexity: "O(log(n))", spaceComplexity: "O(n^3)", tradeoff: "" },
+  ]);
+  expect(logSpeech).toContain("Approach 1: Binary Search.");
+  expect(logSpeech).toContain("O of log(n)");
+  expect(logSpeech).toContain("O of n cubed");
 });
 
 test("code phase: alternatives speaks suggested approaches in chunks <= 800 chars and voice selects approach by number or name", async ({ page }) => {
@@ -2775,4 +2796,71 @@ test("code phase: hydrated session restores lastApproaches so voice number selec
     step: "explain_approach",
     selectedApproach: { name: "Hash Set" },
   });
+});
+
+test("code phase: Tap to interrupt stops post-stream TTS without emitting holdLonger", async ({ page }) => {
+  await fakeMic(page);
+  await recordSpeaks(page, 2500);
+  await page.addInitScript(() => {
+    localStorage.setItem("nischay.language", "english");
+    localStorage.setItem("nischay.handsFree", "true");
+    // Slow down /api/speak audio playback cleanly by delaying response slightly
+    const real = window.fetch;
+    window.fetch = async (input, init) => {
+      if (String(input).endsWith("/api/speak")) {
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      return real(input, init);
+    };
+  });
+  await page.route("**/api/session*", (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            persisted: true,
+            session: {
+              cards: [{ who: "nischay", text: "Ready to code." }],
+              phase: "code",
+              language: "english",
+              script: "native",
+              turns: [],
+              questionsAsked: 0,
+              hintsGiven: 0,
+              attempts: 0,
+              understood: null,
+            },
+          },
+        })
+      : route.fulfill({ json: { ok: true, persisted: true } }),
+  );
+  await page.route("**/api/coach", (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { keySet: true } });
+    const body = route.request().postDataJSON();
+    if (body.step === "alternatives") {
+      return route.fulfill({
+        json: {
+          message: "Have you thought of any other approaches?",
+          approaches: [
+            { name: "Brute Force", intuition: "Check all pairs.", timeComplexity: "O(n^2)", spaceComplexity: "O(1)", tradeoff: "Simple." },
+          ],
+        },
+      });
+    }
+    return route.fulfill({ json: { message: "Check bounds.", editorHint: "", targetLine: null } });
+  });
+
+  await page.goto("/coding");
+  await page.getByRole("button", { name: "Other approaches" }).click();
+  await expect(page.locator(".mic.speaking")).toBeVisible({ timeout: 5000 });
+  await expect(page.locator(".mic")).toContainText("Tap to interrupt");
+
+  // Click .mic while speaking && !busy (quick tap < 300ms): must interrupt without "That was very short"
+  await page.locator(".mic").click();
+  await expect(page.locator(".mic.speaking")).toHaveCount(0);
+  await page.waitForTimeout(200);
+  await expect(page.getByText(/That was very short/i)).toHaveCount(0);
+
+  // Subsequent normal speech still works
+  await speak(page, "why is my loop failing");
+  await expect(page.getByText("Check bounds.")).toBeVisible();
 });

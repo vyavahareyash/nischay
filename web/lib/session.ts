@@ -58,15 +58,21 @@ function splitSpeakChunks(text: string, max = MAX_SPEAK_CHUNK_CHARS): string[] {
 
 const speakComplexity = (c: string) =>
   c
-    .replace(/\bO\s*\(\s*([^)]+)\s*\)/gi, (_, inner) => `O of ${inner.replace(/\^2|²/g, " squared").replace(/\*/g, " times ")}`)
+    .replace(/\bO\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi, (_, inner) =>
+      `O of ${inner
+        .replace(/\^2|²/g, " squared")
+        .replace(/\^3|³/g, " cubed")
+        .replace(/\^([a-z0-9]+)/gi, " to the $1")
+        .replace(/\*/g, " times ")}`,
+    )
     .replace(/\s+/g, " ")
     .trim();
 
 export function formatApproachesSpeech(approaches: AlternativeApproach[]): string {
   if (!approaches.length) return "";
   const lines = approaches.map((a, i) => {
-    const parts = [`Approach ${i + 1}: ${a.name.replace(/[.!?]+$/, "")}.`];
-    if (a.intuition) parts.push(`${a.intuition.replace(/[.!?]+$/, "")}.`);
+    const parts = [`Approach ${i + 1}: ${a.name.replace(/[.!?।॥]+$/, "")}.`];
+    if (a.intuition) parts.push(`${a.intuition.replace(/[.!?।॥]+$/, "")}.`);
     if (a.timeComplexity || a.spaceComplexity) {
       const t = a.timeComplexity ? `time ${speakComplexity(a.timeComplexity)}` : "";
       const s = a.spaceComplexity ? `space ${speakComplexity(a.spaceComplexity)}` : "";
@@ -94,17 +100,22 @@ const normTokens = (s: string) =>
     .filter(Boolean)
     .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
 
-const ORDINAL_INDEX: Record<string, number> = {
-  "1": 1, "1st": 1, one: 1, first: 1, ek: 1, pehla: 1, pehle: 1, "पहला": 1, "पहले": 1,
-  "2": 2, "2nd": 2, two: 2, second: 2,
-  "3": 3, "3rd": 3, three: 3, third: 3, teesra: 3, tisra: 3, "तीसरा": 3,
+const STRICT_ORDINALS: Record<string, number> = {
+  "1st": 1, first: 1, pehla: 1, pehle: 1, "पहला": 1, "पहले": 1,
+  "2nd": 2, second: 2,
+  "3rd": 3, third: 3, teesra: 3, tisra: 3, "तीसरा": 3,
 };
+const CARDINAL_NUMBERS: Record<string, number> = { one: 1, ek: 1, two: 2, three: 3 };
+const APPROACH_NOUN_CUES = new Set(["approach", "approaches", "option", "options", "method", "methods", "wala", "वाला"]);
 
 const SELECTION_CUES = new Set([
-  "approach", "approaches", "option", "options", "method", "methods", "number",
-  "one", "wala", "explain", "describe", "tell", "pick", "choose", "select", "try",
-  "samjhao", "batao", "समझाओ", "बताओ", "वाला",
+  ...APPROACH_NOUN_CUES,
+  "number", "one", "explain", "describe", "tell", "pick", "choose", "select", "try",
+  "samjhao", "batao", "समझाओ", "बताओ",
 ]);
+
+const OTHER_APPROACH_RE =
+  /(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu;
 
 const DEBUG_QUESTION_RE =
   /(?<![\p{L}\p{M}\p{N}])(?:error|bug|fail|failing|failed|crash|exception|traceback|line|my\s+code|out\s+of\s+bounds|wrong\s+answer|tle|syntax|compile|runtime|return|returns|returning|why|missing|गलत|फेल|लाइन)(?![\p{L}\p{M}\p{N}])/iu;
@@ -118,34 +129,47 @@ export function matchApproach(text: string, approaches: AlternativeApproach[]): 
   const hasDigit = /(?<![\p{L}\p{M}\p{N}])[1-9](?:st|nd|rd|th)?(?![\p{L}\p{M}\p{N}])/iu.test(trimmed);
   if (
     !hasDigit &&
-    /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya)(?![\p{L}\p{M}\p{N}])/iu.test(
-      trimmed,
-    )
+    (OTHER_APPROACH_RE.test(trimmed) ||
+      /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya|दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা)(?![\p{L}\p{M}\p{N}])/iu.test(
+        trimmed,
+      ))
   ) {
     return null;
   }
 
+  const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
+
   // 1. Explicit number or ordinal selection (e.g. "2", "approach 1", "explain the second approach", "first one")
-  const explicitNum = /(?:^|[\s\p{P}])(?:approach|option|method|number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
-  const bareNum =
-    /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
-      trimmed,
-    );
-  const numStr = explicitNum?.[1] ?? bareNum?.[1];
+  const explicitApproachNum = /(?:^|[\s\p{P}])(?:approach|option|method)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
+  const genericNum =
+    !isDebugQuestion && !/(?<![\p{L}\p{M}\p{N}])(?:test|case|line|input)\s+(?:number|no\.?|#)\s*[1-9]/iu.test(trimmed)
+      ? /(?:^|[\s\p{P}])(?:number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed)
+      : null;
+  const bareNum = !isDebugQuestion
+    ? /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
+        trimmed,
+      )
+    : null;
+  const numStr = explicitApproachNum?.[1] ?? genericNum?.[1] ?? bareNum?.[1];
   if (numStr) {
     const idx = Number.parseInt(numStr, 10) - 1;
     return idx >= 0 && idx < approaches.length ? approaches[idx] : null;
   }
 
-  const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
   const lowerTokens = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
   if (!isDebugQuestion) {
     for (let i = 0; i < lowerTokens.length; i++) {
       const tok = lowerTokens[i];
-      const ord = Object.hasOwn(ORDINAL_INDEX, tok) ? ORDINAL_INDEX[tok] : 0;
-      if (ord >= 1 && ord <= approaches.length) {
-        const hasCue = lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other));
-        if (hasCue) return approaches[ord - 1];
+      if (Object.hasOwn(STRICT_ORDINALS, tok)) {
+        const ord = STRICT_ORDINALS[tok];
+        if (ord >= 1 && ord <= approaches.length && lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other))) {
+          return approaches[ord - 1];
+        }
+      } else if (Object.hasOwn(CARDINAL_NUMBERS, tok)) {
+        const ord = CARDINAL_NUMBERS[tok];
+        if (ord >= 1 && ord <= approaches.length && lowerTokens.some((other, j) => j !== i && APPROACH_NOUN_CUES.has(other))) {
+          return approaches[ord - 1];
+        }
       }
     }
   }
@@ -703,7 +727,7 @@ export function createSession(host: Host) {
     for (const [key, p] of inFlight) if (voices.get(key) === p) voices.delete(key);
     inFlight.clear();
     queue.length = 0;
-    if (state.speaking) set({ speaking: false });
+    if (state.speaking || state.voiceLoading !== null) set({ speaking: false, voiceLoading: null });
     speechSynthesis.cancel();
     player.pause();
   }
@@ -716,9 +740,10 @@ export function createSession(host: Host) {
   }
 
   function enqueue(text: string, language: Language) {
+    const wasEmpty = queue.length === 0;
     for (const chunk of splitSpeakChunks(text)) queue.push({ text: chunk, language, loadingKey: text });
     if (!state.speaking) next();
-    else if (queue.length === 1) voice(queue[0]); // prefetch: a sentence arriving while one plays is ready when it ends
+    else if (wasEmpty && queue.length > 0) voice(queue[0]); // prefetch: a sentence arriving while one plays is ready when it ends
   }
 
   // Plays the queue in order; while it plays, Hands-free waits, so the mic never records Nischay's voice.
@@ -1021,11 +1046,7 @@ export function createSession(host: Host) {
     if (state.phase === "code") {
       const selected = matchApproach(text, lastApproaches);
       if (selected) return runExplainApproach(selected, text);
-      if (
-        /(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
-          text,
-        )
-      ) {
+      if (OTHER_APPROACH_RE.test(text)) {
         return runAlternatives(text);
       }
       return runCodeHint(text);
@@ -1260,7 +1281,7 @@ export function createSession(host: Host) {
 
   // ---- mic: browser recognition as the fallback transcript, recorded audio for Sarvam.
   // auto (Hands-free): SILENCE_MS of quiet after speech stops the mic instead of a key release.
-  function record(auto: boolean) {
+  function record(auto: boolean, fromInterrupt = false) {
     if (mic || state.busy) return;
     const myEpoch = epoch;
     const w = window as any;
@@ -1391,7 +1412,7 @@ export function createSession(host: Host) {
         emptyRounds = 0;
         await hear(text);
       } else if (denied) return add({ who: "error", text: state.ui.micDenied });
-      else if (tap) return add({ who: "nischay", ...line("holdLonger") });
+      else if (tap) return fromInterrupt ? undefined : add({ who: "nischay", ...line("holdLonger") });
       // Hands-free: noise with no words (#53) adds nothing and listens again. After a few in a row it pauses and
       // shows the line once, unspoken (no longer looping), so steady noise isn't sent to Sarvam forever.
       else if (!auto) add({ who: "nischay", ...line("notHeard") });
@@ -1498,14 +1519,15 @@ export function createSession(host: Host) {
     micDown: () => {
       unlock(); // every press is a tap (pointer or Space), so Nischay's later voice can play
       if (state.phase === "code") {
-        if (state.speaking) {
+        const fromInterrupt = state.speaking;
+        if (fromInterrupt) {
           silenced = state.busy && early.length > 0;
           hush();
           if (state.busy) return;
         }
         if (mic || state.busy) return;
         hush();
-        return record(false);
+        return record(false, fromInterrupt);
       }
       if (state.handsFree) {
         if (!looping) {

@@ -610,12 +610,15 @@
     flush();
     return out;
   }
-  var speakComplexity = (c) => c.replace(/\bO\s*\(\s*([^)]+)\s*\)/gi, (_, inner) => `O of ${inner.replace(/\^2|²/g, " squared").replace(/\*/g, " times ")}`).replace(/\s+/g, " ").trim();
+  var speakComplexity = (c) => c.replace(
+    /\bO\s*\(([^()]*(?:\([^()]*\)[^()]*)*)\)/gi,
+    (_, inner) => `O of ${inner.replace(/\^2|²/g, " squared").replace(/\^3|³/g, " cubed").replace(/\^([a-z0-9]+)/gi, " to the $1").replace(/\*/g, " times ")}`
+  ).replace(/\s+/g, " ").trim();
   function formatApproachesSpeech(approaches) {
     if (!approaches.length) return "";
     const lines = approaches.map((a, i) => {
-      const parts = [`Approach ${i + 1}: ${a.name.replace(/[.!?]+$/, "")}.`];
-      if (a.intuition) parts.push(`${a.intuition.replace(/[.!?]+$/, "")}.`);
+      const parts = [`Approach ${i + 1}: ${a.name.replace(/[.!?।॥]+$/, "")}.`];
+      if (a.intuition) parts.push(`${a.intuition.replace(/[.!?।॥]+$/, "")}.`);
       if (a.timeComplexity || a.spaceComplexity) {
         const t = a.timeComplexity ? `time ${speakComplexity(a.timeComplexity)}` : "";
         const s = a.spaceComplexity ? `space ${speakComplexity(a.spaceComplexity)}` : "";
@@ -671,38 +674,27 @@
     "mein"
   ]);
   var normTokens = (s) => s.replace(/[\u200c\u200d]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).map((w) => w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
-  var ORDINAL_INDEX = {
-    "1": 1,
+  var STRICT_ORDINALS = {
     "1st": 1,
-    one: 1,
     first: 1,
-    ek: 1,
     pehla: 1,
     pehle: 1,
     "\u092A\u0939\u0932\u093E": 1,
     "\u092A\u0939\u0932\u0947": 1,
-    "2": 2,
     "2nd": 2,
-    two: 2,
     second: 2,
-    "3": 3,
     "3rd": 3,
-    three: 3,
     third: 3,
     teesra: 3,
     tisra: 3,
     "\u0924\u0940\u0938\u0930\u093E": 3
   };
+  var CARDINAL_NUMBERS = { one: 1, ek: 1, two: 2, three: 3 };
+  var APPROACH_NOUN_CUES = /* @__PURE__ */ new Set(["approach", "approaches", "option", "options", "method", "methods", "wala", "\u0935\u093E\u0932\u093E"]);
   var SELECTION_CUES = /* @__PURE__ */ new Set([
-    "approach",
-    "approaches",
-    "option",
-    "options",
-    "method",
-    "methods",
+    ...APPROACH_NOUN_CUES,
     "number",
     "one",
-    "wala",
     "explain",
     "describe",
     "tell",
@@ -713,38 +705,45 @@
     "samjhao",
     "batao",
     "\u0938\u092E\u091D\u093E\u0913",
-    "\u092C\u0924\u093E\u0913",
-    "\u0935\u093E\u0932\u093E"
+    "\u092C\u0924\u093E\u0913"
   ]);
+  var OTHER_APPROACH_RE = /(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu;
   var DEBUG_QUESTION_RE = /(?<![\p{L}\p{M}\p{N}])(?:error|bug|fail|failing|failed|crash|exception|traceback|line|my\s+code|out\s+of\s+bounds|wrong\s+answer|tle|syntax|compile|runtime|return|returns|returning|why|missing|गलत|फेल|लाइन)(?![\p{L}\p{M}\p{N}])/iu;
   function matchApproach(text, approaches) {
     if (!approaches.length) return null;
     const trimmed = text.replace(/[\u200c\u200d]/g, "").normalize("NFC").trim();
     if (!trimmed) return null;
     const hasDigit = /(?<![\p{L}\p{M}\p{N}])[1-9](?:st|nd|rd|th)?(?![\p{L}\p{M}\p{N}])/iu.test(trimmed);
-    if (!hasDigit && /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya)(?![\p{L}\p{M}\p{N}])/iu.test(
+    if (!hasDigit && (OTHER_APPROACH_RE.test(trimmed) || /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya|दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা)(?![\p{L}\p{M}\p{N}])/iu.test(
       trimmed
-    )) {
+    ))) {
       return null;
     }
-    const explicitNum = /(?:^|[\s\p{P}])(?:approach|option|method|number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
-    const bareNum = /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
+    const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
+    const explicitApproachNum = /(?:^|[\s\p{P}])(?:approach|option|method)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
+    const genericNum = !isDebugQuestion && !/(?<![\p{L}\p{M}\p{N}])(?:test|case|line|input)\s+(?:number|no\.?|#)\s*[1-9]/iu.test(trimmed) ? /(?:^|[\s\p{P}])(?:number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed) : null;
+    const bareNum = !isDebugQuestion ? /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
       trimmed
-    );
-    const numStr = explicitNum?.[1] ?? bareNum?.[1];
+    ) : null;
+    const numStr = explicitApproachNum?.[1] ?? genericNum?.[1] ?? bareNum?.[1];
     if (numStr) {
       const idx = Number.parseInt(numStr, 10) - 1;
       return idx >= 0 && idx < approaches.length ? approaches[idx] : null;
     }
-    const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
     const lowerTokens = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
     if (!isDebugQuestion) {
       for (let i = 0; i < lowerTokens.length; i++) {
         const tok = lowerTokens[i];
-        const ord = Object.hasOwn(ORDINAL_INDEX, tok) ? ORDINAL_INDEX[tok] : 0;
-        if (ord >= 1 && ord <= approaches.length) {
-          const hasCue = lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other));
-          if (hasCue) return approaches[ord - 1];
+        if (Object.hasOwn(STRICT_ORDINALS, tok)) {
+          const ord = STRICT_ORDINALS[tok];
+          if (ord >= 1 && ord <= approaches.length && lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other))) {
+            return approaches[ord - 1];
+          }
+        } else if (Object.hasOwn(CARDINAL_NUMBERS, tok)) {
+          const ord = CARDINAL_NUMBERS[tok];
+          if (ord >= 1 && ord <= approaches.length && lowerTokens.some((other, j) => j !== i && APPROACH_NOUN_CUES.has(other))) {
+            return approaches[ord - 1];
+          }
         }
       }
     }
@@ -1065,7 +1064,7 @@
       for (const [key, p] of inFlight) if (voices.get(key) === p) voices.delete(key);
       inFlight.clear();
       queue.length = 0;
-      if (state.speaking) set({ speaking: false });
+      if (state.speaking || state.voiceLoading !== null) set({ speaking: false, voiceLoading: null });
       speechSynthesis.cancel();
       player.pause();
     }
@@ -1075,9 +1074,10 @@
       enqueue(text, english ? "english" : state.language);
     }
     function enqueue(text, language) {
+      const wasEmpty = queue.length === 0;
       for (const chunk of splitSpeakChunks(text)) queue.push({ text: chunk, language, loadingKey: text });
       if (!state.speaking) next();
-      else if (queue.length === 1) voice(queue[0]);
+      else if (wasEmpty && queue.length > 0) voice(queue[0]);
     }
     async function next() {
       const v = queue.shift();
@@ -1338,9 +1338,7 @@
       if (state.phase === "code") {
         const selected = matchApproach(text, lastApproaches);
         if (selected) return runExplainApproach(selected, text);
-        if (/(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
-          text
-        )) {
+        if (OTHER_APPROACH_RE.test(text)) {
           return runAlternatives(text);
         }
         return runCodeHint(text);
@@ -1558,7 +1556,7 @@
         set({ busy: false });
       }
     }
-    function record(auto) {
+    function record(auto, fromInterrupt = false) {
       if (mic || state.busy) return;
       const myEpoch = epoch;
       const w = window;
@@ -1672,7 +1670,7 @@
           emptyRounds = 0;
           await hear(text);
         } else if (denied) return add({ who: "error", text: state.ui.micDenied });
-        else if (tap) return add({ who: "nischay", ...line("holdLonger") });
+        else if (tap) return fromInterrupt ? void 0 : add({ who: "nischay", ...line("holdLonger") });
         else if (!auto) add({ who: "nischay", ...line("notHeard") });
         else if (++emptyRounds >= MAX_EMPTY_ROUNDS) {
           emptyRounds = 0;
@@ -1764,14 +1762,15 @@
       micDown: () => {
         unlock();
         if (state.phase === "code") {
-          if (state.speaking) {
+          const fromInterrupt = state.speaking;
+          if (fromInterrupt) {
             silenced = state.busy && early.length > 0;
             hush();
             if (state.busy) return;
           }
           if (mic || state.busy) return;
           hush();
-          return record(false);
+          return record(false, fromInterrupt);
         }
         if (state.handsFree) {
           if (!looping) {

@@ -1726,7 +1726,10 @@ test("extension code phase: reads code+error, inserts code-hint at targetLine, r
       const req = r.request();
       const pathname = new URL(req.url()).pathname;
       if (pathname === "/api/session") return r.fulfill({ json: { session: null, persisted: false } });
-      if (pathname === "/api/transcribe") return r.fulfill({ json: { transcript: "main ek hash map banaunga" } });
+      if (pathname === "/api/transcribe") {
+        const transcript = coachCalls.some((c) => c.step === "alternatives") ? "approach 1 samjhao" : "main ek hash map banaunga";
+        return r.fulfill({ json: { transcript } });
+      }
       if (pathname === "/api/speak") {
         spoken.push(req.postDataJSON().text);
         return r.fulfill({ body: "fake mp3", contentType: "audio/mpeg" });
@@ -1762,6 +1765,14 @@ test("extension code phase: reads code+error, inserts code-hint at targetLine, r
                 tradeoff: "Zero extra space but quadratic time.",
               },
             ],
+          },
+        });
+      }
+      if (body.step === "explain_approach") {
+        return r.fulfill({
+          json: {
+            message: "Sort pairs first.",
+            steps: ["Pair value and index", "Sort pairs"],
           },
         });
       }
@@ -1829,6 +1840,11 @@ test("extension code phase: reads code+error, inserts code-hint at targetLine, r
     });
     await page.waitForTimeout(400);
     expect(coachCalls.filter((c) => c.step === "alternatives")).toHaveLength(1);
+
+    // Voice-selecting approach 1 in extension routes to explain_approach
+    await holdSpace(page);
+    await expect(panel.getByText("Sort pairs first.")).toBeVisible();
+    expect(coachCalls.at(-1)?.step).toBe("explain_approach");
   } finally {
     await ctx.close();
   }

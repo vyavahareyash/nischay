@@ -536,6 +536,23 @@
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
   // lib/session.ts
+  var APPROACH_NOUN_CUES = /* @__PURE__ */ new Set(["approach", "approaches", "option", "options", "method", "methods", "wala", "\u0935\u093E\u0932\u093E"]);
+  var SELECTION_CUES = /* @__PURE__ */ new Set([
+    ...APPROACH_NOUN_CUES,
+    "number",
+    "one",
+    "explain",
+    "describe",
+    "tell",
+    "pick",
+    "choose",
+    "select",
+    "try",
+    "samjhao",
+    "batao",
+    "\u0938\u092E\u091D\u093E\u0913",
+    "\u092C\u0924\u093E\u0913"
+  ]);
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };

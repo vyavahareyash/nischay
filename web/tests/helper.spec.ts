@@ -416,12 +416,16 @@ test("/api/coach POST returns 503 for code_hint and alternatives when keys are u
       LLM_REASONING_MODEL: undefined,
     },
     async () => {
-      for (const step of ["code_hint", "alternatives"]) {
+      for (const step of ["code_hint", "alternatives", "explain_approach"]) {
         const res = await COACH_POST(
           new Request("http://localhost/api/coach", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ step, code: "x = 1" }),
+            body: JSON.stringify({
+              step,
+              code: "x = 1",
+              selectedApproach: { name: "Two Pointers", intuition: "Scan.", timeComplexity: "O(n)", spaceComplexity: "O(1)", tradeoff: "None." },
+            }),
           }),
         );
         expect(res.status).toBe(503);
@@ -432,9 +436,51 @@ test("/api/coach POST returns 503 for code_hint and alternatives when keys are u
   );
 });
 
+test("/api/coach POST returns 400 when step=explain_approach lacks selectedApproach", async () => {
+  await withFakeLlm({ kind: "json", body: { message: "x", steps: [] } }, async (llm) => {
+    await withEnv(
+      {
+        RATE_LIMIT: undefined,
+        GEMINI_API_KEY: undefined,
+        LLM_PROVIDER: "openai",
+        LLM_API_KEY: "test-key",
+        LLM_BASE_URL: llm.baseUrl,
+        LLM_MODEL: "fake-fast-model",
+        LLM_REASONING_MODEL: "fake-reasoning-model",
+      },
+      async () => {
+        const res = await COACH_POST(
+          new Request("http://localhost/api/coach", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ step: "explain_approach", code: "x = 1" }),
+          }),
+        );
+        expect(res.status).toBe(400);
+      },
+    );
+  });
+});
+
 test("looksLikeCode flags code, not spoken hints", () => {
-  for (const c of ["Write `seen[x] = i`.", "Add if (i == j) first.", "Use def helper.", "Call check(arr) here.", "nums[i] is wrong."]) expect(looksLikeCode(c), c).toBe(true);
-  for (const t of ["You return too early.", "Your function misses the empty case.", "This runs in O(n) time.", "पहले hash map check करो."]) expect(looksLikeCode(t), t).toBe(false);
+  for (const c of [
+    "Write `seen[x] = i`.",
+    "Add if (i == j) first.",
+    "Use def helper.",
+    "Call check(arr) here.",
+    "Call map.put(x, i) now.",
+    "Use range(0, n) here.",
+    "nums[i] is wrong.",
+  ])
+    expect(looksLikeCode(c), c).toBe(true);
+  for (const t of [
+    "You return too early.",
+    "Your function misses the empty case.",
+    "This runs in O(n) time.",
+    "Runs in O(log(n)) and O(n log(n)) time.",
+    "पहले hash map check करो.",
+  ])
+    expect(looksLikeCode(t), t).toBe(false);
 });
 
 test("helperHint drops code sentences from the spoken message, keeping the rest", async () => {
@@ -514,7 +560,8 @@ test("helperExplainApproach and helperAlternatives enforce ADR 0004 on steps/app
         steps: [
           "1. Keep value and index together",
           "2. Sort with `nums.sort()`",
-          "3. Move left and right pointers inward",
+          "3. Call map.put(x, i) here",
+          "4. Move left and right pointers inward",
         ],
       },
     },
@@ -551,9 +598,9 @@ test("helperExplainApproach and helperAlternatives enforce ADR 0004 on steps/app
         message: "Have you thought of any other approaches?",
         approaches: [
           {
-            name: "Sort + Two Pointers",
-            intuition: "Sort pairs cleanly.",
-            timeComplexity: "O(n log n)",
+            name: "1. Sort + Two Pointers",
+            intuition: "Sort pairs in O(n log(n)) time.",
+            timeComplexity: "O(n log(n))",
             spaceComplexity: "O(n)",
             tradeoff: "Avoids hashing.",
           },

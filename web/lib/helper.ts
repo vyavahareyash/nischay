@@ -33,7 +33,8 @@ const MAX_EXPLAIN_STEPS = 6;
 
 // ADR 0004 for the voice: the prompt forbids code in "message", this enforces it. Spoken text never needs these
 // (SPOKEN_STYLE bans symbols), so a sentence with one is dropped rather than read aloud.
-export const looksLikeCode = (s: string) => /`|[{};]|=>|==|!=|\w\[\w*\]|\b(?:def|elif)\b|\b(?!O\()\w+\(\w*\)/.test(s);
+export const looksLikeCode = (s: string) =>
+  /`|[{};]|=>|==|!=|\w\[\w*\]|\b(?:def|elif)\b|\b(?!O\(|log\()\w+\([^()\n]{0,40}\)/.test(s);
 const spokenOnly = (message: string, fallback: string) => {
   const kept = (message.match(/[^.!?。।]+[.!?。।]*/g) ?? []).filter((x) => !looksLikeCode(x)).join("").trim();
   return kept || fallback;
@@ -62,17 +63,18 @@ function parseContext(body: any): {
   };
 }
 
+const capText = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
 function normalizeApproaches(raw: unknown): AlternativeApproach[] {
   if (!Array.isArray(raw)) return [];
-  const cap = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
   return raw
     .filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item))
     .map((item) => ({
-      name: cap(item.name, 120),
-      intuition: cap(item.intuition, 500),
-      timeComplexity: cap(item.timeComplexity, 80),
-      spaceComplexity: cap(item.spaceComplexity, 80),
-      tradeoff: cap(item.tradeoff, 400),
+      name: capText(item.name, 120).replace(/^(?:\d+[.)]|[-*•])\s+/, "").trim(),
+      intuition: capText(item.intuition, 500),
+      timeComplexity: capText(item.timeComplexity, 80),
+      spaceComplexity: capText(item.spaceComplexity, 80),
+      tradeoff: capText(item.tradeoff, 400),
     }))
     .filter(
       (a) =>
@@ -134,15 +136,14 @@ function capStringList(raw: unknown, maxItems: number, maxChars: number): string
 function normalizeSelectedApproach(raw: unknown): AlternativeApproach | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;
-  const cap = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
-  const name = cap(o.name, 120);
+  const name = capText(o.name, 120);
   if (!name) return null;
   return {
     name,
-    intuition: cap(o.intuition, 500),
-    timeComplexity: cap(o.timeComplexity, 80),
-    spaceComplexity: cap(o.spaceComplexity, 80),
-    tradeoff: cap(o.tradeoff, 400),
+    intuition: capText(o.intuition, 500),
+    timeComplexity: capText(o.timeComplexity, 80),
+    spaceComplexity: capText(o.spaceComplexity, 80),
+    tradeoff: capText(o.tradeoff, 400),
   };
 }
 
