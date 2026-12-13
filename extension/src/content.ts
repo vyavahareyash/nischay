@@ -5,6 +5,7 @@ import { actionsOf, bindSpaceKey, createSession, micLabel, stageOf, type Api, ty
 import { readerFor } from "./site";
 
 declare const chrome: any;
+declare const API_BASE: string; // set at build time (build:extension --define)
 
 type Reply = { ok: boolean; status: number; data?: any; audio?: string };
 let askForCode = () => {}; // set once the panel exists
@@ -179,6 +180,7 @@ root.innerHTML = `
   .gate .cancel { border: 1px solid var(--line2); background: transparent; color: var(--t1); font-weight: 400; }
   .gate .gate-error { padding: 8px 12px; border-radius: 8px; background: var(--err); color: var(--t1); }
   .link { margin-left: auto; border: 0; background: none; padding: 0; color: var(--t2); font-size: 13px; text-decoration: underline; }
+  .link + .link { margin-left: 0; }
 </style>
 <section class="panel" aria-label="Nischay voice coach">
   <div class="grip" role="separator" aria-orientation="vertical" aria-label="Resize panel" aria-valuemin="320" aria-valuemax="720" tabindex="0"></div>
@@ -192,7 +194,7 @@ root.innerHTML = `
       <button class="icon" id="float" aria-label="Float as card"><svg viewBox="0 0 24 24"><path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/></svg></button>
       <button class="icon" id="close" aria-label="Close" title="Close (the Nischay toolbar button brings it back)"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </span></header>
-  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label><button type="button" class="link" id="change-code">Change Access Code</button></div>
+  <div class="settings" id="settings-row" hidden><label class="switch" id="script-field"><span></span><select id="script"></select></label><label class="switch"><span id="hands-free-label"></span><input type="checkbox" role="switch" id="hands-free"></label><a class="link" href="${API_BASE}/interview" target="_blank" rel="noreferrer">Project interview</a><button type="button" class="link" id="change-code">Change Access Code</button></div>
   <form class="gate" hidden><label for="code">Access Code</label><p>Enter the Access Code you were given to start practising.</p>
     <span><input id="code" autocomplete="off" spellcheck="false"><button>Save</button><button type="button" class="cancel" hidden>Cancel</button></span>
     <p class="gate-error" role="alert" hidden></p></form>

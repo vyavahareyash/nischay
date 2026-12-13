@@ -139,6 +139,7 @@
     return "popup";
   }
   if (typeof chrome !== "undefined" && chrome?.tabs && typeof document !== "undefined") {
+    document.getElementById("interview")?.setAttribute("href", `${"https://nischay.533bc4bx10x1e.ap-southeast-2.cs.amazonlightsail.com"}/interview`);
     void runPopup();
   }
 })();
