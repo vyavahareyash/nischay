@@ -157,3 +157,19 @@ test("savePitch updates in place and keeps reports; addReport appends", () => {
   savePitch({ id, title: "T", description: "d", pitch: "P2", storyScore: 4 }, s);
   expect(loadProjects(s)).toMatchObject([{ id, pitch: "P2", storyScore: 4, reports: [{ overall: 3 }] }]);
 });
+
+test("blocked storage never throws out of the saved-Projects functions", () => {
+  const blocked = {
+    getItem: () => {
+      throw new Error("SecurityError");
+    },
+    setItem: () => {
+      throw new Error("SecurityError");
+    },
+  } as unknown as Storage;
+  expect(loadProjects(blocked)).toEqual([]);
+  let id = "";
+  expect(() => (id = savePitch({ title: "T", description: "d", pitch: "P", storyScore: 3 }, blocked))).not.toThrow();
+  expect(id).not.toBe("");
+  expect(() => addReport(id, { overall: 3 } as InterviewReport, blocked)).not.toThrow();
+});

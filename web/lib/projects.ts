@@ -5,9 +5,10 @@ export type SavedProject = { id: string; title: string; description: string; pit
 export const PROJECTS_KEY = "nischay.projects";
 
 // Bad JSON, a non-array or entries without id/title/pitch never crash the page: they are dropped.
-export function loadProjects(store: Storage = localStorage): SavedProject[] {
+// localStorage itself is read inside the try: merely touching it throws when storage is blocked.
+export function loadProjects(store?: Storage): SavedProject[] {
   try {
-    const v: any = JSON.parse(store.getItem(PROJECTS_KEY) ?? "[]");
+    const v: any = JSON.parse((store ?? localStorage).getItem(PROJECTS_KEY) ?? "[]");
     if (!Array.isArray(v)) return [];
     return v
       .filter((p) => p && typeof p.id === "string" && typeof p.title === "string" && typeof p.pitch === "string")
@@ -21,7 +22,8 @@ export function loadProjects(store: Storage = localStorage): SavedProject[] {
 export function savePitch(p: { id?: string; title: string; description: string; pitch: string; storyScore: number }, store?: Storage): string {
   const all = loadProjects(store);
   const old = all.find((x) => x.id === p.id);
-  const id = old ? old.id : crypto.randomUUID();
+  // randomUUID exists only in secure contexts; the fallback keeps blocked or plain-http sessions working.
+  const id = old ? old.id : (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const next: SavedProject = { id, title: p.title, description: p.description, pitch: p.pitch, storyScore: p.storyScore, reports: old?.reports ?? [] };
   try {
     (store ?? localStorage).setItem(PROJECTS_KEY, JSON.stringify(old ? all.map((x) => (x === old ? next : x)) : [...all, next]));
