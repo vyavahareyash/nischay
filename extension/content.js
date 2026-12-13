@@ -841,6 +841,7 @@
       });
       if (!u) return;
       const answer = u.move === "confirmed" || u.move === "rejected";
+      if (answer && turns.at(-2)?.startsWith("Nischay (clarify):")) return reject();
       if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
       if (u.move === "confirmed") return accept();
       if (u.move === "rejected") return reject();
@@ -874,7 +875,11 @@
       add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
     }
-    const reject = () => add({ who: "nischay", ...line("whichPart") });
+    function reject() {
+      turns.push(`Nischay (clarify): ${native().whichPart}`);
+      add({ who: "nischay", ...line("whichPart") });
+      set({ phase: "explain" });
+    }
     async function hear(text, display) {
       add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
@@ -1094,7 +1099,8 @@
       },
       // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
       accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
-      reject: () => (add({ who: "you", text: state.ui.confirmNo }), reject()),
+      // a plain "Student:" line, not a reply to the Restatement, so the coach's yes/no check can't fire on what follows (#101)
+      reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${native().confirmNo}`), reject()),
       say,
       askHint,
       setLanguage,

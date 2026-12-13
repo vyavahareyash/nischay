@@ -1,6 +1,6 @@
 // Every prompt and output schema the app sends to Gemini, in one place. ${...} parts are filled in per call.
 // The understand prompt reads transcript lines the Session writes ("Student:", "Nischay (question):",
-// "Student (reply to restatement):", web/lib/session.ts): change those labels together.
+// "Student (reply to restatement):", "Nischay (clarify):", web/lib/session.ts): change those labels together.
 import { DSA_TERMS } from "./problem";
 import { LANGUAGES, type Language } from "./languages";
 import { MAX_GAP_QUESTIONS, MAX_HINTS } from "./session";
@@ -91,6 +91,7 @@ Hints already given: ${hints} of at most ${MAX_HINTS}.
 FIRST, the checklist ("steps"). List the core steps of a working approach to this Problem, in order: the approach the student is taking if it can give correct output, otherwise the usual one. A core step is an idea without which the approach gives a WRONG answer. Mechanics every solution has (going through the array, returning the result) are not steps. Usually 2 to 4 steps, each a few plain English words (e.g. "check map for complement before inserting"). Truly small details are not steps: naming, or an insert order that does not change the result.
 Only correctness counts in this stage. A slower approach that gives correct output (brute force, or combining then sorting) is the student's approach: list ITS steps, never a faster one's. Time and space complexity are never steps. Never ask about complexity, correct it, or steer toward a faster approach: complexity is practised in the interview explanation that comes later.
 For each step, "said" is true only if the student stated it, in their own words, in a "Student" line (any language, any wording, rough speech-to-text is fine). A step that only Nischay said, in a question or a hint, is NOT said until the student says it back.
+A "Student" line right after "Nischay (clarify)" is a correction: the student rejected the last restatement and is saying which part is wrong. Apply it to that restatement; every step of it the student did not object to counts as said.
 
 THEN choose ONE move, checking these rules in order and taking the first that applies:
 1. If the LAST line is "Student (reply to restatement)", check whether it agrees or disagrees, in any language:

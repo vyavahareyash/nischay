@@ -536,6 +536,8 @@ export function createSession(host: Host) {
     if (!u) return;
     // a yes/no with nothing awaiting it: the Student keeps explaining
     const answer = u.move === "confirmed" || u.move === "rejected";
+    // a yes/no to "which part is wrong?" names no part: ask again rather than go quiet (#101)
+    if (answer && turns.at(-2)?.startsWith("Nischay (clarify):")) return reject();
     if (answer && !(state.phase === "confirm" && understood)) return set({ phase: "explain" });
     if (u.move === "confirmed") return accept(); // keeps the Pseudocode the Student just agreed to
     if (u.move === "rejected") return reject();
@@ -574,7 +576,12 @@ export function createSession(host: Host) {
     set({ phase: "repeat" });
   }
 
-  const reject = () => add({ who: "nischay", ...line("whichPart") });
+  // leaves the confirm phase, so a later "haan" answers "which part?" and never confirms the rejected Restatement (#101)
+  function reject() {
+    turns.push(`Nischay (clarify): ${native().whichPart}`);
+    add({ who: "nischay", ...line("whichPart") });
+    set({ phase: "explain" });
+  }
 
   // text: native transcript, sent to the coach, which sends back its Roman form (heard_display) when the Script is Roman.
   async function hear(text: string, display?: string) { // display: already known (the Hint button), no conversion needed
@@ -830,7 +837,8 @@ export function createSession(host: Host) {
     },
     // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
     accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
-    reject: () => (add({ who: "you", text: state.ui.confirmNo }), reject()),
+    // a plain "Student:" line, not a reply to the Restatement, so the coach's yes/no check can't fire on what follows (#101)
+    reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${native().confirmNo}`), reject()),
     say,
     askHint,
     setLanguage,
