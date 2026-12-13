@@ -302,12 +302,15 @@ if (!window.__nischayMainWorld) {
 
   const monacoLangHint = (el) => [el?.dataset?.modeId, el?.querySelector?.("[data-mode-id]")?.getAttribute?.("data-mode-id")];
 
+  const hasBlock = (code, text) => String(code || "").replace(/\r\n/g, "\n").replace(/\u00a0/g, " ").trimStart().startsWith(text.trimEnd());
+
   const applyMonaco = (doc, ed, langHint, title, steps) => {
     const model = ed?.getModel?.();
     if (!model) return false;
     const code = model.getValue?.() || domLines(ed.getDomNode?.(), ".view-line") || "";
     const hints = [model.getLanguageId?.(), model.getModeId?.(), ...(Array.isArray(langHint) ? langHint : [langHint])];
     const text = commentBlock(resolveCommentMarker(doc, hints, code), title, steps);
+    if (hasBlock(code, text)) return true;
     ed.pushUndoStop?.();
     ed.executeEdits("nischay", [{ range: { startLineNumber: 1, startColumn: 1, endLineNumber: 1, endColumn: 1 }, text, forceMoveMarkers: true }]);
     ed.pushUndoStop?.();
@@ -334,6 +337,7 @@ if (!window.__nischayMainWorld) {
       if (input) {
         const code = domLines(el, ".view-line");
         const text = commentBlock(resolveCommentMarker(doc, langHint, code), title, steps);
+        if (hasBlock(code, text)) return true;
         input.focus();
         // shortcut: untested on real Monaco; if Ctrl/Cmd+Home is ignored the text lands at the caret, not the top
         for (const mod of ["ctrlKey", "metaKey"])
@@ -355,7 +359,9 @@ if (!window.__nischayMainWorld) {
       if (editor?.session?.insert) {
         const mode = editor.session?.getMode?.()?.$id || "";
         const code = editor.getValue?.() || domLines(el, ".ace_line") || "";
-        editor.session.insert({ row: 0, column: 0 }, commentBlock(resolveCommentMarker(doc, mode, code), title, steps));
+        const text = commentBlock(resolveCommentMarker(doc, mode, code), title, steps);
+        if (hasBlock(code, text)) return true;
+        editor.session.insert({ row: 0, column: 0 }, text);
         return true;
       }
     }
@@ -367,7 +373,9 @@ if (!window.__nischayMainWorld) {
         const rawOpt = el.CodeMirror.getOption?.("mode") || "";
         const optMode = typeof rawOpt === "object" ? rawOpt?.name || "" : rawOpt;
         const code = el.CodeMirror.getValue?.() || "";
-        el.CodeMirror.replaceRange(commentBlock(resolveCommentMarker(doc, [mode, optMode], code), title, steps), { line: 0, ch: 0 });
+        const text = commentBlock(resolveCommentMarker(doc, [mode, optMode], code), title, steps);
+        if (hasBlock(code, text)) return true;
+        el.CodeMirror.replaceRange(text, { line: 0, ch: 0 });
         return true;
       }
     }
@@ -378,6 +386,7 @@ if (!window.__nischayMainWorld) {
       const view = el.cmView?.view ?? content?.cmView?.view ?? el.cmView?.rootView?.view;
       const code = view?.state?.doc?.toString?.() || content?.textContent || "";
       const text = commentBlock(resolveCommentMarker(doc, [content?.dataset?.language, el.dataset?.language], code), title, steps);
+      if (hasBlock(code, text)) return true;
       if (view?.dispatch) {
         view.dispatch({ changes: { from: 0, insert: text } });
         return true;
@@ -420,6 +429,7 @@ if (!window.__nischayMainWorld) {
     if (target) {
       const code = target.tagName === "TEXTAREA" ? target.value : target.textContent || "";
       const text = commentBlock(resolveCommentMarker(doc, [target.dataset?.language, target.getAttribute("data-mode"), target.getAttribute("aria-label")], code), title, steps);
+      if (hasBlock(code, text)) return true;
       target.focus();
       if (target.tagName === "TEXTAREA") {
         target.setSelectionRange(0, 0);

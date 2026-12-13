@@ -41,6 +41,7 @@ const COST_TTL_SECONDS = 60 * 60 * 24 * 90; // 90 days
 type MongoCache = {
   uri?: string;
   client?: Promise<MongoClient>;
+  indexedKey?: string;
   indexed?: Promise<void>;
 };
 
@@ -49,12 +50,21 @@ const g = globalThis as typeof globalThis & { __nischayMongo?: MongoCache };
 function getClient(uri: string): Promise<MongoClient> {
   const cache = (g.__nischayMongo ??= {});
   if (!cache.client || cache.uri !== uri) {
+    const prev = cache.client;
     cache.uri = uri;
     cache.indexed = undefined;
-    cache.client = new MongoClient(uri, {
+    cache.indexedKey = undefined;
+    if (prev) prev.then((c) => c.close()).catch(() => {});
+    const p = new MongoClient(uri, {
       maxPoolSize: 10,
       serverSelectionTimeoutMS: 5000,
-    }).connect();
+    })
+      .connect()
+      .catch((err) => {
+        if (cache.client === p) cache.client = undefined;
+        throw err;
+      });
+    cache.client = p;
   }
   return cache.client;
 }
@@ -66,13 +76,24 @@ async function getDb(): Promise<Db | null> {
   const client = await getClient(uri);
   const db = client.db(dbName);
   const cache = g.__nischayMongo!;
-  if (!cache.indexed) {
-    cache.indexed = Promise.all([
+  const idxKey = `${uri}::${dbName}`;
+  if (!cache.indexed || cache.indexedKey !== idxKey) {
+    cache.indexedKey = idxKey;
+    const idxP = Promise.all([
       db.collection<SessionDoc>("sessions").createIndex({ installId: 1, problemKey: 1 }, { unique: true }),
       db.collection<SessionDoc>("sessions").createIndex({ updatedAt: 1 }, { expireAfterSeconds: SESSION_TTL_SECONDS }),
       db.collection<SessionCostDoc>("session_costs").createIndex({ installId: 1, problemKey: 1 }, { unique: true }),
       db.collection<SessionCostDoc>("session_costs").createIndex({ updatedAt: 1 }, { expireAfterSeconds: COST_TTL_SECONDS }),
-    ]).then(() => {});
+    ])
+      .then(() => {})
+      .catch((err) => {
+        if (cache.indexed === idxP) {
+          cache.indexed = undefined;
+          cache.indexedKey = undefined;
+        }
+        throw err;
+      });
+    cache.indexed = idxP;
   }
   await cache.indexed;
   return db;

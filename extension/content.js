@@ -510,9 +510,11 @@
   };
   var uiFor = (l, s = DEFAULT_SCRIPT) => (s === "roman" ? UI_ROMAN[l] : UI_NATIVE[l]) ?? UI_EN;
 
+  // lib/problem.ts
+  var problemKeyOf = (problem) => problem?.title?.trim().toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 200) || "default";
+
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "done" ? 2 : 0;
-  var problemKeyOf = (problem) => problem?.title?.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "default";
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
@@ -641,6 +643,9 @@
     };
     let emptyRounds = 0;
     let disposed = false;
+    let canHydrate = host.autoHydrate !== false;
+    let saveSeq = 0;
+    let persistQueue = Promise.resolve();
     const set = (patch) => {
       state = { ...state, ...patch };
       host.onChange(state);
@@ -673,7 +678,7 @@
         localStorage.setItem(LANGUAGE_KEY, l);
       } catch {
       }
-      reset(l);
+      reset(l, true);
     }
     function setScript(s) {
       if (!isScript(s)) return;
@@ -682,16 +687,28 @@
       } catch {
       }
       script = s;
-      reset(state.language);
+      reset(state.language, true);
     }
     function updateProblem(p) {
       if (!p) return;
       const same = problem?.title === p.title && problem?.statement === p.statement;
-      problem = p;
       if (same) return;
-      if (turns.length === 0 && state.phase === "explain") set({ cards: [greetingCard(state.ui, problem)] });
-      else reset(state.language);
-      hydrate(p);
+      const prevKey = problemKeyOf(problem);
+      const nextKey = problemKeyOf(p);
+      problem = p;
+      if (prevKey === nextKey) {
+        if (turns.length === 0 && state.phase === "explain" && state.cards.length === 1) {
+          set({ cards: [greetingCard(state.ui, problem)] });
+        }
+        return;
+      }
+      if (turns.length === 0 && state.phase === "explain") {
+        epoch++;
+        set({ cards: [greetingCard(state.ui, problem)] });
+      } else {
+        reset(state.language, false, p);
+      }
+      if (canHydrate) hydrate(p);
     }
     function setHandsFree(on2) {
       try {
@@ -793,7 +810,7 @@
       const key = `${v.language}:${v.text}`;
       if (voices.has(key)) return voices.get(key);
       const { signal } = stop;
-      const p = (canStream ? host.api.speakStream(v.text, v.language, signal).then((r) => r && streamed(r, signal, play)) : host.api.speak(v.text, v.language)).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url) => {
+      const p = (canStream ? host.api.speakStream(v.text, v.language, signal, problemKeyOf(problem)).then((r) => r && streamed(r, signal, play)) : host.api.speak(v.text, v.language, problemKeyOf(problem))).then((b) => b?.size ? URL.createObjectURL(b) : null).catch(() => null).then((url) => {
         if (!url && voices.get(key) === p) voices.delete(key);
         if (inFlight.get(key) === p) inFlight.delete(key);
         return url;
@@ -833,33 +850,49 @@
       }
     }
     const persist = () => {
-      host.api.saveSession?.(problemKeyOf(problem), {
+      if (!host.api.saveSession) return;
+      const seq = saveSeq;
+      const key = problemKeyOf(problem);
+      const snapshot = {
         problem,
         cards: state.cards,
         phase: state.phase,
         language: state.language,
         script: state.script,
-        turns,
+        turns: [...turns],
         questionsAsked,
         hintsGiven,
         attempts,
         understood
-      }).catch(() => {
+      };
+      persistQueue = persistQueue.catch(() => {
+      }).then(() => seq === saveSeq ? host.api.saveSession(key, snapshot) : void 0).catch(() => {
       });
     };
-    function hydrate(p) {
+    function hydrate(p = problem) {
+      canHydrate = true;
       if (!host.api.loadSession) return;
       const myEpoch = epoch;
       const key = problemKeyOf(p);
-      host.api.loadSession(key).then((saved2) => {
-        if (disposed || myEpoch !== epoch || !saved2 || !Array.isArray(saved2.cards) || saved2.cards.length === 0) return;
+      host.api.loadSession(key).then((res) => {
+        if (disposed || myEpoch !== epoch || state.listening || state.busy || mic || !res?.ok || !res.session) return;
+        const saved2 = res.session;
+        if (!Array.isArray(saved2.cards) || saved2.cards.length === 0) return;
         if (turns.length > 0 || state.cards.length > 1 || problemKeyOf(problem) !== key) return;
         turns = Array.isArray(saved2.turns) ? saved2.turns : [];
         questionsAsked = saved2.questionsAsked ?? 0;
         hintsGiven = saved2.hintsGiven ?? 0;
         attempts = saved2.attempts ?? 0;
         understood = saved2.understood ?? null;
-        set({ cards: saved2.cards, phase: saved2.phase });
+        const language = isLanguage(saved2.language) ? saved2.language : state.language;
+        script = isScript(saved2.script) ? saved2.script : script;
+        try {
+          localStorage.setItem(LANGUAGE_KEY, language);
+          localStorage.setItem(SCRIPT_KEY, script);
+        } catch {
+        }
+        const ui = uiFor(language, script);
+        set({ cards: saved2.cards, phase: saved2.phase, language, script, ui });
         if ((saved2.phase === "repeat" || saved2.phase === "done") && understood?.pseudocode?.length) {
           writePseudocode(understood.pseudocode);
         }
@@ -947,10 +980,16 @@
         turns.push(`Student (reply to restatement): ${text}`);
         return understand(text);
       }
-      if (state.phase === "done") return add({ who: "nischay", ...line("done") });
+      if (state.phase === "done") {
+        add({ who: "nischay", ...line("done") });
+        return persist();
+      }
       const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
       if (!s) return;
-      if (!s.attempt) return add({ who: "nischay", ...line("nowYou") });
+      if (!s.attempt) {
+        add({ who: "nischay", ...line("nowYou") });
+        return persist();
+      }
       attempts++;
       const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
       add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain].join("\n\n"), english: true });
@@ -958,7 +997,7 @@
       persist();
     }
     let warnedFallback = false;
-    const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script);
+    const sttCall = (blob, seconds) => host.api.transcribe(blob, state.language, seconds, state.script, problemKeyOf(problem));
     async function transcribe(blob, seconds, call) {
       set({ busy: true });
       try {
@@ -1101,16 +1140,21 @@
         if (myEpoch === epoch) resume();
       });
     }
-    function reset(language, clearSaved = false) {
+    function reset(language, clearSaved = false, nextProblem) {
       stopLoop();
-      if (clearSaved) host.api.deleteSession?.(problemKeyOf(problem)).catch(() => {
-      });
+      saveSeq++;
+      const prevKey = problemKeyOf(problem);
+      if (clearSaved && host.api.deleteSession) {
+        persistQueue = persistQueue.catch(() => {
+        }).then(() => host.api.deleteSession(prevKey)).catch(() => {
+        });
+      }
       turns = [];
       questionsAsked = 0;
       hintsGiven = 0;
       attempts = 0;
       understood = null;
-      problem = host.problem?.();
+      problem = nextProblem !== void 0 ? nextProblem : host.problem?.();
       set(freshState(language, problem, state.handsFree, script));
     }
     function askHint() {
@@ -1119,7 +1163,7 @@
       const e = epoch;
       hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume());
     }
-    hydrate(problem);
+    if (host.autoHydrate !== false) hydrate(problem);
     return {
       get state() {
         return state;
@@ -1159,6 +1203,7 @@
       setScript,
       setHandsFree,
       updateProblem,
+      hydrate: () => hydrate(problem),
       restart: () => reset(state.language, true),
       note: add,
       dispose: () => {
@@ -1255,17 +1300,22 @@
       chrome.runtime.onMessage.addListener(early);
       return send({ type: "coach", body }).finally(() => chrome.runtime.onMessage.removeListener(early));
     },
-    transcribe: async (audio, language, seconds, script) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script }),
-    speak: async (text, language) => {
-      const r = await send({ type: "speak", text, language });
+    transcribe: async (audio, language, seconds, script, problemKey) => send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script, problemKey }),
+    speak: async (text, language, problemKey) => {
+      const r = await send({ type: "speak", text, language, problemKey });
       return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
     },
-    loadSession: async (problemKey) => (await send({ type: "loadSession", problemKey }))?.data ?? null,
+    loadSession: async (problemKey) => {
+      const r = await send({ type: "loadSession", problemKey });
+      return { ok: Boolean(r?.ok), status: r?.status ?? 0, session: r?.data ?? null };
+    },
     saveSession: async (problemKey, session) => {
-      await send({ type: "saveSession", problemKey, session });
+      const r = await send({ type: "saveSession", problemKey, session });
+      return { ok: Boolean(r?.ok), status: r?.status ?? 0 };
     },
     deleteSession: async (problemKey) => {
-      await send({ type: "deleteSession", problemKey });
+      const r = await send({ type: "deleteSession", problemKey });
+      return { ok: Boolean(r?.ok), status: r?.status ?? 0 };
     }
   };
   var site = readerFor(window.location.hostname);
@@ -1565,7 +1615,8 @@
       api,
       problem: readProblem,
       writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
-      onChange: render
+      onChange: render,
+      autoHydrate: false
     });
     window.addEventListener("message", (e) => {
       if (e.source === window && e.data?.nischay === "pseudocode-failed")
@@ -1759,11 +1810,19 @@
       saveButton.disabled = true;
       const r = await send({ type: "setCode", code: codeField.value }).catch(() => ({ ok: false, status: 0 }));
       saveButton.disabled = false;
-      if (r.ok) return lock(false);
+      if (r.ok) {
+        lock(false);
+        session.hydrate();
+        return;
+      }
       codeError.textContent = CODE_ERRORS[r.status] ?? "Couldn't check the code right now. Please try again.";
       codeError.hidden = false;
     };
-    send({ type: "code" }).then((r) => lock(!r?.data?.saved), () => {
+    send({ type: "code" }).then((r) => {
+      const unlocked = Boolean(r?.data?.saved);
+      lock(!unlocked);
+      if (unlocked) session.hydrate();
+    }, () => {
     });
     send({ type: "ready" }).catch(() => {
     });

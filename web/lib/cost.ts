@@ -44,8 +44,8 @@ export const ttsCost = (chars: number): Cost => ({ provider: "sarvam", units: ch
 export function logCost(route: string, req: Request, cost: Cost | undefined, problemKey?: string) {
   if (!cost) return;
   try {
-    const install = req.headers.get("x-nischay-install")?.trim() ?? "";
-    const key = problemKey?.trim() || req.headers.get("x-nischay-problem")?.trim() || "default";
+    const install = req.headers.get("x-nischay-install")?.trim().slice(0, 128) ?? "";
+    const key = problemKey?.trim().slice(0, 200) || req.headers.get("x-nischay-problem")?.trim().slice(0, 200) || "default";
     console.log(JSON.stringify({ cost: { route, ...cost, install: install || null } }));
     if (install) recordSessionCost(install, key, route, cost).catch(() => {});
   } catch {

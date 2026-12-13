@@ -3,6 +3,7 @@
 // Pseudocode reaches its editor. Terms are from GLOSSARY.md.
 import type { Understanding } from "./coach";
 import { DEFAULT_LANGUAGE, DEFAULT_SCRIPT, LANGUAGES, UI_EN, isLanguage, isScript, uiFor, type Language, type Script, type Ui } from "./languages";
+import { problemKeyOf } from "./problem";
 
 // text: what is shown, in the chosen Script. say: native script, what is spoken (defaults to text).
 // english: spoken with the English voice (Model Explanation, Explanation Score), not the Language Mix.
@@ -34,8 +35,7 @@ export type SavedSession = {
   understood: Understanding | null;
 };
 
-export const problemKeyOf = (problem?: Problem) =>
-  problem?.title?.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "default";
+export { problemKeyOf } from "./problem";
 
 export function greetingCard(ui: Ui, problem?: Problem): Card {
   const title = problem?.title?.trim();
@@ -78,16 +78,18 @@ export const actionsOf = (s: State): Action[] =>
 export const micLabel = (s: State) =>
   s.listening ? s.ui.listening : s.speaking ? (s.handsFree ? s.ui.interrupt : s.ui.speaking) : s.busy ? s.ui.thinking : s.handsFree ? s.ui.tap : s.ui.hold;
 
+export type SessionResult = { ok: boolean; status: number; session?: SavedSession | null };
+
 export type Api = {
   coach(body: object, onSpeak?: (text: string) => void): Promise<Reply>; // onSpeak: each finished sentence of the reply, early (#28)
-  transcribe(audio: Blob, language: Language, seconds: number, script: Script): Promise<Reply>;
-  speak(text: string, language: Language): Promise<Blob | null>;
+  transcribe(audio: Blob, language: Language, seconds: number, script: Script, problemKey?: string): Promise<Reply>;
+  speak(text: string, language: Language, problemKey?: string): Promise<Blob | null>;
   // The voice as it arrives (MP3, or a whole fallback reply of another type); null on failure. The web page only:
   // the extension's panel reaches the API through messages, which carry whole files.
-  speakStream?(text: string, language: Language, signal: AbortSignal): Promise<Response | null>;
-  loadSession?(problemKey: string): Promise<SavedSession | null>;
-  saveSession?(problemKey: string, session: SavedSession): Promise<void>;
-  deleteSession?(problemKey: string): Promise<void>;
+  speakStream?(text: string, language: Language, signal: AbortSignal, problemKey?: string): Promise<Response | null>;
+  loadSession?(problemKey: string): Promise<SessionResult>;
+  saveSession?(problemKey: string, session: SavedSession): Promise<SessionResult>;
+  deleteSession?(problemKey: string): Promise<SessionResult>;
 };
 
 export type Host = {
@@ -95,6 +97,7 @@ export type Host = {
   problem(): Problem | undefined; // undefined: the server's demo Problem
   writePseudocode(steps: string[], title?: string): void;
   onChange(state: State): void;
+  autoHydrate?: boolean;
 };
 
 export type Session = ReturnType<typeof createSession>;
@@ -168,27 +171,34 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
     // once streaming has begun the status is 200, so a failure arrives as { error }
     return { ok: r.ok && !data?.error, status: r.status, data };
   },
-  async transcribe(audio, language, seconds, script) {
+  async transcribe(audio, language, seconds, script, problemKey) {
     const body = new FormData();
     body.append("audio", audio);
     body.append("language", language);
     body.append("script", script);
     body.append("seconds", String(seconds)); // the server prices speech-to-text by it (ADR 0013)
-    const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers, body });
+    const h = problemKey ? { ...headers, "X-Nischay-Problem": problemKey } : headers;
+    const r = await fetch(`${base}/api/transcribe`, { method: "POST", headers: h, body });
     return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) };
   },
-  async speak(text, language) {
+  async speak(text, language, problemKey) {
+    const h = problemKey
+      ? { ...headers, "X-Nischay-Problem": problemKey, "Content-Type": "application/json" }
+      : { ...headers, "Content-Type": "application/json" };
     const r = await fetch(`${base}/api/speak`, {
       method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
+      headers: h,
       body: JSON.stringify({ text, language }),
     });
     return r.ok ? r.blob() : null;
   },
-  async speakStream(text, language, signal) {
+  async speakStream(text, language, signal, problemKey) {
+    const h = problemKey
+      ? { ...headers, "X-Nischay-Problem": problemKey, "Content-Type": "application/json" }
+      : { ...headers, "Content-Type": "application/json" };
     const r = await fetch(`${base}/api/speak`, {
       method: "POST",
-      headers: { ...headers, "Content-Type": "application/json" },
+      headers: h,
       body: JSON.stringify({ text, language, stream: true }),
       signal,
     });
@@ -196,22 +206,26 @@ export const fetchApi = (base = "", headers: Record<string, string> = {}): Api =
   },
   async loadSession(problemKey) {
     const r = await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, { headers });
-    if (!r.ok) return null;
+    if (!r.ok) return { ok: false, status: r.status, session: null };
     const d = await r.json().catch(() => null);
-    return (d?.session as SavedSession | null) ?? null;
+    return { ok: true, status: r.status, session: (d?.session as SavedSession | null) ?? null };
   },
   async saveSession(problemKey, session) {
-    await fetch(`${base}/api/session`, {
+    const r = await fetch(`${base}/api/session`, {
       method: "PUT",
       headers: { ...headers, "Content-Type": "application/json" },
       body: JSON.stringify({ problemKey, ...session }),
+      keepalive: true,
     });
+    return { ok: r.ok, status: r.status };
   },
   async deleteSession(problemKey) {
-    await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, {
+    const r = await fetch(`${base}/api/session?problemKey=${encodeURIComponent(problemKey)}`, {
       method: "DELETE",
       headers,
+      keepalive: true,
     });
+    return { ok: r.ok, status: r.status };
   },
 });
 
@@ -324,6 +338,9 @@ export function createSession(host: Host) {
   };
   let emptyRounds = 0; // Hands-free clips in a row with no words
   let disposed = false;
+  let canHydrate = host.autoHydrate !== false;
+  let saveSeq = 0;
+  let persistQueue: Promise<unknown> = Promise.resolve();
 
   const set = (patch: Partial<State>) => {
     state = { ...state, ...patch };
@@ -361,7 +378,7 @@ export function createSession(host: Host) {
     try {
       localStorage.setItem(LANGUAGE_KEY, l);
     } catch {} // private window etc.: the choice just isn't remembered
-    reset(l);
+    reset(l, true);
   }
 
   function setScript(s: Script) {
@@ -370,17 +387,29 @@ export function createSession(host: Host) {
       localStorage.setItem(SCRIPT_KEY, s);
     } catch {}
     script = s;
-    reset(state.language);
+    reset(state.language, true);
   }
 
   function updateProblem(p?: Problem) {
     if (!p) return;
     const same = problem?.title === p.title && problem?.statement === p.statement;
-    problem = p;
     if (same) return;
-    if (turns.length === 0 && state.phase === "explain") set({ cards: [greetingCard(state.ui, problem)] });
-    else reset(state.language); // mid-session: the conversation was about another Problem
-    hydrate(p);
+    const prevKey = problemKeyOf(problem);
+    const nextKey = problemKeyOf(p);
+    problem = p;
+    if (prevKey === nextKey) {
+      if (turns.length === 0 && state.phase === "explain" && state.cards.length === 1) {
+        set({ cards: [greetingCard(state.ui, problem)] });
+      }
+      return;
+    }
+    if (turns.length === 0 && state.phase === "explain") {
+      epoch++;
+      set({ cards: [greetingCard(state.ui, problem)] });
+    } else {
+      reset(state.language, false, p); // mid-session: the conversation was about another Problem
+    }
+    if (canHydrate) hydrate(p);
   }
 
   function setHandsFree(on: boolean) {
@@ -510,8 +539,8 @@ export function createSession(host: Host) {
     const { signal } = stop;
     const p: Promise<string | null> = (
       canStream
-        ? host.api.speakStream!(v.text, v.language, signal).then((r) => r && streamed(r, signal, play))
-        : host.api.speak(v.text, v.language)
+        ? host.api.speakStream!(v.text, v.language, signal, problemKeyOf(problem)).then((r) => r && streamed(r, signal, play))
+        : host.api.speak(v.text, v.language, problemKeyOf(problem))
     )
       .then((b) => (b?.size ? URL.createObjectURL(b) : null))
       .catch(() => null)
@@ -560,37 +589,52 @@ export function createSession(host: Host) {
   }
 
   const persist = () => {
-    host.api
-      .saveSession?.(problemKeyOf(problem), {
-        problem,
-        cards: state.cards,
-        phase: state.phase,
-        language: state.language,
-        script: state.script,
-        turns,
-        questionsAsked,
-        hintsGiven,
-        attempts,
-        understood,
-      })
+    if (!host.api.saveSession) return;
+    const seq = saveSeq;
+    const key = problemKeyOf(problem);
+    const snapshot: SavedSession = {
+      problem,
+      cards: state.cards,
+      phase: state.phase,
+      language: state.language,
+      script: state.script,
+      turns: [...turns],
+      questionsAsked,
+      hintsGiven,
+      attempts,
+      understood,
+    };
+    persistQueue = persistQueue
+      .catch(() => {})
+      .then(() => (seq === saveSeq ? host.api.saveSession!(key, snapshot) : undefined))
       .catch(() => {});
   };
 
-  function hydrate(p?: Problem) {
+  function hydrate(p: Problem | undefined = problem) {
+    canHydrate = true;
     if (!host.api.loadSession) return;
     const myEpoch = epoch;
     const key = problemKeyOf(p);
     host.api
       .loadSession(key)
-      .then((saved) => {
-        if (disposed || myEpoch !== epoch || !saved || !Array.isArray(saved.cards) || saved.cards.length === 0) return;
+      .then((res) => {
+        if (disposed || myEpoch !== epoch || state.listening || state.busy || mic || !res?.ok || !res.session) return;
+        const saved = res.session;
+        if (!Array.isArray(saved.cards) || saved.cards.length === 0) return;
         if (turns.length > 0 || state.cards.length > 1 || problemKeyOf(problem) !== key) return;
         turns = Array.isArray(saved.turns) ? saved.turns : [];
         questionsAsked = saved.questionsAsked ?? 0;
         hintsGiven = saved.hintsGiven ?? 0;
         attempts = saved.attempts ?? 0;
         understood = saved.understood ?? null;
-        set({ cards: saved.cards, phase: saved.phase });
+        const language = isLanguage(saved.language) ? saved.language : state.language;
+        script = isScript(saved.script) ? saved.script : script;
+        try {
+          localStorage.setItem(LANGUAGE_KEY, language);
+          localStorage.setItem(SCRIPT_KEY, script);
+        } catch {}
+        const ui = uiFor(language, script);
+        set({ cards: saved.cards, phase: saved.phase, language, script, ui });
         if ((saved.phase === "repeat" || saved.phase === "done") && understood?.pseudocode?.length) {
           writePseudocode(understood.pseudocode);
         }
@@ -694,10 +738,16 @@ export function createSession(host: Host) {
       turns.push(`Student (reply to restatement): ${text}`);
       return understand(text);
     }
-    if (state.phase === "done") return add({ who: "nischay", ...line("done") });
+    if (state.phase === "done") {
+      add({ who: "nischay", ...line("done") });
+      return persist();
+    }
     const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
     if (!s) return;
-    if (!s.attempt) return add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored
+    if (!s.attempt) {
+      add({ who: "nischay", ...line("nowYou") }); // "okay", "what next?": not scored
+      return persist();
+    }
     attempts++;
     const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
     // one English reply: score, strength, what to add, then the wrap-up or "try again"
@@ -710,7 +760,8 @@ export function createSession(host: Host) {
   // "refused": the server refused the Access Code (401, ADR 0016). The turn ends: a coach call would be refused too.
   let warnedFallback = false;
   // The call alone: no busy state, no note, so a Hands-free early clip can be sent while the Student may still talk.
-  const sttCall = (blob: Blob, seconds: number) => host.api.transcribe(blob, state.language, seconds, state.script);
+  const sttCall = (blob: Blob, seconds: number) =>
+    host.api.transcribe(blob, state.language, seconds, state.script, problemKeyOf(problem));
   async function transcribe(blob: Blob, seconds: number, call?: Promise<Reply>): Promise<{ text: string } | "refused" | null> {
     set({ busy: true });
     try {
@@ -878,15 +929,22 @@ export function createSession(host: Host) {
   }
 
   // Stops Hands-free too: the Student taps the mic to start talking again.
-  function reset(language: Language, clearSaved = false) {
+  function reset(language: Language, clearSaved = false, nextProblem?: Problem) {
     stopLoop();
-    if (clearSaved) host.api.deleteSession?.(problemKeyOf(problem)).catch(() => {});
+    saveSeq++;
+    const prevKey = problemKeyOf(problem);
+    if (clearSaved && host.api.deleteSession) {
+      persistQueue = persistQueue
+        .catch(() => {})
+        .then(() => host.api.deleteSession!(prevKey))
+        .catch(() => {});
+    }
     turns = [];
     questionsAsked = 0;
     hintsGiven = 0;
     attempts = 0;
     understood = null;
-    problem = host.problem?.();
+    problem = nextProblem !== undefined ? nextProblem : host.problem?.();
     set(freshState(language, problem, state.handsFree, script));
   }
 
@@ -899,7 +957,7 @@ export function createSession(host: Host) {
     hear(native().askHint, state.ui.askHint).then(() => e === epoch && resume()); // not after Start over or minimise
   }
 
-  hydrate(problem);
+  if (host.autoHydrate !== false) hydrate(problem);
 
   return {
     get state() {
@@ -939,6 +997,7 @@ export function createSession(host: Host) {
     setScript,
     setHandsFree,
     updateProblem,
+    hydrate: () => hydrate(problem),
     restart: () => reset(state.language, true),
     note: add,
     dispose: () => {

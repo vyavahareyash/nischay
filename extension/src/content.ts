@@ -27,18 +27,23 @@ const api: Api = {
     chrome.runtime.onMessage.addListener(early);
     return (send({ type: "coach", body }) as Promise<Required<Reply>>).finally(() => chrome.runtime.onMessage.removeListener(early));
   },
-  transcribe: async (audio, language, seconds, script) =>
-    send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script }) as Promise<Required<Reply>>,
-  speak: async (text, language) => {
-    const r = await send({ type: "speak", text, language });
+  transcribe: async (audio, language, seconds, script, problemKey) =>
+    send({ type: "transcribe", audio: await toDataUrl(audio), language, seconds, script, problemKey }) as Promise<Required<Reply>>,
+  speak: async (text, language, problemKey) => {
+    const r = await send({ type: "speak", text, language, problemKey });
     return r.ok && r.audio ? (await fetch(r.audio)).blob() : null;
   },
-  loadSession: async (problemKey) => (await send({ type: "loadSession", problemKey }))?.data ?? null,
+  loadSession: async (problemKey) => {
+    const r = await send({ type: "loadSession", problemKey });
+    return { ok: Boolean(r?.ok), status: r?.status ?? 0, session: r?.data ?? null };
+  },
   saveSession: async (problemKey, session) => {
-    await send({ type: "saveSession", problemKey, session });
+    const r = await send({ type: "saveSession", problemKey, session });
+    return { ok: Boolean(r?.ok), status: r?.status ?? 0 };
   },
   deleteSession: async (problemKey) => {
-    await send({ type: "deleteSession", problemKey });
+    const r = await send({ type: "deleteSession", problemKey });
+    return { ok: Boolean(r?.ok), status: r?.status ?? 0 };
   },
 };
 
@@ -323,6 +328,7 @@ const session = createSession({
   problem: readProblem,
   writePseudocode: (steps, title) => window.postMessage({ nischay: "pseudocode", steps, title }, "*"),
   onChange: render,
+  autoHydrate: false,
 });
 
 window.addEventListener("message", (e) => {
@@ -581,10 +587,18 @@ gate.onsubmit = async (e) => {
   saveButton.disabled = true;
   const r = await send({ type: "setCode", code: codeField.value }).catch(() => ({ ok: false, status: 0 }) as Reply);
   saveButton.disabled = false;
-  if (r.ok) return lock(false);
+  if (r.ok) {
+    lock(false);
+    session.hydrate();
+    return;
+  }
   codeError.textContent = CODE_ERRORS[r.status] ?? "Couldn't check the code right now. Please try again.";
   codeError.hidden = false;
 };
-send({ type: "code" }).then((r) => lock(!r?.data?.saved), () => {});
+send({ type: "code" }).then((r) => {
+  const unlocked = Boolean(r?.data?.saved);
+  lock(!unlocked);
+  if (unlocked) session.hydrate();
+}, () => {});
 send({ type: "ready" }).catch(() => {});
 }

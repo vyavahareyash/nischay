@@ -13,11 +13,11 @@ export function needsDisplay(language: unknown, script: unknown, text: unknown):
 }
 
 // Roman letters for the card, or undefined: any failure leaves the native text showing, never an error.
-export async function romanDisplay(req: Request, language: unknown, script: unknown, text: unknown): Promise<string | undefined> {
+export async function romanDisplay(req: Request, language: unknown, script: unknown, text: unknown, problemKey?: string): Promise<string | undefined> {
   if (!needsDisplay(language, script, text)) return undefined;
   // a slow conversion shows the native text instead of holding the final line
   const r = await Promise.race([transliterate(text, language, llmFromEnv()).catch(() => null), new Promise<null>((done) => setTimeout(done, TIMEOUT_MS))]);
   if (!r) return undefined;
-  logCost("transliterate", req, r.cost);
+  logCost("transliterate", req, r.cost, problemKey);
   return r.status === 200 ? r.data.text : undefined;
 }
