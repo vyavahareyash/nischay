@@ -1,5 +1,5 @@
 import { coach } from "@/lib/coach";
-import { helperAlternatives, helperHint } from "@/lib/helper";
+import { helperAlternatives, helperExplainApproach, helperHint } from "@/lib/helper";
 import { helperLimited, limited } from "@/lib/rateLimit";
 import { logCost } from "@/lib/cost";
 import { llmFromEnv, llmKeyHint, reasoningLlmFromEnv } from "@/lib/llm";
@@ -30,7 +30,7 @@ export async function POST(req: Request) {
   if (blocked) return blocked;
   const input = await req.json().catch(() => null);
   const step = input?.step;
-  const isHelper = step === "code_hint" || step === "alternatives";
+  const isHelper = step === "code_hint" || step === "alternatives" || step === "explain_approach";
   if (isHelper) {
     const slow = helperLimited(req); // the reasoning model costs more per call: a tighter limit on top of the shared one
     if (slow) return slow;
@@ -59,7 +59,9 @@ export async function POST(req: Request) {
       ? helperHint(input, llm, speak)
       : step === "alternatives"
         ? helperAlternatives(input, llm, speak)
-        : coach(input, llm, speak);
+        : step === "explain_approach"
+          ? helperExplainApproach(input, llm, speak)
+          : coach(input, llm, speak);
   const reply = call.then((r) => {
     logCost(isHelper ? "helper" : "coach", req, r.cost, problemKey); // helper: its own line and byRoute total
     return r;

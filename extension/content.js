@@ -583,6 +583,207 @@
 
   // lib/session.ts
   var stageOf = (p) => p === "repeat" ? 1 : p === "code" || p === "drill" || p === "done" ? 2 : 0;
+  var MAX_SPEAK_CHUNK_CHARS = 700;
+  function splitSpeakChunks(text, max = MAX_SPEAK_CHUNK_CHARS) {
+    const clean = text.replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    if (clean.length <= max) return [clean];
+    const out = [];
+    let cur = "";
+    const flush = () => cur && (out.push(cur), cur = "");
+    for (const s of clean.split(/(?<=[.?!।॥])\s+/)) {
+      if (cur && cur.length + 1 + s.length > max) flush();
+      if (s.length <= max) {
+        cur = cur ? `${cur} ${s}` : s;
+        continue;
+      }
+      flush();
+      for (const w of s.split(/\s+/)) {
+        if (cur && cur.length + 1 + w.length > max) flush();
+        for (let i = 0; i < w.length; i += max) {
+          const p = w.slice(i, i + max);
+          cur = cur ? `${cur} ${p}` : p;
+          if (p.length === max) flush();
+        }
+      }
+    }
+    flush();
+    return out;
+  }
+  var speakComplexity = (c) => c.replace(/\bO\s*\(\s*([^)]+)\s*\)/gi, (_, inner) => `O of ${inner.replace(/\^2|²/g, " squared").replace(/\*/g, " times ")}`).replace(/\s+/g, " ").trim();
+  function formatApproachesSpeech(approaches) {
+    if (!approaches.length) return "";
+    const lines = approaches.map((a, i) => {
+      const parts = [`Approach ${i + 1}: ${a.name.replace(/[.!?]+$/, "")}.`];
+      if (a.intuition) parts.push(`${a.intuition.replace(/[.!?]+$/, "")}.`);
+      if (a.timeComplexity || a.spaceComplexity) {
+        const t = a.timeComplexity ? `time ${speakComplexity(a.timeComplexity)}` : "";
+        const s = a.spaceComplexity ? `space ${speakComplexity(a.spaceComplexity)}` : "";
+        parts.push(`Complexity: ${[t, s].filter(Boolean).join(", ")}.`);
+      }
+      return parts.join(" ");
+    });
+    return `${lines.join(" ")} Say an approach number or name if you want me to explain it.`;
+  }
+  var APPROACH_STOPWORDS = /* @__PURE__ */ new Set([
+    "approach",
+    "approaches",
+    "method",
+    "methods",
+    "way",
+    "ways",
+    "option",
+    "options",
+    "explain",
+    "tell",
+    "me",
+    "about",
+    "the",
+    "a",
+    "an",
+    "please",
+    "can",
+    "you",
+    "how",
+    "does",
+    "work",
+    "works",
+    "with",
+    "using",
+    "and",
+    "or",
+    "for",
+    "to",
+    "in",
+    "of",
+    "is",
+    "this",
+    "that",
+    "one",
+    "give",
+    "batao",
+    "samjhao",
+    "wala",
+    "ke",
+    "ka",
+    "ki",
+    "bare",
+    "mein"
+  ]);
+  var normTokens = (s) => s.replace(/[\u200c\u200d]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).map((w) => w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+  var ORDINAL_INDEX = {
+    "1": 1,
+    "1st": 1,
+    one: 1,
+    first: 1,
+    ek: 1,
+    pehla: 1,
+    pehle: 1,
+    "\u092A\u0939\u0932\u093E": 1,
+    "\u092A\u0939\u0932\u0947": 1,
+    "2": 2,
+    "2nd": 2,
+    two: 2,
+    second: 2,
+    "3": 3,
+    "3rd": 3,
+    three: 3,
+    third: 3,
+    teesra: 3,
+    tisra: 3,
+    "\u0924\u0940\u0938\u0930\u093E": 3
+  };
+  var SELECTION_CUES = /* @__PURE__ */ new Set([
+    "approach",
+    "approaches",
+    "option",
+    "options",
+    "method",
+    "methods",
+    "number",
+    "one",
+    "wala",
+    "explain",
+    "describe",
+    "tell",
+    "pick",
+    "choose",
+    "select",
+    "try",
+    "samjhao",
+    "batao",
+    "\u0938\u092E\u091D\u093E\u0913",
+    "\u092C\u0924\u093E\u0913",
+    "\u0935\u093E\u0932\u093E"
+  ]);
+  var DEBUG_QUESTION_RE = /(?<![\p{L}\p{M}\p{N}])(?:error|bug|fail|failing|failed|crash|exception|traceback|line|my\s+code|out\s+of\s+bounds|wrong\s+answer|tle|syntax|compile|runtime|return|returns|returning|why|missing|गलत|फेल|लाइन)(?![\p{L}\p{M}\p{N}])/iu;
+  function matchApproach(text, approaches) {
+    if (!approaches.length) return null;
+    const trimmed = text.replace(/[\u200c\u200d]/g, "").normalize("NFC").trim();
+    if (!trimmed) return null;
+    const hasDigit = /(?<![\p{L}\p{M}\p{N}])[1-9](?:st|nd|rd|th)?(?![\p{L}\p{M}\p{N}])/iu.test(trimmed);
+    if (!hasDigit && /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya)(?![\p{L}\p{M}\p{N}])/iu.test(
+      trimmed
+    )) {
+      return null;
+    }
+    const explicitNum = /(?:^|[\s\p{P}])(?:approach|option|method|number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
+    const bareNum = /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
+      trimmed
+    );
+    const numStr = explicitNum?.[1] ?? bareNum?.[1];
+    if (numStr) {
+      const idx = Number.parseInt(numStr, 10) - 1;
+      return idx >= 0 && idx < approaches.length ? approaches[idx] : null;
+    }
+    const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
+    const lowerTokens = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+    if (!isDebugQuestion) {
+      for (let i = 0; i < lowerTokens.length; i++) {
+        const tok = lowerTokens[i];
+        const ord = Object.hasOwn(ORDINAL_INDEX, tok) ? ORDINAL_INDEX[tok] : 0;
+        if (ord >= 1 && ord <= approaches.length) {
+          const hasCue = lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other));
+          if (hasCue) return approaches[ord - 1];
+        }
+      }
+    }
+    if (isDebugQuestion) return null;
+    const normText = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    const textSet = new Set(normTokens(trimmed).filter((t) => !APPROACH_STOPWORDS.has(t)));
+    let best = null;
+    let tied = false;
+    for (const a of approaches) {
+      const normName = a.name.replace(/[\u200c\u200d]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+      if (normName) {
+        const escaped = normName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const boundaryRe = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u");
+        if (boundaryRe.test(normText)) {
+          const score2 = 1e3 + normName.length;
+          if (!best || score2 > best.score) {
+            best = { approach: a, score: score2 };
+            tied = false;
+          } else if (score2 === best.score) {
+            tied = true;
+          }
+          continue;
+        }
+      }
+      const nameTokens = normTokens(a.name).filter((t) => t.length >= 2 && !APPROACH_STOPWORDS.has(t));
+      if (!nameTokens.length) continue;
+      const matched = nameTokens.filter((t) => textSet.has(t)).length;
+      const threshold = nameTokens.length === 1 ? 1 : Math.min(2, nameTokens.length);
+      if (matched < threshold) continue;
+      const score = matched * 10 + matched / nameTokens.length;
+      if (!best || score > best.score) {
+        best = { approach: a, score };
+        tied = false;
+      } else if (score === best.score) {
+        tied = true;
+      }
+    }
+    return best && !tied ? best.approach : null;
+  }
   function greetingCard(ui, problem) {
     const title = problem?.title?.trim();
     return title ? { who: "nischay", title: `Problem: ${title}`, text: ui.greeting } : { who: "nischay", text: ui.greeting };
@@ -706,6 +907,7 @@
     let understood = null;
     let codeTurns = [];
     let acceptedPrompted = false;
+    let lastApproaches = [];
     let storyVal = 0;
     let pitchScore = 0;
     let results = [];
@@ -802,6 +1004,7 @@
         epoch++;
         codeTurns = [];
         acceptedPrompted = false;
+        lastApproaches = [];
         set({ cards: [greetingCard(state.ui, problem)] });
       } else {
         reset(state.language, false, p);
@@ -872,7 +1075,7 @@
       enqueue(text, english ? "english" : state.language);
     }
     function enqueue(text, language) {
-      queue.push({ text, language });
+      for (const chunk of splitSpeakChunks(text)) queue.push({ text: chunk, language, loadingKey: text });
       if (!state.speaking) next();
       else if (queue.length === 1) voice(queue[0]);
     }
@@ -888,7 +1091,7 @@
       const done = () => {
         if (id === sayId) next();
       };
-      const loaded = () => state.voiceLoading === v.text && set({ voiceLoading: null });
+      const loaded = () => state.voiceLoading === v.loadingKey && set({ voiceLoading: null });
       const start = (src) => {
         loaded();
         player.src = src;
@@ -898,7 +1101,7 @@
         if (queue[0]) voice(queue[0]);
       };
       let streaming = false;
-      set({ voiceLoading: v.text });
+      set({ voiceLoading: v.loadingKey });
       const url = await voice(v, (src) => id === sayId && (streaming = true, start(src)));
       loaded();
       if (id !== sayId || streaming) return;
@@ -1013,6 +1216,8 @@
         turns = Array.isArray(saved2.turns) ? saved2.turns : [];
         codeTurns = Array.isArray(saved2.codeTurns) ? saved2.codeTurns : [];
         acceptedPrompted = Boolean(saved2.acceptedPrompted);
+        const lastAlt = [...saved2.cards].reverse().find((c) => c.approaches?.length);
+        lastApproaches = lastAlt?.approaches ? [...lastAlt.approaches] : [];
         questionsAsked = saved2.questionsAsked ?? 0;
         hintsGiven = saved2.hintsGiven ?? 0;
         attempts = saved2.attempts ?? 0;
@@ -1131,6 +1336,8 @@
         return persist();
       }
       if (state.phase === "code") {
+        const selected = matchApproach(text, lastApproaches);
+        if (selected) return runExplainApproach(selected, text);
         if (/(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
           text
         )) {
@@ -1230,6 +1437,10 @@
         const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : void 0;
         const approaches = Array.isArray(data.approaches) ? data.approaches : [];
         if (!message && approaches.length === 0) return false;
+        if (approaches.length > 0) lastApproaches = [...approaches];
+        const approachesSpeech = formatApproachesSpeech(approaches);
+        const rawFullSay = [message, approachesSpeech].filter(Boolean).join(" ");
+        const fullSay = rawFullSay.length > 3900 ? `${rawFullSay.slice(0, 3897).trimEnd()}...` : rawFullSay;
         if (heard) codeTurns.push(`Student: ${heard}`);
         if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
         if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
@@ -1237,12 +1448,51 @@
           who: "nischay",
           title: state.ui.alternativesTitle,
           text: display ?? message,
-          say: message,
+          say: fullSay,
           approaches,
           speakable: true
         });
         persist();
         return true;
+      } finally {
+        if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
+      }
+    }
+    async function runExplainApproach(selectedApproach, question2) {
+      const myEpoch = epoch;
+      set({ busy: true });
+      try {
+        const ctx = await host.readCodeContext?.().catch(() => null) ?? { code: "", error: "" };
+        if (disposed || myEpoch !== epoch) return;
+        const data = await coach(
+          {
+            step: "explain_approach",
+            selectedApproach,
+            code: ctx.code,
+            pseudocode: understood?.pseudocode ?? [],
+            history: codeTurns.join("\n"),
+            question: question2,
+            heard: question2
+          },
+          true,
+          true
+        );
+        if (!data || disposed || myEpoch !== epoch) return;
+        const message = typeof data.message === "string" ? data.message.trim() : "";
+        const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : void 0;
+        const steps = Array.isArray(data.steps) ? data.steps.filter((x) => typeof x === "string" && x.trim().length > 0) : [];
+        if (!message && steps.length === 0) return;
+        codeTurns.push(`Student: ${question2}`, `Nischay (explain ${selectedApproach.name}): ${message || steps.join("; ")}`);
+        if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+        add({
+          who: "nischay",
+          title: selectedApproach.name,
+          text: display ?? message,
+          say: message,
+          ...steps.length > 0 && { steps },
+          speakable: true
+        });
+        persist();
       } finally {
         if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
       }
@@ -1455,6 +1705,7 @@
       understood = null;
       codeTurns = [];
       acceptedPrompted = false;
+      lastApproaches = [];
       storyVal = pitchScore = followUps = 0;
       results = [];
       answers = [];
@@ -1751,10 +2002,10 @@
       }
       if (c.approaches?.length) {
         const ul = Object.assign(document.createElement("ul"), { className: "approaches" });
-        for (const a of c.approaches) {
+        c.approaches.forEach((a, i) => {
           const li = Object.assign(document.createElement("li"), { className: "approach" });
           const head = Object.assign(document.createElement("div"), { className: "approach-head" });
-          head.append(Object.assign(document.createElement("strong"), { className: "approach-name", textContent: a.name }));
+          head.append(Object.assign(document.createElement("strong"), { className: "approach-name", textContent: `${i + 1}. ${a.name}` }));
           const badges = Object.assign(document.createElement("span"), { className: "approach-badges" });
           badges.append(
             Object.assign(document.createElement("span"), { className: "badge", textContent: `Time: ${a.timeComplexity}` }),
@@ -1767,7 +2018,7 @@
             Object.assign(document.createElement("p"), { className: "approach-tradeoff", textContent: a.tradeoff })
           );
           ul.append(li);
-        }
+        });
         el.append(ul);
       }
       if (c.speakable && (c.say ?? c.text).trim()) el.append(listen(c.say ?? c.text, s, c.english));

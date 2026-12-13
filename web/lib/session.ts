@@ -27,6 +27,174 @@ export type Phase = "explain" | "gap" | "confirm" | "repeat" | "code" | "drill" 
 export const stageOf = (p: Phase) => (p === "repeat" ? 1 : p === "code" || p === "drill" || p === "done" ? 2 : 0);
 export type Problem = { title: string; statement: string };
 
+const MAX_SPEAK_CHUNK_CHARS = 700;
+
+function splitSpeakChunks(text: string, max = MAX_SPEAK_CHUNK_CHARS): string[] {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  if (clean.length <= max) return [clean];
+  const out: string[] = [];
+  let cur = "";
+  const flush = () => cur && (out.push(cur), (cur = ""));
+  for (const s of clean.split(/(?<=[.?!।॥])\s+/)) {
+    if (cur && cur.length + 1 + s.length > max) flush();
+    if (s.length <= max) {
+      cur = cur ? `${cur} ${s}` : s;
+      continue;
+    }
+    flush();
+    for (const w of s.split(/\s+/)) {
+      if (cur && cur.length + 1 + w.length > max) flush();
+      for (let i = 0; i < w.length; i += max) {
+        const p = w.slice(i, i + max);
+        cur = cur ? `${cur} ${p}` : p;
+        if (p.length === max) flush();
+      }
+    }
+  }
+  flush();
+  return out;
+}
+
+const speakComplexity = (c: string) =>
+  c
+    .replace(/\bO\s*\(\s*([^)]+)\s*\)/gi, (_, inner) => `O of ${inner.replace(/\^2|²/g, " squared").replace(/\*/g, " times ")}`)
+    .replace(/\s+/g, " ")
+    .trim();
+
+export function formatApproachesSpeech(approaches: AlternativeApproach[]): string {
+  if (!approaches.length) return "";
+  const lines = approaches.map((a, i) => {
+    const parts = [`Approach ${i + 1}: ${a.name.replace(/[.!?]+$/, "")}.`];
+    if (a.intuition) parts.push(`${a.intuition.replace(/[.!?]+$/, "")}.`);
+    if (a.timeComplexity || a.spaceComplexity) {
+      const t = a.timeComplexity ? `time ${speakComplexity(a.timeComplexity)}` : "";
+      const s = a.spaceComplexity ? `space ${speakComplexity(a.spaceComplexity)}` : "";
+      parts.push(`Complexity: ${[t, s].filter(Boolean).join(", ")}.`);
+    }
+    return parts.join(" ");
+  });
+  return `${lines.join(" ")} Say an approach number or name if you want me to explain it.`;
+}
+
+const APPROACH_STOPWORDS = new Set([
+  "approach", "approaches", "method", "methods", "way", "ways", "option", "options",
+  "explain", "tell", "me", "about", "the", "a", "an", "please", "can", "you",
+  "how", "does", "work", "works", "with", "using", "and", "or", "for", "to", "in", "of",
+  "is", "this", "that", "one", "give", "batao", "samjhao", "wala", "ke", "ka", "ki", "bare", "mein",
+]);
+
+const normTokens = (s: string) =>
+  s
+    .replace(/[\u200c\u200d]/g, "")
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w));
+
+const ORDINAL_INDEX: Record<string, number> = {
+  "1": 1, "1st": 1, one: 1, first: 1, ek: 1, pehla: 1, pehle: 1, "पहला": 1, "पहले": 1,
+  "2": 2, "2nd": 2, two: 2, second: 2,
+  "3": 3, "3rd": 3, three: 3, third: 3, teesra: 3, tisra: 3, "तीसरा": 3,
+};
+
+const SELECTION_CUES = new Set([
+  "approach", "approaches", "option", "options", "method", "methods", "number",
+  "one", "wala", "explain", "describe", "tell", "pick", "choose", "select", "try",
+  "samjhao", "batao", "समझाओ", "बताओ", "वाला",
+]);
+
+const DEBUG_QUESTION_RE =
+  /(?<![\p{L}\p{M}\p{N}])(?:error|bug|fail|failing|failed|crash|exception|traceback|line|my\s+code|out\s+of\s+bounds|wrong\s+answer|tle|syntax|compile|runtime|return|returns|returning|why|missing|गलत|फेल|लाइन)(?![\p{L}\p{M}\p{N}])/iu;
+
+export function matchApproach(text: string, approaches: AlternativeApproach[]): AlternativeApproach | null {
+  if (!approaches.length) return null;
+  const trimmed = text.replace(/[\u200c\u200d]/g, "").normalize("NFC").trim();
+  if (!trimmed) return null;
+
+  // Explicit request for *more/other* approaches (without naming a number) still triggers alternatives.
+  const hasDigit = /(?<![\p{L}\p{M}\p{N}])[1-9](?:st|nd|rd|th)?(?![\p{L}\p{M}\p{N}])/iu.test(trimmed);
+  if (
+    !hasDigit &&
+    /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya)(?![\p{L}\p{M}\p{N}])/iu.test(
+      trimmed,
+    )
+  ) {
+    return null;
+  }
+
+  // 1. Explicit number or ordinal selection (e.g. "2", "approach 1", "explain the second approach", "first one")
+  const explicitNum = /(?:^|[\s\p{P}])(?:approach|option|method|number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
+  const bareNum =
+    /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
+      trimmed,
+    );
+  const numStr = explicitNum?.[1] ?? bareNum?.[1];
+  if (numStr) {
+    const idx = Number.parseInt(numStr, 10) - 1;
+    return idx >= 0 && idx < approaches.length ? approaches[idx] : null;
+  }
+
+  const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
+  const lowerTokens = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+  if (!isDebugQuestion) {
+    for (let i = 0; i < lowerTokens.length; i++) {
+      const tok = lowerTokens[i];
+      const ord = Object.hasOwn(ORDINAL_INDEX, tok) ? ORDINAL_INDEX[tok] : 0;
+      if (ord >= 1 && ord <= approaches.length) {
+        const hasCue = lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other));
+        if (hasCue) return approaches[ord - 1];
+      }
+    }
+  }
+
+  // 2. Approach name or meaningful keyword overlap
+  if (isDebugQuestion) return null;
+  const normText = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+  const textSet = new Set(normTokens(trimmed).filter((t) => !APPROACH_STOPWORDS.has(t)));
+  let best: { approach: AlternativeApproach; score: number } | null = null;
+  let tied = false;
+
+  for (const a of approaches) {
+    const normName = a.name
+      .replace(/[\u200c\u200d]/g, "")
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (normName) {
+      const escaped = normName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const boundaryRe = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u");
+      if (boundaryRe.test(normText)) {
+        const score = 1000 + normName.length;
+        if (!best || score > best.score) {
+          best = { approach: a, score };
+          tied = false;
+        } else if (score === best.score) {
+          tied = true;
+        }
+        continue;
+      }
+    }
+    const nameTokens = normTokens(a.name).filter((t) => t.length >= 2 && !APPROACH_STOPWORDS.has(t));
+    if (!nameTokens.length) continue;
+    const matched = nameTokens.filter((t) => textSet.has(t)).length;
+    const threshold = nameTokens.length === 1 ? 1 : Math.min(2, nameTokens.length);
+    if (matched < threshold) continue;
+    const score = matched * 10 + matched / nameTokens.length;
+    if (!best || score > best.score) {
+      best = { approach: a, score };
+      tied = false;
+    } else if (score === best.score) {
+      tied = true;
+    }
+  }
+  return best && !tied ? best.approach : null;
+}
+
 export type SavedSession = {
   problem?: Problem;
   cards: Card[];
@@ -347,6 +515,7 @@ export function createSession(host: Host) {
   let understood: Understanding | null = null;
   let codeTurns: string[] = [];
   let acceptedPrompted = false;
+  let lastApproaches: AlternativeApproach[] = [];
   // Interview mode, the Depth stage: the Pitch say-back score, the questions answered so far, and the open one.
   let storyVal = 0;
   let pitchScore = 0;
@@ -458,6 +627,7 @@ export function createSession(host: Host) {
       epoch++;
       codeTurns = [];
       acceptedPrompted = false;
+      lastApproaches = [];
       set({ cards: [greetingCard(state.ui, problem)] });
     } else {
       reset(state.language, false, p); // mid-session: the conversation was about another Problem
@@ -509,7 +679,7 @@ export function createSession(host: Host) {
   // ---- voice output: on the Student's request, or every reply in Hands-free. Sarvam, cached per text and
   // language in memory for the tab's lifetime so replaying any card isn't billed twice; browser voice as fallback
   const voices = new Map<string, Promise<string | null>>();
-  const queue: { text: string; language: Language }[] = [];
+  const queue: { text: string; language: Language; loadingKey: string }[] = [];
   let sayId = 0;
   let stop = new AbortController(); // aborted on every stop, with the voices being fetched for what was stopped
   const inFlight = new Map<string, Promise<string | null>>(); // streamed fetches a stop aborts (whole-file ones aren't aborted)
@@ -546,7 +716,7 @@ export function createSession(host: Host) {
   }
 
   function enqueue(text: string, language: Language) {
-    queue.push({ text, language });
+    for (const chunk of splitSpeakChunks(text)) queue.push({ text: chunk, language, loadingKey: text });
     if (!state.speaking) next();
     else if (queue.length === 1) voice(queue[0]); // prefetch: a sentence arriving while one plays is ready when it ends
   }
@@ -566,7 +736,7 @@ export function createSession(host: Host) {
     const done = () => {
       if (id === sayId) next(); // else stopped by a press, a reset or another voice
     };
-    const loaded = () => state.voiceLoading === v.text && set({ voiceLoading: null });
+    const loaded = () => state.voiceLoading === v.loadingKey && set({ voiceLoading: null });
     const start = (src: string) => {
       loaded();
       player.src = src;
@@ -577,7 +747,7 @@ export function createSession(host: Host) {
       if (queue[0]) voice(queue[0]); // prefetch the next line while this one plays
     };
     let streaming = false;
-    set({ voiceLoading: v.text });
+    set({ voiceLoading: v.loadingKey });
     const url = await voice(v, (src) => id === sayId && ((streaming = true), start(src)));
     loaded();
     if (id !== sayId || streaming) return; // mic pressed or restarted while fetching; or already playing
@@ -609,7 +779,7 @@ export function createSession(host: Host) {
   }
 
   // ---- coaching
-  async function coach(body: { step: "understand" | "score" | "ask" | "answer" | "code_hint" | "alternatives"; [k: string]: unknown }, speakable = false, keepBusy = false) {
+  async function coach(body: { step: "understand" | "score" | "ask" | "answer" | "code_hint" | "alternatives" | "explain_approach"; [k: string]: unknown }, speakable = false, keepBusy = false) {
     const myEpoch = epoch;
     set({ busy: true });
     early = [];
@@ -713,6 +883,8 @@ export function createSession(host: Host) {
         turns = Array.isArray(saved.turns) ? saved.turns : [];
         codeTurns = Array.isArray(saved.codeTurns) ? saved.codeTurns : [];
         acceptedPrompted = Boolean(saved.acceptedPrompted);
+        const lastAlt = [...saved.cards].reverse().find((c) => c.approaches?.length);
+        lastApproaches = lastAlt?.approaches ? [...lastAlt.approaches] : [];
         questionsAsked = saved.questionsAsked ?? 0;
         hintsGiven = saved.hintsGiven ?? 0;
         attempts = saved.attempts ?? 0;
@@ -847,6 +1019,8 @@ export function createSession(host: Host) {
       return persist();
     }
     if (state.phase === "code") {
+      const selected = matchApproach(text, lastApproaches);
+      if (selected) return runExplainApproach(selected, text);
       if (
         /(?:\b(?:other|another|different|alternative|any\s+other|dusra|dusre|doosra|doosre|naya|aur\s+koi|koi\s+aur|itar|itara|matra|vera|bere|onno)\b|(?:^|[\s\p{P}])(?:दूसर[ाे]|नया|कोई\s+और|और\s+कोई|इतर|மற்ற|இன்னொரு|వేరే|ఇతర|ಬೇರೆ|ಇನ್ನೊಂದು|অন্য|আরেকটা))\s+(?:approach|approaches|way|ways|method|methods|तरीका|तरीके)(?=$|[\s\p{P}])|\balternatives?\b/iu.test(
           text,
@@ -951,6 +1125,10 @@ export function createSession(host: Host) {
       const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
       const approaches = Array.isArray(data.approaches) ? data.approaches : [];
       if (!message && approaches.length === 0) return false;
+      if (approaches.length > 0) lastApproaches = [...approaches];
+      const approachesSpeech = formatApproachesSpeech(approaches);
+      const rawFullSay = [message, approachesSpeech].filter(Boolean).join(" ");
+      const fullSay = rawFullSay.length > 3900 ? `${rawFullSay.slice(0, 3897).trimEnd()}...` : rawFullSay;
       if (heard) codeTurns.push(`Student: ${heard}`);
       if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
       if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
@@ -958,12 +1136,52 @@ export function createSession(host: Host) {
         who: "nischay",
         title: state.ui.alternativesTitle,
         text: display ?? message,
-        say: message,
+        say: fullSay,
         approaches,
         speakable: true,
       });
       persist();
       return true;
+    } finally {
+      if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
+    }
+  }
+
+  async function runExplainApproach(selectedApproach: AlternativeApproach, question: string) {
+    const myEpoch = epoch;
+    set({ busy: true });
+    try {
+      const ctx = (await host.readCodeContext?.().catch(() => null)) ?? { code: "", error: "" };
+      if (disposed || myEpoch !== epoch) return;
+      const data = await coach(
+        {
+          step: "explain_approach",
+          selectedApproach,
+          code: ctx.code,
+          pseudocode: understood?.pseudocode ?? [],
+          history: codeTurns.join("\n"),
+          question,
+          heard: question,
+        },
+        true,
+        true,
+      );
+      if (!data || disposed || myEpoch !== epoch) return;
+      const message = typeof data.message === "string" ? data.message.trim() : "";
+      const display = typeof data.display === "string" && data.display.trim() ? data.display.trim() : undefined;
+      const steps = Array.isArray(data.steps) ? data.steps.filter((x: unknown): x is string => typeof x === "string" && x.trim().length > 0) : [];
+      if (!message && steps.length === 0) return;
+      codeTurns.push(`Student: ${question}`, `Nischay (explain ${selectedApproach.name}): ${message || steps.join("; ")}`);
+      if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
+      add({
+        who: "nischay",
+        title: selectedApproach.name,
+        text: display ?? message,
+        say: message,
+        ...(steps.length > 0 && { steps }),
+        speakable: true,
+      });
+      persist();
     } finally {
       if (!disposed && myEpoch === epoch && state.busy) set({ busy: false });
     }
@@ -1211,6 +1429,7 @@ export function createSession(host: Host) {
     understood = null;
     codeTurns = [];
     acceptedPrompted = false;
+    lastApproaches = [];
     storyVal = pitchScore = followUps = 0;
     results = [];
     answers = [];
@@ -1257,6 +1476,7 @@ export function createSession(host: Host) {
     add({ who: "you", text: state.ui.otherApproaches });
     await runAlternatives(native().otherApproaches);
   }
+
 
   async function notifyCodeOutcome(outcome: { accepted?: boolean }) {
     if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;

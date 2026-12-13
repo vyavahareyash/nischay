@@ -80,6 +80,15 @@ export const HELPER_SCHEMAS = {
     required: ["message", "approaches"],
     propertyOrdering: ["message", "approaches"],
   },
+  explainApproach: {
+    type: "object",
+    properties: {
+      message: str,
+      steps: { type: "array", items: str },
+    },
+    required: ["message", "steps"],
+    propertyOrdering: ["message", "steps"],
+  },
 };
 
 export function helperPersona(opts: {
@@ -157,6 +166,38 @@ Return JSON:
 - message: spoken opening prompt plus 1-2 short spoken sentences.
 - approaches: 2-3 objects, each with { name, intuition, timeComplexity, spaceComplexity, tradeoff }.`;
   },
+
+  explainApproach: (args: {
+    approach: AlternativeApproach;
+    code: string;
+    pseudocode: string[];
+    history: string;
+    question: string;
+  }) => `Selected approach to explain:
+Name: ${args.approach.name}
+Intuition: ${args.approach.intuition}
+Time complexity: ${args.approach.timeComplexity}
+Space complexity: ${args.approach.spaceComplexity}
+Tradeoff: ${args.approach.tradeoff}
+
+Student's current code:
+"""${args.code || "(empty)"}"""
+
+Agreed pseudocode:
+${args.pseudocode.length ? args.pseudocode.map((step, i) => `${i + 1}. ${step}`).join("\n") : "(none)"}
+
+Recent helper conversation:
+"""${args.history || "(none)"}"""
+
+Student's request:
+"""${args.question || args.approach.name}"""
+
+Explain this selected approach clearly step by step so the student understands how it works, its time and space complexity, and how it compares to their current solution.
+Never output runnable code, syntax fragments, or solution implementations in "message" or "steps".
+
+Return JSON:
+- message: 2-4 short spoken sentences in the reply language following the spoken style rules (say complexity in words like "O of n").
+- steps: 3-6 short plain-English walkthrough steps of this approach, no code syntax, no numbering.`,
 };
 
 const MAX_EDITOR_HINT_CHARS = 160;

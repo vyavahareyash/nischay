@@ -61,7 +61,7 @@ export default function CoachFeed({ s, session }: { s: State; session: Session |
                 {c.approaches.map((a, j) => (
                   <li key={j} className="approach">
                     <div className="approach-head">
-                      <strong className="approach-name">{a.name}</strong>
+                      <strong className="approach-name">{j + 1}. {a.name}</strong>
                       <span className="approach-badges">
                         <span className="badge">Time: {a.timeComplexity}</span>
                         <span className="badge">Space: {a.spaceComplexity}</span>

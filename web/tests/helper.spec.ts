@@ -4,7 +4,7 @@ import { POST as COACH_POST } from "../app/api/coach/route";
 import { spokenSentences } from "../lib/coach";
 import type { Llm } from "../lib/llm";
 import { LANGUAGES, type Language } from "../lib/languages";
-import { sanitizeEditorHint, helperHint, helperAlternatives, looksLikeCode } from "../lib/helper";
+import { sanitizeEditorHint, helperHint, helperAlternatives, helperExplainApproach, looksLikeCode } from "../lib/helper";
 import {
   DEFAULT_DOMAIN,
   DEFAULT_INTERVIEW_COMPLEXITY,
@@ -446,4 +446,186 @@ test("helperHint drops code sentences from the spoken message, keeping the rest"
     const r = await helperHint({ code: "x" }, llm);
     expect(r.data.message).toBe("Take a closer look at your logic and trace an edge case step by step.");
   });
+});
+
+test("HELPER_SCHEMAS.explainApproach orders message first and helperExplainApproach normalizes walkthrough steps", async () => {
+  expect((HELPER_SCHEMAS.explainApproach as { propertyOrdering: string[] }).propertyOrdering[0]).toBe("message");
+  const prompt = helperPrompts.explainApproach({
+    approach: {
+      name: "Sort + Two Pointers",
+      intuition: "Sort pairs and scan inward.",
+      timeComplexity: "O(n log n)",
+      spaceComplexity: "O(n)",
+      tradeoff: "No hash collisions.",
+    },
+    code: "class Solution:\n    pass",
+    pseudocode: ["Keep a map"],
+    history: "",
+    question: "explain approach 1",
+  });
+  expect(prompt).toContain("Sort + Two Pointers");
+  expect(prompt).toContain("Never output runnable code");
+
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "First keep each value with its index, then sort and move two pointers inward. Use `nums.sort()`.",
+        steps: [
+          "  Pair each number with its original index  ",
+          "Sort the pairs by value",
+          "Move left and right pointers toward each other",
+          "4",
+          "5",
+          "6",
+          "7 extra clipped",
+        ],
+      },
+    },
+    async (llm) => {
+      const r = await helperExplainApproach(
+        {
+          selectedApproach: {
+            name: "Sort + Two Pointers",
+            intuition: "Sort pairs and scan inward.",
+            timeComplexity: "O(n log n)",
+            spaceComplexity: "O(n)",
+            tradeoff: "No hash collisions.",
+          },
+          code: "x = 1",
+          question: "1",
+        },
+        llm,
+      );
+      expect(r.status).toBe(200);
+      expect(r.data.message).toBe("First keep each value with its index, then sort and move two pointers inward.");
+      expect(r.data.steps).toHaveLength(6);
+      expect(r.data.steps[0]).toBe("Pair each number with its original index");
+    },
+  );
+});
+
+test("helperExplainApproach and helperAlternatives enforce ADR 0004 on steps/approaches and validate selectedApproach", async () => {
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "Use `x = 1`;",
+        steps: [
+          "1. Keep value and index together",
+          "2. Sort with `nums.sort()`",
+          "3. Move left and right pointers inward",
+        ],
+      },
+    },
+    async (llm) => {
+      const missing = await helperExplainApproach({ code: "x = 1" }, llm);
+      expect(missing.status).toBe(400);
+
+      const r = await helperExplainApproach(
+        {
+          selectedApproach: {
+            name: "Sort + Two Pointers",
+            intuition: "Use `nums.sort()` and `arr[i]`.",
+            timeComplexity: "O(n log n)",
+            spaceComplexity: "O(n)",
+            tradeoff: "No hash.",
+          },
+          code: "x = 1",
+        },
+        llm,
+      );
+      expect(r.status).toBe(200);
+      expect(looksLikeCode(r.data.message)).toBe(false);
+      expect(r.data.steps).toEqual([
+        "Keep value and index together",
+        "Move left and right pointers inward",
+      ]);
+    },
+  );
+
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "Have you thought of any other approaches?",
+        approaches: [
+          {
+            name: "Sort + Two Pointers",
+            intuition: "Sort pairs cleanly.",
+            timeComplexity: "O(n log n)",
+            spaceComplexity: "O(n)",
+            tradeoff: "Avoids hashing.",
+          },
+          {
+            name: "Code Leak",
+            intuition: "Run `for i in range(n):` and return `nums[i]`.",
+            timeComplexity: "O(n)",
+            spaceComplexity: "O(1)",
+            tradeoff: "Simple.",
+          },
+        ],
+      },
+    },
+    async (llm) => {
+      const r = await helperAlternatives({ code: "x = 1", approach: "map" }, llm);
+      expect(r.status).toBe(200);
+      expect(r.data.approaches.map((a: { name: string }) => a.name)).toEqual(["Sort + Two Pointers"]);
+    },
+  );
+});
+
+test("/api/coach POST handles step=explain_approach with reasoning LLM and NDJSON streaming", async () => {
+  const reply = {
+    message: "Pair each number with its index first. Then scan inward from both ends.",
+    steps: ["Pair value and index", "Sort pairs", "Scan with two pointers"],
+  };
+  await withFakeLlm(
+    () => ({ kind: "json", body: reply }),
+    async (llm, requests) => {
+      await withEnv(
+        {
+          RATE_LIMIT: undefined,
+          GEMINI_API_KEY: undefined,
+          LLM_PROVIDER: "openai",
+          LLM_API_KEY: "test-key",
+          LLM_BASE_URL: llm.baseUrl,
+          LLM_MODEL: "fake-fast-model",
+          LLM_REASONING_MODEL: "fake-reasoning-model",
+        },
+        async () => {
+          const res = await COACH_POST(
+            new Request("http://localhost/api/coach", {
+              method: "POST",
+              headers: { "content-type": "application/json", accept: "application/x-ndjson" },
+              body: JSON.stringify({
+                step: "explain_approach",
+                selectedApproach: {
+                  name: "Sort + Two Pointers",
+                  intuition: "Sort pairs.",
+                  timeComplexity: "O(n log n)",
+                  spaceComplexity: "O(n)",
+                  tradeoff: "No hash table.",
+                },
+                code: "x = 1",
+                question: "explain 1",
+              }),
+            }),
+          );
+          expect(res.status).toBe(200);
+          expect(res.headers.get("content-type")).toContain("application/x-ndjson");
+          const lines = (await res.text())
+            .trim()
+            .split("\n")
+            .map((l) => JSON.parse(l));
+          expect(lines.slice(0, -1)).toEqual([
+            { speak: "Pair each number with its index first." },
+            { speak: "Then scan inward from both ends." },
+          ]);
+          expect(lines.at(-1)).toEqual(reply);
+          expect(requests[0].body.model).toBe("fake-reasoning-model");
+        },
+      );
+    },
+  );
 });
