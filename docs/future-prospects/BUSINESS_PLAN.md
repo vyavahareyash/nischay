@@ -6,7 +6,7 @@
 
 ## 1. Executive Summary
 
-While Nischay’s initial wedge targets engineering DSA interviews on LeetCode, the underlying technology—**vernacular voice capture + Socratic gap-checking + structured artifact generation + delivery scoring**—is discipline-agnostic.
+While Nischay’s initial wedge targets engineering DSA interviews on LeetCode, the underlying technology—**vernacular voice capture + Socratic gap-checking + structured artifact generation + delivery scoring**—is discipline-agnostic. The first proof is already live: **Project interview practice** reuses the same engine with a different artifact (a project Pitch instead of pseudocode) and a different rubric (interviewer follow-ups), at a measured ₹8.89 per ~7-minute round before cost optimization.
 
 By keeping the core coaching engine constant and swapping only two modular cartridges per domain (**Structured Artifact** and **Scoring Rubric**), Nischay unlocks a **10× larger addressable market** across **9 high-stakes verticals**: **MBBS, Dentistry (BDS), Ayurveda (BAMS), Physiotherapy (BPT/MPT), Chartered Accountancy (CA), MBA (CAT/GD-PI), Agriculture (B.Sc. Ag/ICAR), JEE/NEET, and UPSC**.
 

@@ -1,4 +1,4 @@
-# Voice costs
+# Costs
 
 What one practice session costs in speech-to-text (STT) and text-to-speech (TTS), and how far Sarvam's ₹100 free credit goes. Prices are Sarvam's pay-as-you-go rates as of 28 Nov 2026, **excluding 18% GST**. Terms in **bold** are from [GLOSSARY.md](../GLOSSARY.md).
 
@@ -87,4 +87,33 @@ Voice is about two-thirds of the cost. Ways to cut it, for the pitch:
 
 For comparison, Gemini Live costs about the same per minute, but it is harder to predict ([research](research/final-round-architecture.md)).
 
-**Measured:** _to be filled in by plan Task 5 from the logged Session Cost (container logs) over real LeetCode problems._
+**Measured (coding, 12 Dec 2026, Lightsail logs):** the first logged runs were short test runs on the web app, not full Problems: ₹1.57 (20 calls, Sarvam voice), ₹0.47 (11 calls, Gemini voice), ₹2.31 (31 calls, Gemini then Sarvam) and ₹0.41 (4 calls). All sit under the ₹4–4.5 estimate; a full measured Problem, start to score, is still to do.
+
+## Project interview: measured (13 Dec 2026)
+
+One full Project interview round on the deployed web app (`/interview`): Story, Language, then 4 Depth questions, hands-free, Sarvam voice. Read from the Lightsail container logs (one install ID, 07:25–07:32 UTC, 65 calls, no gaps), priced by [web/lib/cost.ts](../web/lib/cost.ts):
+
+| Item | Calls | Units | Cost | Share |
+|---|---|---|---|---|
+| TTS, Sarvam Bulbul v4 Flash (`speak`) | 21 | 2,638 chars | ₹5.28 | 59% |
+| STT, Sarvam (`transcribe`) | 19 | 255 s | ₹2.08 | 23% |
+| LLM coaching (`coach`: understand, score, ask, answer) | 17 | 15,692 tokens | ₹1.41 | 16% |
+| LLM transliteration (Script display) | 8 | 919 tokens | ₹0.12 | 1% |
+| **One interview round (~7 min)** | **65** | | **₹8.89 (≈ $0.10)** | |
+
+These are our list-price estimates of each call, not the providers' invoices; total spend is in the AI Studio and Sarvam dashboards.
+
+**Why about 2× a coding Problem:** a round has 4 Depth questions on top of the Pitch, and in hands-free mode every Interviewer question, follow-up, English answer and score card is spoken. The Student also speaks longer (about 13 s per answer). Voice is still about 80% of the cost.
+
+**Optimized:** with the same levers as above, Sarvam Business rates (STT ₹0.38/min ≈ ₹1.60, TTS ₹1.60 per 1,000 characters) and speaking only the key lines (the Interviewer's questions, the Pitch and the English answers, about half the characters ≈ ₹2.10), a round costs about **₹5** (≈ ₹1.60 STT + ₹2.10 TTS + ₹1.50 LLM).
+
+## Per student per month (blended)
+
+Assumption, not yet measured: an active Pro student does **30 coding Problems and 4 Project interview rounds** a month.
+
+| | Coding (30) | Interview (4) | **Month** |
+|---|---|---|---|
+| List price today | 30 × ₹4.10–4.50 = ₹123–135 | 4 × ₹8.89 = ₹36 | **≈ ₹159–171** |
+| Optimized | ₹45–60 | 4 × ₹5 = ₹20 | **≈ ₹65–80** |
+
+Against the ₹133/month effective Placement Pass price, the optimized month leaves a **40–51% gross margin** (55–66% for coding alone). Interviews are the costlier minutes, so the free tier should cap them separately (for example, one free round a week).
