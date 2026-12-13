@@ -636,7 +636,8 @@ export function createSession(host: Host) {
       turns.push(`Student (reply to restatement): ${text}`);
       return understand(text);
     }
-    if (state.phase === "done") return add({ who: "nischay", ...line("done") });
+    if (state.phase === "done")
+      return add(host.interview ? { who: "nischay", text: "Interview finished. See your report below.", english: true } : { who: "nischay", ...line("done") });
     if (state.phase === "drill") return drill(text);
     const e = epoch;
     const s = await coach({ step: "score", transcript: text, heard: text, reference: understood?.interview });
@@ -647,7 +648,9 @@ export function createSession(host: Host) {
     const over = s.score >= PASS_SCORE || attempts >= MAX_ATTEMPTS;
     // one English reply: score, strength, what to add, then the wrap-up or "try again"
     // interview mode: no wrap-up, the Depth questions follow
-    add({ who: "nischay", title: `Score: ${s.score}/5`, text: [s.strength, s.improve, host.interview ? "" : over ? UI_EN.done : UI_EN.tryAgain].filter(Boolean).join("\n\n"), english: true });
+    const parts = [s.strength, s.improve, over ? UI_EN.done : UI_EN.tryAgain];
+    if (host.interview && over) parts.pop(); // the Depth questions follow, not the code
+    add({ who: "nischay", title: `Score: ${s.score}/5`, text: parts.join("\n\n"), english: true });
     if (!over) return;
     if (!host.interview) return set({ phase: "done" });
     pitchScore = s.score;
@@ -660,6 +663,7 @@ export function createSession(host: Host) {
     const pitch = understood?.interview ?? "";
     const r = await coach({ step: "ask", pitch, drill: results.map(({ question, content }) => ({ question, content })), transcript: pitch });
     if (!r || e !== epoch) return;
+    if (typeof r.question !== "string" || !r.question.trim()) return add({ who: "error", text: "Coach unavailable: empty question" });
     question = r.question;
     answers = [];
     followUps = 0;
@@ -672,9 +676,9 @@ export function createSession(host: Host) {
   async function drill(text: string) {
     const e = epoch;
     if (!sayBack) {
-      answers.push(`Student: ${text}`);
-      const a = await coach({ step: "answer", question, transcript: answers.join("\n"), follow_ups: followUps, heard: text });
+      const a = await coach({ step: "answer", question, transcript: [...answers, `Student: ${text}`].join("\n"), follow_ups: followUps, heard: text });
       if (!a || e !== epoch) return;
+      answers.push(`Student: ${text}`);
       if (a.move === "follow_up") {
         followUps++;
         answers.push(`Nischay (follow-up): ${a.message}`);

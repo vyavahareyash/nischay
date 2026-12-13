@@ -83,9 +83,8 @@ export async function speak(page: Page, text: string) {
   await page.keyboard.up("Space");
 }
 
-
 // A 440 Hz tone of `samples` at 16 kHz.
-export const wav =(samples: number) => {
+export const wav = (samples: number) => {
   const pcm = Buffer.alloc(samples * 2);
   for (let i = 0; i < samples; i++) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 16000) * 3000), i * 2);
   const h = Buffer.alloc(44);
@@ -103,4 +102,4 @@ export const wav =(samples: number) => {
   h.writeUInt32LE(pcm.length, 40);
   return Buffer.concat([h, pcm]);
 };
-export const VOICE_WAV =wav(3200);
+export const VOICE_WAV = wav(3200);

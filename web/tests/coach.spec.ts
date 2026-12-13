@@ -853,9 +853,6 @@ test("Hands-free label in every UI language set", () => {
 
 // ---- Hands-free (#25): every reply spoken, no listening while Nischay speaks
 
-// A 0.2 s soft tone as a WAV, so the browser really plays the reply and its end resumes listening.
-// Not silence: Chrome lets silent media autoplay, which would hide the autoplay limit.
-
 // Records each speak request; `holdMs` delays the reply, as a slow voice would.
 async function recordSpeaks(page: Page, holdMs = 0) {
   const spoken: { text: string; language: string }[] = [];
