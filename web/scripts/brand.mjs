@@ -23,9 +23,10 @@ const CODE = [
   ["        # 2. for each x: need = target - x", 1], ["        # 3. if need in map: return both", 1],
   ["        # 4. else: map[x] = i", 1], ["        # Time O(n) · Space O(n)", 1], ["        ", 0],
 ];
+const HEADLINE = ["From I think to ", "I'm sure", "."];
 const TAGLINE = ["Think in your language.", "Interview in English."];
-const CAPTION = "A voice coach for coding interviews · 7 languages";
-const SOCIAL = ["From I think to ", "I'm sure", ".", "A voice coach for coding interviews, in your language."];
+const CAPTION = "Coding and project interviews · 7 languages";
+const SOCIAL = [...HEADLINE, "Think in your language. Interview in English."];
 
 const f = (n) => n.toFixed(1);
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -118,7 +119,7 @@ function banner() {
   const code = CODE.map(([t, c], i) =>
     `<text x="516" y="${100 + i * 22}" class="mono" font-size="11.5" fill="#b0aea7">${i + 1}</text>` +
     `<text x="540" y="${100 + i * 22}" class="mono" font-size="12" fill="${c ? "#8a3a12" : INK}" xml:space="preserve">${esc(t)}</text>`).join("");
-  return svg(960, 460, `<title>Nischay: think in your language, interview in English</title>
+  return svg(960, 460, `<title>Nischay: from I think to I'm sure</title>
   <defs>${BG("bg", 24, 1.6)}
     <filter id="lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#5a1a00" flood-opacity=".35"/></filter>
   </defs>
@@ -139,9 +140,10 @@ function banner() {
   </style>
   <rect width="960" height="460" fill="url(#bg)"/><rect width="960" height="460" fill="url(#bg-dots)"/>
   <text x="62" y="244" class="word" font-size="66" font-weight="700" fill="#fff" letter-spacing="-1.5">Nischay</text>
-  <text x="64" y="288" font-size="25" fill="#fff" fill-opacity=".95">${TAGLINE[0]}</text>
-  <text x="64" y="320" font-size="25" fill="#fff" fill-opacity=".95">${TAGLINE[1]}</text>
-  <text x="64" y="370" class="mono" font-size="13" fill="#fff" fill-opacity=".85">${CAPTION}</text>
+  <text x="64" y="290" font-size="27" fill="#fff">${HEADLINE[0]}<tspan font-weight="700">${esc(HEADLINE[1])}</tspan>${HEADLINE[2]}</text>
+  <text x="64" y="324" font-size="19" fill="#fff" fill-opacity=".9">${TAGLINE[0]}</text>
+  <text x="64" y="348" font-size="19" fill="#fff" fill-opacity=".9">${TAGLINE[1]}</text>
+  <text x="64" y="386" class="mono" font-size="13" fill="#fff" fill-opacity=".85">${CAPTION}</text>
   <g filter="url(#lift)">
     <rect x="500" y="40" width="420" height="256" rx="14" fill="#fff"/>
     <path d="M500 54a14 14 0 0 1 14-14h392a14 14 0 0 1 14 14v18H500z" fill="#f3f2ee"/>
@@ -151,7 +153,7 @@ function banner() {
     ${code}
     <rect class="caret" x="${540 + 8 * 7.2}" y="${100 + 8 * 22 - 12}" width="2" height="15" fill="${INK}"/>
   </g>
-  ${frames}`, ' role="img" aria-label="Nischay. A student explains the Two Sum approach out loud in Hinglish, then Tamil and English, then Bengali and English. Each time the same pseudocode appears in the code editor, and the Nischay dial turns to that language. Think in your language. Interview in English."');
+  ${frames}`, ' role="img" aria-label="Nischay. A student explains the Two Sum approach out loud in Hinglish, then Tamil and English, then Bengali and English. Each time the same pseudocode appears in the code editor, and the Nischay dial turns to that language. From I think to I’m sure. Think in your language. Interview in English."');
 }
 
 // Social preview, 1280 x 640: what a link to the repo shows. The name and its meaning, not the demo.
