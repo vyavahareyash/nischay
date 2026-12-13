@@ -670,7 +670,7 @@
     "bare",
     "mein"
   ]);
-  var normTokens = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).map((w) => w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+  var normTokens = (s) => s.replace(/[\u200c\u200d]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean).map((w) => w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
   var ORDINAL_INDEX = {
     "1": 1,
     "1st": 1,
@@ -693,35 +693,82 @@
     tisra: 3,
     "\u0924\u0940\u0938\u0930\u093E": 3
   };
+  var SELECTION_CUES = /* @__PURE__ */ new Set([
+    "approach",
+    "approaches",
+    "option",
+    "options",
+    "method",
+    "methods",
+    "number",
+    "one",
+    "wala",
+    "explain",
+    "describe",
+    "tell",
+    "pick",
+    "choose",
+    "select",
+    "try",
+    "samjhao",
+    "batao",
+    "\u0938\u092E\u091D\u093E\u0913",
+    "\u092C\u0924\u093E\u0913",
+    "\u0935\u093E\u0932\u093E"
+  ]);
+  var DEBUG_QUESTION_RE = /(?<![\p{L}\p{M}\p{N}])(?:error|bug|fail|failing|failed|crash|exception|traceback|line|my\s+code|out\s+of\s+bounds|wrong\s+answer|tle|syntax|compile|runtime|return|returns|returning|why|missing|गलत|फेल|लाइन)(?![\p{L}\p{M}\p{N}])/iu;
   function matchApproach(text, approaches) {
     if (!approaches.length) return null;
-    const trimmed = text.trim();
+    const trimmed = text.replace(/[\u200c\u200d]/g, "").normalize("NFC").trim();
     if (!trimmed) return null;
-    const hasDigit = /\b[1-9](?:st|nd|rd|th)?\b/i.test(trimmed);
-    if (!hasDigit && /\b(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya)\b/iu.test(trimmed)) {
+    const hasDigit = /(?<![\p{L}\p{M}\p{N}])[1-9](?:st|nd|rd|th)?(?![\p{L}\p{M}\p{N}])/iu.test(trimmed);
+    if (!hasDigit && /(?<![\p{L}\p{M}\p{N}])(?:other|another|more|different|alternatives?|aur\s+koi|koi\s+aur|naya)(?![\p{L}\p{M}\p{N}])/iu.test(
+      trimmed
+    )) {
       return null;
     }
     const explicitNum = /(?:^|[\s\p{P}])(?:approach|option|method|number|no\.?|#)\s*([1-9])(?:st|nd|rd|th)?(?=$|[\s\p{P}])/iu.exec(trimmed);
-    const bareNum = /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao))?\s*[.?!।]*\s*$/iu.exec(trimmed);
+    const bareNum = /^\s*(?:(?:explain|tell\s+me(?:\s+about)?|pick|choose|try|go\s+with|select|describe|samjhao|batao|समझाओ|बताओ|वाला)\s+)?(?:the\s+)?([1-9])(?:st|nd|rd|th)?(?:\s+(?:one|approach|option|method|please|wala|batao|samjhao|समझाओ|बताओ|वाला))?\s*[.?!।]*\s*$/iu.exec(
+      trimmed
+    );
     const numStr = explicitNum?.[1] ?? bareNum?.[1];
     if (numStr) {
       const idx = Number.parseInt(numStr, 10) - 1;
       return idx >= 0 && idx < approaches.length ? approaches[idx] : null;
     }
-    const lowerTokens = trimmed.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
-    if (lowerTokens.length <= 6 && !/\bline\b/i.test(trimmed)) {
-      for (const tok of lowerTokens) {
+    const isDebugQuestion = DEBUG_QUESTION_RE.test(trimmed);
+    const lowerTokens = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean);
+    if (!isDebugQuestion) {
+      for (let i = 0; i < lowerTokens.length; i++) {
+        const tok = lowerTokens[i];
         const ord = Object.hasOwn(ORDINAL_INDEX, tok) ? ORDINAL_INDEX[tok] : 0;
-        if (ord >= 1 && ord <= approaches.length) return approaches[ord - 1];
+        if (ord >= 1 && ord <= approaches.length) {
+          const hasCue = lowerTokens.some((other, j) => j !== i && SELECTION_CUES.has(other));
+          if (hasCue) return approaches[ord - 1];
+        }
       }
     }
-    const normText = trimmed.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+    if (isDebugQuestion) return null;
+    const normText = trimmed.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
     const textSet = new Set(normTokens(trimmed).filter((t) => !APPROACH_STOPWORDS.has(t)));
     let best = null;
     let tied = false;
     for (const a of approaches) {
-      const normName = a.name.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-      if (normName && normText.includes(normName)) return a;
+      const normName = a.name.replace(/[\u200c\u200d]/g, "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+      if (normName) {
+        const escaped = normName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const boundaryRe = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u");
+        if (boundaryRe.test(normText)) {
+          const score2 = 1e3 + normName.length;
+          if (!best || score2 > best.score) {
+            best = { approach: a, score: score2 };
+            tied = false;
+          } else if (score2 === best.score) {
+            tied = true;
+          }
+          continue;
+        }
+      }
       const nameTokens = normTokens(a.name).filter((t) => t.length >= 2 && !APPROACH_STOPWORDS.has(t));
       if (!nameTokens.length) continue;
       const matched = nameTokens.filter((t) => textSet.has(t)).length;
@@ -1392,7 +1439,8 @@
         if (!message && approaches.length === 0) return false;
         if (approaches.length > 0) lastApproaches = [...approaches];
         const approachesSpeech = formatApproachesSpeech(approaches);
-        const fullSay = [message, approachesSpeech].filter(Boolean).join(" ");
+        const rawFullSay = [message, approachesSpeech].filter(Boolean).join(" ");
+        const fullSay = rawFullSay.length > 3900 ? `${rawFullSay.slice(0, 3897).trimEnd()}...` : rawFullSay;
         if (heard) codeTurns.push(`Student: ${heard}`);
         if (message) codeTurns.push(`Nischay (alternatives): ${message}`);
         if (codeTurns.length > 100) codeTurns = codeTurns.slice(-100);
@@ -1698,15 +1746,6 @@
       add({ who: "you", text: state.ui.otherApproaches });
       await runAlternatives(native().otherApproaches);
     }
-    async function explainApproach(index) {
-      if (state.phase !== "code" || state.busy) return;
-      const selected = lastApproaches[index];
-      if (!selected) return;
-      unlock();
-      dropClip();
-      add({ who: "you", text: `${index + 1}. ${selected.name}` });
-      await runExplainApproach(selected, `${index + 1}. ${selected.name}`);
-    }
     async function notifyCodeOutcome(outcome) {
       if (!outcome?.accepted || state.phase !== "code" || acceptedPrompted || state.busy || disposed) return;
       const myEpoch = epoch;
@@ -1763,7 +1802,6 @@
       skipToCode,
       askCodeHint,
       askAlternatives,
-      explainApproach,
       notifyCodeOutcome,
       setLanguage,
       setScript,

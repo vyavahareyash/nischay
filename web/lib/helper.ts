@@ -74,7 +74,14 @@ function normalizeApproaches(raw: unknown): AlternativeApproach[] {
       spaceComplexity: cap(item.spaceComplexity, 80),
       tradeoff: cap(item.tradeoff, 400),
     }))
-    .filter((a) => a.name.length > 0 && a.intuition.length > 0)
+    .filter(
+      (a) =>
+        a.name.length > 0 &&
+        a.intuition.length > 0 &&
+        !looksLikeCode(a.name) &&
+        !looksLikeCode(a.intuition) &&
+        !looksLikeCode(a.tradeoff),
+    )
     .slice(0, MAX_APPROACHES);
 }
 
@@ -112,16 +119,26 @@ function capStringList(raw: unknown, maxItems: number, maxChars: number): string
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((x): x is string => typeof x === "string")
-    .map((s) => s.replace(/\s+/g, " ").trim().slice(0, maxChars))
+    .map((s) =>
+      s
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/^(?:\d+[.)]|[-*•])\s+/, "")
+        .trim()
+        .slice(0, maxChars),
+    )
     .filter(Boolean)
     .slice(0, maxItems);
 }
 
-function normalizeSelectedApproach(raw: unknown): AlternativeApproach {
-  const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+function normalizeSelectedApproach(raw: unknown): AlternativeApproach | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const o = raw as Record<string, unknown>;
   const cap = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const name = cap(o.name, 120);
+  if (!name) return null;
   return {
-    name: cap(o.name, 120) || "Selected Approach",
+    name,
     intuition: cap(o.intuition, 500),
     timeComplexity: cap(o.timeComplexity, 80),
     spaceComplexity: cap(o.spaceComplexity, 80),
@@ -197,10 +214,14 @@ export async function helperExplainApproach(
 ): Promise<{ status: number; data: any; cost?: Cost }> {
   const ctx = parseContext(body);
   const approach = normalizeSelectedApproach(body?.selectedApproach);
+  if (!approach) return { status: 400, data: { error: "bad request" } };
   const code = typeof body?.code === "string" ? body.code.slice(0, MAX_CODE_CHARS) : "";
   const pseudocode = capStringList(body?.pseudocode, MAX_PSEUDOCODE_ITEMS, MAX_PSEUDOCODE_ITEM_CHARS);
   const history = typeof body?.history === "string" ? body.history.slice(-MAX_HISTORY_CHARS).trim() : "";
   const question = typeof body?.question === "string" ? body.question.trim().slice(0, MAX_QUESTION_CHARS) : "";
+
+  const safeName = spokenOnly(approach.name, "the selected approach");
+  const safeFallback = spokenOnly(approach.intuition, `Here is how ${safeName} works.`);
 
   return runHelperCall(
     llm,
@@ -211,9 +232,11 @@ export async function helperExplainApproach(
     },
     (parsed) => {
       const rawMsg = typeof parsed.message === "string" ? parsed.message.trim() : "";
-      const steps = capStringList(parsed.steps, MAX_EXPLAIN_STEPS, MAX_PSEUDOCODE_ITEM_CHARS);
+      const steps = capStringList(parsed.steps, MAX_EXPLAIN_STEPS, MAX_PSEUDOCODE_ITEM_CHARS).filter(
+        (s) => !looksLikeCode(s),
+      );
       return {
-        message: spokenOnly(rawMsg, approach.intuition || `Here is how ${approach.name} works.`),
+        message: spokenOnly(rawMsg, safeFallback),
         steps,
       };
     },

@@ -505,6 +505,76 @@ test("HELPER_SCHEMAS.explainApproach orders message first and helperExplainAppro
   );
 });
 
+test("helperExplainApproach and helperAlternatives enforce ADR 0004 on steps/approaches and validate selectedApproach", async () => {
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "Use `x = 1`;",
+        steps: [
+          "1. Keep value and index together",
+          "2. Sort with `nums.sort()`",
+          "3. Move left and right pointers inward",
+        ],
+      },
+    },
+    async (llm) => {
+      const missing = await helperExplainApproach({ code: "x = 1" }, llm);
+      expect(missing.status).toBe(400);
+
+      const r = await helperExplainApproach(
+        {
+          selectedApproach: {
+            name: "Sort + Two Pointers",
+            intuition: "Use `nums.sort()` and `arr[i]`.",
+            timeComplexity: "O(n log n)",
+            spaceComplexity: "O(n)",
+            tradeoff: "No hash.",
+          },
+          code: "x = 1",
+        },
+        llm,
+      );
+      expect(r.status).toBe(200);
+      expect(looksLikeCode(r.data.message)).toBe(false);
+      expect(r.data.steps).toEqual([
+        "Keep value and index together",
+        "Move left and right pointers inward",
+      ]);
+    },
+  );
+
+  await withFakeLlm(
+    {
+      kind: "json",
+      body: {
+        message: "Have you thought of any other approaches?",
+        approaches: [
+          {
+            name: "Sort + Two Pointers",
+            intuition: "Sort pairs cleanly.",
+            timeComplexity: "O(n log n)",
+            spaceComplexity: "O(n)",
+            tradeoff: "Avoids hashing.",
+          },
+          {
+            name: "Code Leak",
+            intuition: "Run `for i in range(n):` and return `nums[i]`.",
+            timeComplexity: "O(n)",
+            spaceComplexity: "O(1)",
+            tradeoff: "Simple.",
+          },
+        ],
+      },
+    },
+    async (llm) => {
+      const r = await helperAlternatives({ code: "x = 1", approach: "map" }, llm);
+      expect(r.status).toBe(200);
+      expect(r.data.approaches.map((a: { name: string }) => a.name)).toEqual(["Sort + Two Pointers"]);
+    },
+  );
+});
+
 test("/api/coach POST handles step=explain_approach with reasoning LLM and NDJSON streaming", async () => {
   const reply = {
     message: "Pair each number with its index first. Then scan inward from both ends.",

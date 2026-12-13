@@ -2599,6 +2599,24 @@ test("formatApproachesSpeech & matchApproach: formats spoken approaches and matc
   expect(matchApproach("approach 5", approaches)).toBeNull();
   expect(matchApproach("why is my loop throwing index error", approaches)).toBeNull();
   expect(matchApproach("give me another approach", approaches)).toBeNull();
+
+  // Indic ordinals with matras (\p{M}) match cleanly
+  expect(matchApproach("पहला approach बताओ", approaches)?.name).toBe("Brute Force Pair Search");
+  expect(matchApproach("तीसरा approach", [...approaches, { name: "Binary Search", intuition: "Search.", timeComplexity: "O(n log n)", spaceComplexity: "O(1)", tradeoff: "Sorted." }])?.name).toBe("Binary Search");
+
+  // Debug questions mentioning numbers or algorithm names must NOT hijack code_hint
+  const mapApproaches = [
+    { name: "Hash Map", intuition: "Store seen.", timeComplexity: "O(n)", spaceComplexity: "O(n)", tradeoff: "Extra space." },
+    { name: "Two-Pass Hash Map", intuition: "Two loops.", timeComplexity: "O(n)", spaceComplexity: "O(n)", tradeoff: "Two passes." },
+  ];
+  expect(matchApproach("test case 1 failed", mapApproaches)).toBeNull();
+  expect(matchApproach("it returns 1 instead of 2", mapApproaches)).toBeNull();
+  expect(matchApproach("why is one missing", mapApproaches)).toBeNull();
+  expect(matchApproach("pehle loop mein bug hai", mapApproaches)).toBeNull();
+  expect(matchApproach("why is my hash map failing?", mapApproaches)).toBeNull();
+  expect(matchApproach("my two pointers loop goes out of bounds", approaches)).toBeNull();
+  // Most specific name match wins over shorter prefix
+  expect(matchApproach("explain two-pass hash map", mapApproaches)?.name).toBe("Two-Pass Hash Map");
 });
 
 test("code phase: alternatives speaks suggested approaches in chunks <= 800 chars and voice selects approach by number or name", async ({ page }) => {
