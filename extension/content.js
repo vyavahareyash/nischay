@@ -874,7 +874,11 @@
       add({ who: "nischay", title: state.ui.interviewTitle, ...line("nowYou"), extra: { text: understood.interview, english: true } });
       set({ phase: "repeat" });
     }
-    const reject = () => add({ who: "nischay", ...line("whichPart") });
+    function reject() {
+      turns.push(`Nischay (clarify): ${native().whichPart}`);
+      add({ who: "nischay", ...line("whichPart") });
+      set({ phase: "explain" });
+    }
     async function hear(text, display) {
       add({ who: "you", text: display ?? text });
       if (state.phase === "explain") {
@@ -1094,7 +1098,7 @@
       },
       // a button press shows as the Student's own message first; a spoken yes/no already did, via hear()
       accept: () => (add({ who: "you", text: state.ui.confirmYes }), accept()),
-      reject: () => (add({ who: "you", text: state.ui.confirmNo }), reject()),
+      reject: () => (add({ who: "you", text: state.ui.confirmNo }), turns.push(`Student: ${state.ui.confirmNo}`), reject()),
       say,
       askHint,
       setLanguage,

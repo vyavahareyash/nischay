@@ -1,4 +1,4 @@
-import { coach, gate, spokenSentences, type Understanding } from "../lib/coach";
+import { classifyRestatementReply, coach, gate, spokenSentences, type Understanding } from "../lib/coach";
 import { SCHEMAS, SCORE_SYSTEM, persona, prompts, understandSchema } from "../lib/prompts";
 import { LANGUAGES, uiFor, type Language } from "../lib/languages";
 import { romanChunks, validRoman } from "../lib/voice";
@@ -524,11 +524,31 @@ test("Correction: rejecting a Restatement re-sends the Approach with the fix", a
   await speak(page, "index store karna hai value nahi");
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1].transcript).toBe(
-    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.message}\nStudent (reply to restatement): index store karna hai value nahi`,
+    `Student: hash map use karunga\nNischay (restatement): ${UNDERSTOOD.message}\nStudent: Nahi, fix karo\n` +
+      `Nischay (clarify): ${uiFor("hinglish", "native").whichPart}\nStudent: index store karna hai value nahi`,
   );
   // Monaco loads from a CDN, so wait for it before checking it's empty ("not found" would fail the negative check)
   await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
+});
+
+test("a 'haan' after rejecting a Restatement never confirms it (#101)", async ({ page }) => {
+  await fakeMic(page);
+  const sent = await mockCoach(page, [UNDERSTOOD, CONFIRMED]); // the coach would call "haan" a yes
+  await page.goto("/");
+
+  await speak(page, "hash map use karunga");
+  await expect(page.getByText("Maine yeh samjha")).toBeVisible();
+  await page.getByRole("button", { name: "Nahi, fix karo" }).click();
+  await expect(page.getByText("Kaunsa part galat hai?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nahi, fix karo" })).toBeHidden(); // no longer confirming
+
+  await speak(page, "haan");
+  await expect.poll(() => sent.length).toBe(2);
+  expect(classifyRestatementReply(sent[1].transcript)).toBeNull(); // the real server must not decide it's a yes
+  await expect(page.locator(".monaco-editor .view-lines")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator(".monaco-editor .view-lines")).not.toContainText("# 1.");
+  await expect(page.getByText("Interview mein aise bolo")).toBeHidden();
 });
 
 test("Language: picking Tamil coaches, transcribes and shows its UI in it, and is remembered", async ({ page }) => {
